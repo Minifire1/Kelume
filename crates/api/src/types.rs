@@ -196,18 +196,29 @@ pub struct Message {
     pub created_at: String,
 }
 
-/// A note attached to a message. The model received the note's text as it
-/// was at `revision`; the note itself may have changed or gone since.
+/// What went with a message: a note, which the model received as it was at
+/// `revision` (the note itself may have changed or gone since), or an
+/// excerpt of another chat found by searching (`kind` `chat`; `note_id` is
+/// that conversation's id and `revision` is 0).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MessageAttachment {
+    pub kind: AttachmentKind,
     pub note_id: String,
     pub title: String,
     #[ts(type = "number")]
     pub revision: i64,
     /// Length of the text sent, in characters.
     pub chars: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum AttachmentKind {
+    Note,
+    Chat,
 }
 
 /// Tokens and cost of one cloud reply (all its requests, when it was
@@ -303,6 +314,10 @@ impl From<omnia_store::MessageRow> for Message {
                 .attachments
                 .into_iter()
                 .map(|a| MessageAttachment {
+                    kind: match a.kind {
+                        omnia_store::AttachmentKind::Note => AttachmentKind::Note,
+                        omnia_store::AttachmentKind::Chat => AttachmentKind::Chat,
+                    },
                     chars: a.body.chars().count() as u32,
                     note_id: a.note_id,
                     title: a.title,

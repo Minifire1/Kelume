@@ -18,6 +18,8 @@ interface Props {
   escalation: Escalation | null;
   onOpenSettings: () => void;
   onOpenNote: (noteId: string) => void;
+  /** Opens another conversation, one whose excerpts went with a message. */
+  onOpenChat: (conversationId: string) => void;
   /** Replies already saved as notes, by message id. */
   savedNotes: ReadonlyMap<string, Note>;
   onSaveAsNote: (message: Message) => void;
@@ -51,6 +53,7 @@ export function Transcript({
   escalation,
   onOpenSettings,
   onOpenNote,
+  onOpenChat,
   savedNotes,
   onSaveAsNote,
   onRegenerate,
@@ -90,6 +93,7 @@ export function Transcript({
               escalation={isLast ? escalation : null}
               onOpenSettings={onOpenSettings}
               onOpenNote={onOpenNote}
+              onOpenChat={onOpenChat}
               savedNote={savedNotes.get(m.id) ?? null}
               onSaveAsNote={onSaveAsNote}
               onRegenerate={idle && isLast && m.role === "assistant" && finished ? onRegenerate : undefined}
@@ -113,6 +117,7 @@ interface TurnProps {
   escalation: Escalation | null;
   onOpenSettings: () => void;
   onOpenNote: (noteId: string) => void;
+  onOpenChat: (conversationId: string) => void;
   savedNote: Note | null;
   onSaveAsNote: (message: Message) => void;
   onRegenerate?: (() => void) | undefined;
@@ -164,6 +169,7 @@ const Turn = memo(function Turn({
   escalation,
   onOpenSettings,
   onOpenNote,
+  onOpenChat,
   savedNote,
   onSaveAsNote,
   onRegenerate,
@@ -184,27 +190,53 @@ const Turn = memo(function Turn({
       data-status={message.status}
       aria-busy={streaming || undefined}
     >
-      <div className="turn-who label">{isUser ? "You" : (message.model ?? "Model")}</div>
+      {isUser ? (
+        <div className="turn-who label">You</div>
+      ) : (
+        <div className="turn-who">
+          <span className="label turn-model" title={message.model ?? undefined}>
+            {message.model ?? "Model"}
+          </span>
+          <WhereBadge provider={message.provider} />
+        </div>
+      )}
       <div className="turn-body">
         {message.thinking && <Reasoning text={message.thinking} live={streaming && !message.content} />}
         {message.attachments.length > 0 && (
-          <ul className="attachments attachments-sent" aria-label="Notes sent with this message">
-            {message.attachments.map((a) => (
-              <li key={a.noteId} className="attachment">
-                <span className="label attachment-kind">Note</span>
-                <button
-                  type="button"
-                  className="attachment-open"
-                  title={`Open the note. The model received it as it was at revision ${String(a.revision)}.`}
-                  onClick={() => {
-                    onOpenNote(a.noteId);
-                  }}
-                >
-                  {a.title || "Untitled"}
-                </button>
-                <span className="mono attachment-meta">rev {a.revision}</span>
-              </li>
-            ))}
+          <ul className="attachments attachments-sent" aria-label="Sent with this message">
+            {message.attachments.map((a) =>
+              a.kind === "chat" ? (
+                <li key={`chat-${a.noteId}`} className="attachment attachment-chat">
+                  <span className="label attachment-kind">Chat</span>
+                  <button
+                    type="button"
+                    className="attachment-open"
+                    title="Open this chat. An excerpt of it, found by searching your chats, went with the message."
+                    onClick={() => {
+                      onOpenChat(a.noteId);
+                    }}
+                  >
+                    {a.title || "Untitled"}
+                  </button>
+                  <span className="mono attachment-meta">excerpt</span>
+                </li>
+              ) : (
+                <li key={a.noteId} className="attachment">
+                  <span className="label attachment-kind">Note</span>
+                  <button
+                    type="button"
+                    className="attachment-open"
+                    title={`Open the note. The model received it as it was at revision ${String(a.revision)}.`}
+                    onClick={() => {
+                      onOpenNote(a.noteId);
+                    }}
+                  >
+                    {a.title || "Untitled"}
+                  </button>
+                  <span className="mono attachment-meta">rev {a.revision}</span>
+                </li>
+              ),
+            )}
           </ul>
         )}
         {isUser && editing && onEdit ? (
@@ -286,6 +318,27 @@ const Turn = memo(function Turn({
     </li>
   );
 });
+
+/**
+ * Where a reply was written: on this PC (Ollama) or at a cloud provider.
+ * Replies older than M3 have no provider and all came from Ollama.
+ */
+function WhereBadge({ provider }: { provider: string | null }) {
+  const local = provider === null || provider === "ollama";
+  return (
+    <span
+      className="where-badge mono"
+      data-where={local ? "local" : "cloud"}
+      title={local ? "Written on this PC by Ollama. Nothing left this computer." : `Written in the cloud by ${providerName(provider)}.`}
+    >
+      {local ? "Local" : "Cloud"}
+    </span>
+  );
+}
+
+function providerName(provider: string | null): string {
+  return provider === "anthropic" ? "Anthropic" : (provider ?? "a cloud provider");
+}
 
 /** How long "Copied" stays on the button. */
 const COPIED_MS = 1500;

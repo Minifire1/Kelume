@@ -65,6 +65,13 @@
   --accent-wash: #f3e2d8;
   --danger: #a3261c;
   --danger-wash: #f6e0dc;
+  /* Code in replies (v1.1.3): inks on --surface-frame, each at least 4.5:1. */
+  --code-keyword: #8a3412;
+  --code-string: #3d6629;
+  --code-number: #1e5a80;
+  --code-title: #6a4a12;
+  --code-type: #2a6464;
+  --code-comment: #6b665d;
 }
 
 /* Dark: "graphite". Same structure, lifted accent for contrast. */
@@ -83,6 +90,12 @@
   --accent-wash: #3a2418;
   --danger: #f0786c;
   --danger-wash: #3b1f1c;
+  --code-keyword: #f0915f;
+  --code-string: #a9c98b;
+  --code-number: #8fc0e2;
+  --code-title: #e2c47c;
+  --code-type: #88c8c0;
+  --code-comment: #9a958b;
 }
 
 @media (prefers-reduced-motion: reduce) {

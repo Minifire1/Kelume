@@ -136,6 +136,9 @@ pub struct ConsentMessage {
     pub text: String,
     /// Titles of the notes attached to the message, in order.
     pub attachments: Vec<String>,
+    /// Titles of the user's other chats whose excerpts go with the message,
+    /// found by searching them. Their text is part of `text`.
+    pub chats: Vec<String>,
     pub included: bool,
 }
 
@@ -422,6 +425,7 @@ impl Api {
                                 },
                                 text: t.text.clone(),
                                 attachments: t.attachments.clone(),
+                                chats: t.chats.clone(),
                                 included: t.included,
                             })
                             .collect(),

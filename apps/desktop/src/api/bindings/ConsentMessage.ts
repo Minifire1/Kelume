@@ -13,4 +13,9 @@ text: string,
 /**
  * Titles of the notes attached to the message, in order.
  */
-attachments: Array<string>, included: boolean, };
+attachments: Array<string>, 
+/**
+ * Titles of the user's other chats whose excerpts go with the message,
+ * found by searching them. Their text is part of `text`.
+ */
+chats: Array<string>, included: boolean, };

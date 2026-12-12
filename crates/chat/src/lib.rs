@@ -19,7 +19,8 @@ use omnia_ai::anthropic::{self, PreparedRequest};
 use omnia_ai::{AiError, Anthropic, ChatChunk, ChatTurn, Ollama, ReplyLength, ReplyStats, Role, TokenUsage};
 use omnia_security::{Action, Permit};
 use omnia_store::{
-    AttachmentRow, ConversationRow, MessageOutcome, MessageRole, MessageRow, MessageStatus, Store, StoreError, UsageRow,
+    AttachmentKind, AttachmentRow, ConversationRow, MessageOutcome, MessageRole, MessageRow, MessageStatus, Store,
+    StoreError, UsageRow,
 };
 use tokio::sync::Notify;
 
@@ -32,6 +33,13 @@ const AUTO_TITLE_CHARS: usize = 60;
 const TITLE_MAX_TOKENS: u64 = 32;
 /// How much of the first message and reply the title is written from.
 const TITLE_SOURCE_CHARS: usize = 1_500;
+/// Once the conversation has this many exchanges, and every time it has a
+/// multiple of it, the model is asked whether the title still fits.
+pub const RETITLE_EVERY: usize = 4;
+/// How many of the latest exchanges a new title is written from.
+const RETITLE_WINDOW: usize = 3;
+/// What the model answers when the title still fits.
+const SAME_TITLE: &str = "SAME";
 /// Longest title a user can set, in characters.
 pub const MAX_TITLE_CHARS: usize = 200;
 /// Longest message accepted, in characters. Far beyond any local context
@@ -80,6 +88,10 @@ pub enum ChatError {
     NotAReply,
     #[error("Pick a model first.")]
     NoModel,
+    #[error(
+        "None of your other chats match this message, so nothing was sent. Reword it, or turn off Search my chats to send it as it is."
+    )]
+    NoChatsFound,
     #[error("A title needs at least one character and at most {MAX_TITLE_CHARS}.")]
     InvalidTitle,
     #[error("A reply is still being written in this conversation. Stop it or wait for it to finish.")]
@@ -154,6 +166,8 @@ pub struct PlannedTurn {
     pub text: String,
     /// Titles of the notes attached to the message, in order.
     pub attachments: Vec<String>,
+    /// Titles of the other chats whose excerpts go with the message.
+    pub chats: Vec<String>,
     /// False when the user left it out.
     pub included: bool,
 }
@@ -209,12 +223,13 @@ impl Chat {
         self.existing(conversation_id)
     }
 
-    /// Names a new local conversation after its first exchange: asks the
-    /// conversation's model for a short title and uses it, unless the user
-    /// already renamed the conversation. Returns the renamed conversation,
-    /// or `None` when there is nothing to do. Any failure keeps the title
-    /// taken from the first message, which is logged and never shown: a
-    /// title is not worth an error.
+    /// Keeps an automatic title in step with the conversation, using the
+    /// conversation's local model: after the first exchange it writes a
+    /// title, and every [`RETITLE_EVERY`] exchanges it checks whether the
+    /// topic has moved on and, if so, writes a new one. A title the user
+    /// typed is never replaced. Returns the retitled conversation, or `None`
+    /// when the title stays. Any failure keeps the current title, which is
+    /// logged and never shown: a title is not worth an error.
     pub async fn name(
         &self,
         ollama: &Ollama,
@@ -226,18 +241,29 @@ impl Chat {
         let Some(model) = conversation.model.as_deref().filter(|_| conversation.provider == OLLAMA_PROVIDER) else {
             return Ok(None);
         };
+        if conversation.title_by_user {
+            return Ok(None);
+        }
         let messages = self.store.messages(conversation_id)?;
-        let [question, reply] = messages.as_slice() else { return Ok(None) };
-        if question.role != MessageRole::User
+        let Some(reply) = messages.last() else { return Ok(None) };
+        if reply.role != MessageRole::Assistant
             || reply.status != MessageStatus::Complete
             || reply.content.trim().is_empty()
-            || conversation.title != auto_title(&question.content)
         {
             return Ok(None);
         }
+        let exchanges = messages.iter().filter(|m| m.role == MessageRole::User).count();
+        let prompt = match exchanges {
+            // Only while it still has the title taken from the first message.
+            1 if conversation.title == auto_title(&messages[0].content) => {
+                title_prompt(&messages[0].content, &reply.content)
+            }
+            n if n % RETITLE_EVERY == 0 => retitle_prompt(&conversation.title, &messages),
+            _ => return Ok(None),
+        };
         // The same context as the reply, so Ollama keeps the model loaded.
-        let num_ctx = omnia_ai::context_window(self.reply_length()?, &history(std::slice::from_ref(question)));
-        let prompt = [ChatTurn { role: Role::User, content: title_prompt(&question.content, &reply.content) }];
+        let num_ctx = omnia_ai::context_window(self.reply_length()?, &history(&messages));
+        let prompt = [ChatTurn { role: Role::User, content: prompt }];
         let title = match ollama.quick_reply(model, &prompt, num_ctx, TITLE_MAX_TOKENS).await {
             Ok(text) => clean_title(&text),
             Err(e) => {
@@ -245,16 +271,79 @@ impl Chat {
                 None
             }
         };
-        let Some(title) = title else { return Ok(None) };
-        // The user may have renamed it while the model was writing.
-        if self.existing(conversation_id)?.title != conversation.title {
+        let Some(title) = title.filter(|t| !t.eq_ignore_ascii_case(SAME_TITLE) && *t != conversation.title) else {
+            return Ok(None);
+        };
+        // Only if the user did not rename it while the model was writing.
+        if !self.store.retitle_conversation(conversation_id, &conversation.title, &title)? {
             return Ok(None);
         }
-        if !self.store.rename_conversation(conversation_id, &title)? {
-            return Err(ChatError::NotFound);
-        }
-        tracing::info!(conversation = conversation_id, "conversation titled by the model");
+        tracing::info!(conversation = conversation_id, exchanges, "conversation titled by the model");
         Ok(Some(self.existing(conversation_id)?))
+    }
+
+    /// Searches the user's other chats for what `text` is about and returns
+    /// the best matches as excerpts to send with it: at most
+    /// [`MAX_CHAT_EXCERPTS`] conversations, each the best matching message
+    /// with the question or reply next to it. `skip` is the conversation the
+    /// message goes to. Nothing leaves the PC here.
+    pub fn find_in_chats(&self, text: &str, skip: Option<&str>) -> Result<Vec<AttachmentRow>, ChatError> {
+        let terms = search_terms(text);
+        if terms.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Most of the terms must appear, so one common word is not enough.
+        let needed = terms.len().div_ceil(2);
+        let score = |content: &str| {
+            let lower = content.to_lowercase();
+            terms.iter().filter(|t| lower.contains(t.as_str())).count()
+        };
+        let found = self.store.scan_messages(skip, SEARCH_SCAN_LIMIT, |content| score(content) >= needed)?;
+        // The best message of each conversation; newer first on a tie, as
+        // the scan comes newest first and only a higher score replaces.
+        let mut best: Vec<(usize, omnia_store::ScannedMessage)> = Vec::new();
+        for m in found {
+            let s = score(&m.content);
+            match best.iter_mut().find(|(_, b)| b.conversation_id == m.conversation_id) {
+                Some(entry) if s > entry.0 => *entry = (s, m),
+                Some(_) => {}
+                None => best.push((s, m)),
+            }
+        }
+        best.sort_by_key(|b| std::cmp::Reverse(b.0));
+        best.truncate(MAX_CHAT_EXCERPTS);
+        let mut excerpts = Vec::new();
+        for (_, hit) in best {
+            let messages = self.store.messages(&hit.conversation_id)?;
+            let Some(at) = messages.iter().position(|m| m.id == hit.message_id) else { continue };
+            let pair = match hit.role {
+                MessageRole::User => [Some(&messages[at]), messages.get(at + 1)],
+                MessageRole::Assistant => [at.checked_sub(1).map(|i| &messages[i]), Some(&messages[at])],
+            };
+            let body = pair
+                .into_iter()
+                .flatten()
+                .filter(|m| !m.content.trim().is_empty())
+                .map(|m| match m.role {
+                    MessageRole::User => format!("User: {}", clip(&m.content, EXCERPT_QUESTION_CHARS)),
+                    MessageRole::Assistant => format!(
+                        "Reply ({}): {}",
+                        m.model.as_deref().unwrap_or("model"),
+                        clip(&m.content, EXCERPT_REPLY_CHARS)
+                    ),
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            excerpts.push(AttachmentRow {
+                kind: AttachmentKind::Chat,
+                note_id: hit.conversation_id,
+                title: hit.conversation_title,
+                revision: 0,
+                body: format!("From {}.\n\n{body}", hit.created_at.get(..10).unwrap_or(&hit.created_at)),
+            });
+        }
+        tracing::info!(terms = terms.len(), found = excerpts.len(), "searched other chats");
+        Ok(excerpts)
     }
 
     /// Picks the model for the conversation's next replies.
@@ -516,7 +605,8 @@ impl Chat {
             message_id: None,
             role: Role::User,
             text: model_text(message.text, &message.attachments),
-            attachments: message.attachments.iter().map(|a| a.title.clone()).collect(),
+            attachments: titles(&message.attachments, AttachmentKind::Note),
+            chats: titles(&message.attachments, AttachmentKind::Chat),
             included: true,
         });
         Ok(plan(model, self.reply_length()?, turns))
@@ -542,7 +632,8 @@ impl Chat {
             message_id: None,
             role: Role::User,
             text: model_text(text, &original.attachments),
-            attachments: original.attachments.iter().map(|a| a.title.clone()).collect(),
+            attachments: titles(&original.attachments, AttachmentKind::Note),
+            chats: titles(&original.attachments, AttachmentKind::Chat),
             included: true,
         });
         Ok(plan(model, self.reply_length()?, turns))
@@ -919,7 +1010,7 @@ fn check_outgoing(message: &Outgoing<'_>) -> Result<(), ChatError> {
     if chars > MAX_MESSAGE_CHARS {
         return Err(ChatError::MessageTooLong { chars });
     }
-    if message.attachments.len() > MAX_ATTACHMENTS {
+    if message.attachments.iter().filter(|a| a.kind == AttachmentKind::Note).count() > MAX_ATTACHMENTS {
         return Err(ChatError::TooManyAttachments);
     }
     if !message.attachments.is_empty() {
@@ -932,18 +1023,148 @@ fn check_outgoing(message: &Outgoing<'_>) -> Result<(), ChatError> {
 }
 
 /// What a model reads for a message: each attached note in a `<note>`
-/// block, then the message itself. Without attachments, the text as typed.
+/// block, then excerpts of other chats in `<chat>` blocks with a line
+/// saying where they come from, then the message itself. Without
+/// attachments, the text as typed.
 pub fn model_text(text: &str, attachments: &[AttachmentRow]) -> String {
     if attachments.is_empty() {
         return text.to_owned();
     }
-    let mut out = String::new();
-    for a in attachments {
+    let block = |a: &AttachmentRow, tag: &str| {
         let title = a.title.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;");
-        out.push_str(&format!("<note title=\"{title}\">\n{}\n</note>\n\n", a.body.trim_end()));
+        format!("<{tag} title=\"{title}\">\n{}\n</{tag}>\n\n", a.body.trim_end())
+    };
+    let mut out = String::new();
+    for a in attachments.iter().filter(|a| a.kind == AttachmentKind::Note) {
+        out.push_str(&block(a, "note"));
+    }
+    let mut chats = attachments.iter().filter(|a| a.kind == AttachmentKind::Chat).peekable();
+    if chats.peek().is_some() {
+        out.push_str(CHATS_PREAMBLE);
+        out.push_str("\n\n");
+        for a in chats {
+            out.push_str(&block(a, "chat"));
+        }
     }
     out.push_str(text);
     out
+}
+
+/// Most other conversations a search sends excerpts of.
+pub const MAX_CHAT_EXCERPTS: usize = 3;
+/// How many of the newest messages a search goes through.
+const SEARCH_SCAN_LIMIT: u32 = 20_000;
+/// Most search words taken from a message.
+const MAX_SEARCH_TERMS: usize = 8;
+/// How much of each side of an excerpt is sent, in characters.
+const EXCERPT_QUESTION_CHARS: usize = 800;
+const EXCERPT_REPLY_CHARS: usize = 2_000;
+/// Tells the model what the `<chat>` blocks are.
+const CHATS_PREAMBLE: &str = "The user asked OMNIA to search their other chats for this message. \
+These excerpts were found. Use them if they help, and say which chat you used.";
+
+/// Words that say nothing about what a message is about, including the
+/// ones people use to ask for a search ("what did we say in my other chat").
+const STOP_WORDS: &[&str] = &[
+    "about",
+    "after",
+    "again",
+    "also",
+    "and",
+    "any",
+    "anything",
+    "are",
+    "back",
+    "been",
+    "before",
+    "but",
+    "can",
+    "chat",
+    "chats",
+    "conversation",
+    "conversations",
+    "could",
+    "did",
+    "discussed",
+    "does",
+    "earlier",
+    "for",
+    "from",
+    "had",
+    "has",
+    "have",
+    "how",
+    "into",
+    "just",
+    "last",
+    "like",
+    "mentioned",
+    "more",
+    "other",
+    "our",
+    "previous",
+    "remember",
+    "said",
+    "say",
+    "search",
+    "should",
+    "some",
+    "talk",
+    "talked",
+    "tell",
+    "than",
+    "that",
+    "the",
+    "their",
+    "them",
+    "then",
+    "there",
+    "these",
+    "they",
+    "this",
+    "time",
+    "told",
+    "was",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "while",
+    "who",
+    "why",
+    "will",
+    "with",
+    "would",
+    "you",
+    "your",
+];
+
+/// The words of a message worth searching for: lower case, at least three
+/// letters, not a stop word, each once, at most [`MAX_SEARCH_TERMS`].
+fn search_terms(text: &str) -> Vec<String> {
+    let mut terms: Vec<String> = Vec::new();
+    for word in text.split(|c: char| !c.is_alphanumeric()) {
+        let word = word.to_lowercase();
+        if word.chars().count() < 3 || STOP_WORDS.contains(&word.as_str()) || terms.contains(&word) {
+            continue;
+        }
+        terms.push(word);
+        if terms.len() == MAX_SEARCH_TERMS {
+            break;
+        }
+    }
+    terms
+}
+
+/// The start of `text`, at most `max` characters, marked when cut.
+fn clip(text: &str, max: usize) -> String {
+    let text = text.trim();
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let cut: String = text.chars().take(max).collect();
+    format!("{} […]", cut.trim_end())
 }
 
 /// The saved messages a cloud request would carry, the same ones a local
@@ -956,7 +1177,8 @@ fn planned_turns(messages: &[MessageRow], exclude: &[String]) -> Vec<PlannedTurn
             message_id: Some(m.id.clone()),
             role: role(m.role),
             text: model_text(&m.content, &m.attachments),
-            attachments: m.attachments.iter().map(|a| a.title.clone()).collect(),
+            attachments: titles(&m.attachments, AttachmentKind::Note),
+            chats: titles(&m.attachments, AttachmentKind::Chat),
             included: !exclude.contains(&m.id),
         })
         .collect()
@@ -969,8 +1191,14 @@ fn continue_turn() -> PlannedTurn {
         role: Role::User,
         text: CONTINUE_PROMPT.into(),
         attachments: Vec::new(),
+        chats: Vec::new(),
         included: true,
     }
+}
+
+/// Titles of the attachments of one kind, in order.
+fn titles(attachments: &[AttachmentRow], kind: AttachmentKind) -> Vec<String> {
+    attachments.iter().filter(|a| a.kind == kind).map(|a| a.title.clone()).collect()
 }
 
 fn plan(model: &str, length: ReplyLength, turns: Vec<PlannedTurn>) -> CloudPlan {
@@ -1044,6 +1272,35 @@ fn title_prompt(question: &str, reply: &str) -> String {
     )
 }
 
+/// What the model is asked when checking whether the title still fits:
+/// the current title and the latest exchanges, each cut like the first.
+fn retitle_prompt(title: &str, messages: &[MessageRow]) -> String {
+    let start = |text: &str| -> String { text.chars().take(TITLE_SOURCE_CHARS / 2).collect() };
+    let first_recent = messages
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.role == MessageRole::User)
+        .map(|(i, _)| i)
+        .rev()
+        .nth(RETITLE_WINDOW - 1)
+        .unwrap_or(0);
+    let recent: Vec<String> = messages[first_recent..]
+        .iter()
+        .filter(|m| !m.content.trim().is_empty())
+        .map(|m| {
+            let who = if m.role == MessageRole::User { "Message" } else { "Reply" };
+            format!("{who}:\n{}", start(&m.content))
+        })
+        .collect();
+    format!(
+        "This conversation is titled \"{title}\". These are its latest messages.\n\n{}\n\n\
+         If the title still describes what the conversation is about now, reply with exactly {SAME_TITLE}. \
+         If the topic has changed, write a new title in at most six words, in the language of the messages. \
+         Reply with the title only, without quotes or punctuation at the end.",
+        recent.join("\n\n")
+    )
+}
+
 /// The model's title as a sidebar label: its first line, without the
 /// quotes, markdown or "Title:" models add, shortened like any title.
 fn clean_title(text: &str) -> Option<String> {
@@ -1086,6 +1343,7 @@ mod tests {
     fn attached_notes_come_before_the_message_with_their_titles_escaped() {
         assert_eq!(model_text("Plain", &[]), "Plain");
         let note = |title: &str, body: &str| AttachmentRow {
+            kind: AttachmentKind::Note,
             note_id: "n".into(),
             title: title.into(),
             revision: 1,
@@ -1101,7 +1359,13 @@ mod tests {
 
     #[test]
     fn too_many_or_too_long_attachments_are_refused() {
-        let note = |body: String| AttachmentRow { note_id: "n".into(), title: "T".into(), revision: 1, body };
+        let note = |body: String| AttachmentRow {
+            kind: AttachmentKind::Note,
+            note_id: "n".into(),
+            title: "T".into(),
+            revision: 1,
+            body,
+        };
         let many = Outgoing { text: "hi", attachments: (0..=MAX_ATTACHMENTS).map(|_| note("x".into())).collect() };
         assert!(matches!(check_outgoing(&many), Err(ChatError::TooManyAttachments)));
         let long = Outgoing { text: "hi", attachments: vec![note("x".repeat(MAX_SENT_CHARS))] };

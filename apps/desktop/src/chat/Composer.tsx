@@ -16,15 +16,19 @@ interface Props {
   busy: boolean;
   /** Why sending is not possible right now, or null when it is. */
   blockedReason: string | null;
-  onSend: (text: string, notes: NoteRef[]) => Promise<boolean>;
+  onSend: (text: string, notes: NoteRef[], searchChats: boolean) => Promise<boolean>;
   onStop: () => void;
   /** A note to attach, sent from the Notes section; `seq` changes per request. */
   incoming?: { note: NoteRef; seq: number } | null;
+  /** The message goes to a cloud model, which shows the consent screen first. */
+  cloud?: boolean;
 }
 
-export function Composer({ busy, blockedReason, onSend, onStop, incoming = null }: Props) {
+export function Composer({ busy, blockedReason, onSend, onStop, incoming = null, cloud = false }: Props) {
   const [text, setText] = useState("");
   const [notes, setNotes] = useState<NoteRef[]>([]);
+  /** Search the user's other chats for this message and send what is found with it. */
+  const [searchChats, setSearchChats] = useState(false);
   const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -54,16 +58,21 @@ export function Composer({ busy, blockedReason, onSend, onStop, incoming = null 
     // than when the reply finishes.
     const sent = text;
     const sentNotes = notes;
+    const searched = searchChats;
     setText("");
     setNotes([]);
+    // A search is asked for one message at a time.
+    setSearchChats(false);
     setSending(true);
-    const accepted = await onSend(sent, sentNotes);
+    const accepted = await onSend(sent, sentNotes, searched);
     setSending(false);
-    // The core refused it, so nothing was saved: put the text and notes back
-    // unless something new has been typed meanwhile, so nothing is lost.
+    // The core refused it, so nothing was saved: put the text, notes and
+    // search back unless something new has been typed meanwhile, so nothing
+    // is lost.
     if (!accepted) {
       setText((current) => (current === "" ? sent : current));
       setNotes((current) => (current.length === 0 ? sentNotes : current));
+      setSearchChats((current) => current || searched);
     }
     input.current?.focus();
   }
@@ -118,7 +127,11 @@ export function Composer({ busy, blockedReason, onSend, onStop, incoming = null 
           {blockedReason ??
             (busy
               ? "Esc stops the reply"
-              : notes.length > 0
+              : searchChats
+                ? cloud
+                  ? "Searches your other chats on this PC first; you see what was found before anything is sent"
+                  : "Searches your other chats first and sends what it finds with this message"
+                : notes.length > 0
                 ? `${String(notes.length)} ${notes.length === 1 ? "note goes" : "notes go"} with this message · Enter sends`
                 : "Enter sends · Shift+Enter adds a line")}
         </span>
@@ -133,6 +146,18 @@ export function Composer({ busy, blockedReason, onSend, onStop, incoming = null 
           }}
         >
           Attach note
+        </button>
+        <button
+          type="button"
+          className="button button-quiet composer-toggle"
+          aria-pressed={searchChats}
+          title="Search your other chats for this message, and send the best matches with it"
+          onClick={() => {
+            setSearchChats((on) => !on);
+            input.current?.focus();
+          }}
+        >
+          Search my chats
         </button>
         {busy ? (
           <button type="button" className="button" onClick={onStop}>

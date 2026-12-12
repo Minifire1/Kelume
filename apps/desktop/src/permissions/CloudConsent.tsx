@@ -79,6 +79,12 @@ export function CloudConsentView({ consent, excluded, onToggle, edited }: Props)
                     {m.attachments.map((t) => `“${t}”`).join(", ")}, in full below
                   </p>
                 )}
+                {m.chats.length > 0 && (
+                  <p className="consent-attachments consent-chats mono">
+                    With excerpts of your {m.chats.length === 1 ? "chat" : "chats"}{" "}
+                    {m.chats.map((t) => `“${t}”`).join(", ")}, found by searching on this PC, in full below
+                  </p>
+                )}
                 <p className="consent-text">{m.text}</p>
               </li>
             );

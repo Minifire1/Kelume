@@ -14,6 +14,8 @@ pub struct ConversationRow {
     pub model: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// The user typed the title, so it is never replaced automatically.
+    pub title_by_user: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,13 +67,48 @@ pub struct MessageRow {
     pub attachments: Vec<AttachmentRow>,
 }
 
-/// A note attached to a message, as it was when the message was sent.
+/// What a message carries with it, copied as it was when it was sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttachmentRow {
+    pub kind: AttachmentKind,
+    /// The note's id, or for a chat excerpt the other conversation's id.
     pub note_id: String,
     pub title: String,
+    /// The note's revision; 0 for a chat excerpt.
     pub revision: i64,
     pub body: String,
+}
+
+/// Where an attachment came from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AttachmentKind {
+    /// A note the user attached.
+    #[default]
+    Note,
+    /// An excerpt of another conversation, found by searching the user's chats.
+    Chat,
+}
+
+impl AttachmentKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Note => "note",
+            Self::Chat => "chat",
+        }
+    }
+}
+
+/// A message found while scanning chats for a search, with its
+/// conversation's title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedMessage {
+    pub conversation_id: String,
+    pub conversation_title: String,
+    pub message_id: String,
+    pub role: MessageRole,
+    pub content: String,
+    pub model: Option<String>,
+    pub created_at: String,
 }
 
 /// The final state of a reply.
@@ -109,7 +146,7 @@ impl MessageStatus {
     }
 }
 
-const CONVERSATION_COLUMNS: &str = "id, title, model, created_at, updated_at, provider";
+const CONVERSATION_COLUMNS: &str = "id, title, model, created_at, updated_at, provider, title_by_user";
 const MESSAGE_COLUMNS: &str = "id, conversation_id, role, content, thinking, model, status, error_code, \
                                error_message, eval_count, eval_duration_ms, created_at, provider, route_reason, \
                                cut_off";
@@ -123,6 +160,7 @@ fn conversation_row(row: &Row<'_>) -> rusqlite::Result<ConversationRow> {
         created_at: row.get(3)?,
         updated_at: row.get(4)?,
         provider: row.get(5)?,
+        title_by_user: row.get::<_, i64>(6)? != 0,
     })
 }
 
@@ -160,7 +198,12 @@ fn message_row(row: &Row<'_>) -> rusqlite::Result<MessageRow> {
 }
 
 fn attachment_row(row: &Row<'_>, first: usize) -> rusqlite::Result<AttachmentRow> {
+    let kind = match row.get_ref(first + 4)?.as_str()? {
+        "chat" => AttachmentKind::Chat,
+        _ => AttachmentKind::Note,
+    };
     Ok(AttachmentRow {
+        kind,
         note_id: row.get(first)?,
         title: row.get(first + 1)?,
         revision: row.get(first + 2)?,
@@ -170,7 +213,7 @@ fn attachment_row(row: &Row<'_>, first: usize) -> rusqlite::Result<AttachmentRow
 
 fn attachments_of(conn: &rusqlite::Connection, message_id: &str) -> rusqlite::Result<Vec<AttachmentRow>> {
     let mut stmt = conn.prepare(
-        "SELECT note_id, title, revision, body FROM message_attachments WHERE message_id = ?1 ORDER BY position",
+        "SELECT note_id, title, revision, body, kind FROM message_attachments WHERE message_id = ?1 ORDER BY position",
     )?;
     let rows = stmt.query_map([message_id], |r| attachment_row(r, 0))?;
     rows.collect()
@@ -233,9 +276,60 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Returns false if the conversation does not exist.
+    /// Sets the title the user typed; from now on it is never replaced
+    /// automatically. Returns false if the conversation does not exist.
     pub fn rename_conversation(&self, id: &str, title: &str) -> Result<bool> {
-        Ok(self.conn().execute("UPDATE conversations SET title = ?2 WHERE id = ?1", params![id, title])? > 0)
+        Ok(self
+            .conn()
+            .execute("UPDATE conversations SET title = ?2, title_by_user = 1 WHERE id = ?1", params![id, title])?
+            > 0)
+    }
+
+    /// Replaces an automatic title, only if it is still `current` and the
+    /// user has not typed one. Returns false when nothing changed.
+    pub fn retitle_conversation(&self, id: &str, current: &str, title: &str) -> Result<bool> {
+        Ok(self.conn().execute(
+            "UPDATE conversations SET title = ?3 WHERE id = ?1 AND title = ?2 AND title_by_user = 0",
+            params![id, current, title],
+        )? > 0)
+    }
+
+    /// Goes through finished messages with text, newest first, at most
+    /// `limit` of them, leaving out the conversation `skip`. Keeps those
+    /// `keep` accepts.
+    pub fn scan_messages(
+        &self,
+        skip: Option<&str>,
+        limit: u32,
+        mut keep: impl FnMut(&str) -> bool,
+    ) -> Result<Vec<ScannedMessage>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT m.conversation_id, c.title, m.id, m.role, m.content, m.model, m.created_at
+             FROM messages m JOIN conversations c ON c.id = m.conversation_id
+             WHERE m.conversation_id IS NOT ?1 AND m.status IN ('complete', 'stopped') AND m.content <> ''
+             ORDER BY m.rowid DESC
+             LIMIT ?2",
+        )?;
+        let mut rows = stmt.query(params![skip, limit])?;
+        let mut found = Vec::new();
+        while let Some(row) = rows.next()? {
+            let content: String = row.get(4)?;
+            if !keep(&content) {
+                continue;
+            }
+            let role = if row.get::<_, String>(3)? == "user" { MessageRole::User } else { MessageRole::Assistant };
+            found.push(ScannedMessage {
+                conversation_id: row.get(0)?,
+                conversation_title: row.get(1)?,
+                message_id: row.get(2)?,
+                role,
+                content,
+                model: row.get(5)?,
+                created_at: row.get(6)?,
+            });
+        }
+        Ok(found)
     }
 
     pub fn set_conversation_model(&self, id: &str, provider: &str, model: &str) -> Result<bool> {
@@ -258,7 +352,7 @@ impl Store {
         let mut rows: Vec<MessageRow> =
             stmt.query_map([conversation_id], message_row)?.collect::<rusqlite::Result<_>>()?;
         let mut stmt = conn.prepare(
-            "SELECT a.message_id, a.note_id, a.title, a.revision, a.body
+            "SELECT a.message_id, a.note_id, a.title, a.revision, a.body, a.kind
              FROM message_attachments a JOIN messages m ON m.id = a.message_id
              WHERE m.conversation_id = ?1
              ORDER BY a.message_id, a.position",
@@ -321,9 +415,9 @@ impl Store {
         )?;
         for (position, a) in attachments.iter().enumerate() {
             tx.execute(
-                "INSERT INTO message_attachments (message_id, position, note_id, title, revision, body)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![id, position as i64, a.note_id, a.title, a.revision, a.body],
+                "INSERT INTO message_attachments (message_id, position, note_id, title, revision, body, kind)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![id, position as i64, a.note_id, a.title, a.revision, a.body, a.kind.as_str()],
             )?;
         }
         tx.execute(&format!("UPDATE conversations SET updated_at = {NOW} WHERE id = ?1"), [conversation_id])?;
@@ -442,6 +536,42 @@ mod tests {
     }
 
     #[test]
+    fn an_automatic_title_never_replaces_a_typed_one_or_a_newer_one() {
+        let store = store_with_conversation();
+        assert!(!store.conversation("c1").unwrap().unwrap().title_by_user);
+        assert!(!store.retitle_conversation("c1", "Old title", "Lifetimes").unwrap(), "the title moved on");
+        assert!(store.retitle_conversation("c1", "Rust lifetimes", "Lifetimes").unwrap());
+        let row = store.conversation("c1").unwrap().unwrap();
+        assert_eq!((row.title.as_str(), row.title_by_user), ("Lifetimes", false));
+
+        assert!(store.rename_conversation("c1", "Mine").unwrap());
+        assert!(store.conversation("c1").unwrap().unwrap().title_by_user);
+        assert!(!store.retitle_conversation("c1", "Mine", "Other").unwrap());
+        assert_eq!(store.conversation("c1").unwrap().unwrap().title, "Mine");
+    }
+
+    #[test]
+    fn scanning_skips_one_conversation_unfinished_replies_and_keeps_newest_first() {
+        let store = store_with_conversation();
+        store.create_conversation("c2", "Trip to Rome", "ollama", None).unwrap();
+        store.insert_message("a", "c1", MessageRole::User, "rome in c1", None, MessageStatus::Complete).unwrap();
+        store.insert_message("b", "c2", MessageRole::User, "Rome in May?", None, MessageStatus::Complete).unwrap();
+        store
+            .insert_message("c", "c2", MessageRole::Assistant, "Rome is warm", Some("m"), MessageStatus::Complete)
+            .unwrap();
+        store.insert_message("d", "c2", MessageRole::Assistant, "Rome…", Some("m"), MessageStatus::Streaming).unwrap();
+        store.insert_message("e", "c2", MessageRole::User, "Paris", None, MessageStatus::Complete).unwrap();
+
+        let found = store.scan_messages(Some("c1"), 100, |text| text.contains("Rome")).unwrap();
+        let ids: Vec<_> = found.iter().map(|m| m.message_id.as_str()).collect();
+        assert_eq!(ids, ["c", "b"]);
+        assert_eq!(found[0].conversation_title, "Trip to Rome");
+        assert_eq!(found[0].role, MessageRole::Assistant);
+        assert_eq!(store.scan_messages(None, 100, |_| true).unwrap().len(), 4);
+        assert_eq!(store.scan_messages(None, 1, |_| true).unwrap().len(), 1);
+    }
+
+    #[test]
     fn search_matches_titles_literally_and_lists_recent_first() {
         let store = store_with_conversation();
         store.create_conversation("c2", "Budget 100% done", "ollama", None).unwrap();
@@ -512,6 +642,7 @@ mod tests {
     fn attachments_are_kept_with_their_message_in_order() {
         let store = store_with_conversation();
         let note = |id: &str, title: &str| AttachmentRow {
+            kind: AttachmentKind::Note,
             note_id: id.into(),
             title: title.into(),
             revision: 2,

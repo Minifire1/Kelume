@@ -106,8 +106,13 @@ async fn editing_a_message_replaces_it_and_everything_after_it() {
 #[tokio::test]
 async fn an_edited_message_keeps_its_attached_notes() {
     let f = fixture().await;
-    let note =
-        AttachmentRow { note_id: "n1".into(), title: "Plan".into(), revision: 3, body: "Ship on Friday.".into() };
+    let note = AttachmentRow {
+        kind: Default::default(),
+        note_id: "n1".into(),
+        title: "Plan".into(),
+        revision: 3,
+        body: "Ship on Friday.".into(),
+    };
     let outgoing = omnia_chat::Outgoing { text: "Summarize", attachments: vec![note.clone()] };
     let reply = f
         .chat

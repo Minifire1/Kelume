@@ -62,11 +62,21 @@ pub async fn send_message(
     model: String,
     text: String,
     notes: Vec<String>,
+    search_chats: Option<bool>,
     exclude: Vec<String>,
     on_event: Channel<ChatEvent>,
 ) -> Result<Message, ApiError> {
     core.api()?
-        .send_message(conversation_id.as_deref(), &provider, &model, &text, &notes, &exclude, forward(on_event))
+        .send_message_with(
+            conversation_id.as_deref(),
+            &provider,
+            &model,
+            &text,
+            &notes,
+            search_chats.unwrap_or(false),
+            &exclude,
+            forward(on_event),
+        )
         .await
 }
 
