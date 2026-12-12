@@ -31,6 +31,8 @@ function freshDataDir() {
 }
 
 async function send(page, text) {
+  // Enter does nothing while a reply is still being finished.
+  await page.getByRole("button", { name: "Stop generating" }).waitFor({ state: "detached" });
   await page.getByRole("textbox", { name: "Message" }).fill(text);
   await page.keyboard.press("Enter");
 }
