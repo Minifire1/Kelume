@@ -208,6 +208,22 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         // so the UI can offer to continue it. Older replies are not marked.
         sql: "ALTER TABLE messages ADD COLUMN cut_off INTEGER NOT NULL DEFAULT 0 CHECK (cut_off IN (0, 1));",
     },
+    Migration {
+        version: 8,
+        name: "title_by_user_and_chat_excerpts",
+        // v1.1.3. A title the user typed is never replaced by an automatic
+        // one. Older rows cannot tell a typed title from one the model wrote,
+        // so they are all treated as typed and keep their title.
+        //
+        // An attachment is now either a note or an excerpt of another chat
+        // found by searching ('chat': note_id holds that conversation's id,
+        // revision is 0). Like a note, the excerpt is a copy as it was sent.
+        sql: "ALTER TABLE conversations ADD COLUMN title_by_user INTEGER NOT NULL DEFAULT 0
+                  CHECK (title_by_user IN (0, 1));
+              UPDATE conversations SET title_by_user = 1;
+              ALTER TABLE message_attachments ADD COLUMN kind TEXT NOT NULL DEFAULT 'note'
+                  CHECK (kind IN ('note', 'chat'));",
+    },
 ];
 
 /// The schema version this build of OMNIA writes.
@@ -387,6 +403,40 @@ mod tests {
             .query_row("SELECT content, cut_off FROM messages WHERE id = 'm1'", [], |r| Ok((r.get(0)?, r.get(1)?)))
             .unwrap();
         assert_eq!((content.as_str(), cut_off), ("Hi", 0));
+    }
+
+    #[test]
+    fn upgrades_a_version_7_database_keeping_old_titles_and_note_attachments() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        for m in &MIGRATIONS[..7] {
+            tx.execute_batch(m.sql).unwrap();
+        }
+        tx.pragma_update(None, "user_version", 7).unwrap();
+        tx.execute("INSERT INTO conversations (id, title, model) VALUES ('c1', 'Old chat', 'qwen3:8b')", []).unwrap();
+        tx.execute(
+            "INSERT INTO messages (id, conversation_id, role, content, status) VALUES ('m1', 'c1', 'user', 'Hi', 'complete')",
+            [],
+        )
+        .unwrap();
+        tx.execute(
+            "INSERT INTO message_attachments (message_id, position, note_id, title, revision, body)
+             VALUES ('m1', 0, 'n1', 'Kept', 3, 'Body')",
+            [],
+        )
+        .unwrap();
+        tx.commit().unwrap();
+
+        assert_eq!(migrate(&mut conn).unwrap(), LATEST_SCHEMA_VERSION - 7);
+        let by_user: i64 =
+            conn.query_row("SELECT title_by_user FROM conversations WHERE id = 'c1'", [], |r| r.get(0)).unwrap();
+        assert_eq!(by_user, 1, "an old title may have been typed, so it is kept");
+        let kind: String = conn.query_row("SELECT kind FROM message_attachments", [], |r| r.get(0)).unwrap();
+        assert_eq!(kind, "note");
+        conn.execute("INSERT INTO conversations (id, title) VALUES ('c2', 'New')", []).unwrap();
+        let by_user: i64 =
+            conn.query_row("SELECT title_by_user FROM conversations WHERE id = 'c2'", [], |r| r.get(0)).unwrap();
+        assert_eq!(by_user, 0, "a new conversation starts with an automatic title");
     }
 
     #[test]

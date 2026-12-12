@@ -142,7 +142,7 @@ describe("M5 integration", () => {
       await page.keyboard.press("Enter");
       const messages = page.getByRole("list", { name: "Messages" });
       await messages.getByText("Leave on Friday.").waitFor();
-      await messages.getByRole("list", { name: "Notes sent with this message" }).getByText("Trip plan").waitFor();
+      await messages.getByRole("list", { name: "Sent with this message" }).getByText("Trip plan").waitFor();
 
       const sent = ollama.chatRequests.at(-1).messages;
       assert.equal(sent.length, 1);
@@ -212,7 +212,7 @@ describe("M5 integration", () => {
       const reportZip = await savedPath(page, "Report");
       const report = unzip(reportZip);
       const text = readFileSync(join(report, "report.txt"), "utf8");
-      assert.match(text, /Version: +1\.1\.2 /);
+      assert.match(text, /Version: +1\.1\.3 /);
       assert.ok(!text.includes(planted) && !text.includes("Export me"), "the report holds note content");
     } finally {
       await app.close();

@@ -121,6 +121,7 @@ impl From<ChatError> for ApiError {
             ChatError::EmptyMessage
             | ChatError::MessageTooLong { .. }
             | ChatError::NoModel
+            | ChatError::NoChatsFound
             | ChatError::InvalidTitle
             | ChatError::NothingToRetry
             | ChatError::NothingToContinue

@@ -151,12 +151,16 @@ export const api = {
    * first. A cloud model rejects with `approval_required` and the consent
    * screen first; `exclude` lists messages the user left out of it.
    * `notes` attaches notes by id: a copy of each goes with the message.
+   * With `searchChats`, the core first searches the user's other chats for
+   * the message and sends excerpts of what it finds with it (rejecting with
+   * `invalid_input` when nothing matches).
    */
   sendMessage: (
     conversationId: string | null,
     choice: ModelChoice,
     text: string,
     notes: string[],
+    searchChats: boolean,
     exclude: string[],
     onEvent: (event: ChatEvent) => void,
   ) =>
@@ -167,6 +171,7 @@ export const api = {
         model: choice.model,
         text,
         notes,
+        searchChats,
         exclude,
         onEvent: channel(onEvent),
       }),

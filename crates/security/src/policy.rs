@@ -45,6 +45,11 @@ pub enum Action {
     /// note id. Whether the content may leave the PC is `provider.send`'s
     /// question; this records which note went where.
     NoteShare,
+    /// Send excerpts of another conversation to a model, found by searching
+    /// the user's chats (v1.1.3). Resource: that conversation's id. Like
+    /// `note.share`, this records what went where; `provider.send` decides
+    /// whether it may leave the PC.
+    ChatShare,
 }
 
 /// How much confirmation an action needs.
@@ -87,7 +92,7 @@ pub fn rule(subject: Subject, action: Action, resource: &str) -> Rule {
         Subject::User => Rule::Tier(match action {
             // A folder can only be deleted once it is empty, so nothing is lost.
             SettingsWrite | PermissionRevoke | CredentialWrite | ProviderCheck | FolderDelete | NoteWrite
-            | NoteShare => Tier::Ordinary,
+            | NoteShare | ChatShare => Tier::Ordinary,
             ProviderSend => provider_tier(),
             ConversationDelete | NoteDelete | DataExport => Tier::Sensitive,
             SpendCapRaise => Tier::Critical,
@@ -97,7 +102,7 @@ pub fn rule(subject: Subject, action: Action, resource: &str) -> Rule {
             // bound it (spend cap, permissions, credentials, where data goes).
             SettingsWrite | PermissionRevoke | CredentialWrite | SpendCapRaise => Rule::Forbidden,
             // In V1 only the user writes notes or chooses which ones a model reads.
-            NoteWrite | NoteShare => Rule::Forbidden,
+            NoteWrite | NoteShare | ChatShare => Rule::Forbidden,
             // Nothing the assistant does is ordinary: it always asks first.
             ProviderSend => Rule::Tier(provider_tier().max(Tier::Sensitive)),
             ConversationDelete | NoteDelete | FolderDelete | DataExport | ProviderCheck => Rule::Tier(Tier::Sensitive),
@@ -142,7 +147,7 @@ impl Subject {
 }
 
 impl Action {
-    pub const ALL: [Action; 12] = [
+    pub const ALL: [Action; 13] = [
         Self::SettingsWrite,
         Self::ProviderSend,
         Self::ConversationDelete,
@@ -155,6 +160,7 @@ impl Action {
         Self::NoteDelete,
         Self::FolderDelete,
         Self::NoteShare,
+        Self::ChatShare,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -171,6 +177,7 @@ impl Action {
             Self::NoteDelete => "note.delete",
             Self::FolderDelete => "folder.delete",
             Self::NoteShare => "note.share",
+            Self::ChatShare => "chat.share",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -191,6 +198,7 @@ impl Action {
             Self::NoteDelete => "Delete notes",
             Self::FolderDelete => "Delete note folders",
             Self::NoteShare => "Send notes to a model",
+            Self::ChatShare => "Send excerpts of other chats to a model",
         }
     }
 }
@@ -257,6 +265,8 @@ mod tests {
         assert_eq!(standing_resource(DataExport, "notes"), "notes");
         assert_eq!(t(User, NoteShare, "n1"), Rule::Tier(Tier::Ordinary));
         assert_eq!(t(Assistant, NoteShare, "n1"), Rule::Forbidden);
+        assert_eq!(t(User, ChatShare, "c1"), Rule::Tier(Tier::Ordinary));
+        assert_eq!(t(Assistant, ChatShare, "c1"), Rule::Forbidden);
     }
 
     #[test]

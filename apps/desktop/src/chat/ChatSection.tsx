@@ -246,8 +246,9 @@ export function ChatSection({
   );
 
   /**
-   * The model titles a new conversation after its first reply. Quietly:
-   * when it cannot, the title from the first message stays.
+   * The model titles a new conversation after its first reply, and later
+   * updates the title when the topic moves on (never one the user typed).
+   * Quietly: when it cannot, the title stays as it is.
    */
   function nameConversation(conversationId: string) {
     api
@@ -258,7 +259,7 @@ export function ChatSection({
       .catch(() => undefined);
   }
 
-  async function send(text: string, notes: NoteRef[]): Promise<boolean> {
+  async function send(text: string, notes: NoteRef[], searchChats: boolean): Promise<boolean> {
     if (!choice) return false;
     setError(null);
     const conversationId = selectedId;
@@ -266,16 +267,15 @@ export function ChatSection({
     const noteIds = notes.map((n) => n.id);
     try {
       const run = (exclude: string[]) =>
-        api.sendMessage(conversationId, choice, text, noteIds, exclude, eventHandler(conversationId === null));
+        api.sendMessage(conversationId, choice, text, noteIds, searchChats, exclude, eventHandler(conversationId === null));
       // A cloud message shows the consent screen first; local ones never ask.
       const pending = choice.provider === "anthropic" ? withApproval(run) : run([]);
       if (choice.provider === "ollama") onModelUsed(choice.model);
       const final = await pending;
       if (final === null) return false; // denied: nothing was sent or saved
       settle(final);
-      if (conversationId === null && choice.provider === "ollama" && final.status === "complete") {
-        nameConversation(final.conversationId);
-      }
+      // The core decides whether the title needs writing or updating.
+      if (choice.provider === "ollama" && final.status === "complete") nameConversation(final.conversationId);
       return true;
     } catch (e) {
       setError(toUiError(e));
@@ -537,6 +537,11 @@ export function ChatSection({
             }
             onOpenSettings={onOpenSettings}
             onOpenNote={onOpenNote}
+            onOpenChat={(id) => {
+              // A search in the list could hide it; show every chat again.
+              if (!conversations.some((c) => c.id === id)) setQuery("");
+              openConversation(id);
+            }}
             savedNotes={savedNotes}
             onSaveAsNote={saveAsNote}
             onRegenerate={onRegenerate}
@@ -561,7 +566,14 @@ export function ChatSection({
             )}
           </div>
         )}
-        <Composer busy={busy} blockedReason={blockedReason} onSend={send} onStop={stop} incoming={incomingNote} />
+        <Composer
+          busy={busy}
+          blockedReason={blockedReason}
+          onSend={send}
+          onStop={stop}
+          incoming={incomingNote}
+          cloud={choice?.provider === "anthropic"}
+        />
       </section>
     </div>
   );

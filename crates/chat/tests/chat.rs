@@ -318,6 +318,7 @@ async fn replies_cut_off_by_a_restart_become_retryable() {
 async fn attached_notes_are_sent_with_the_message_and_stay_in_the_history() {
     let f = fixture().await;
     let attachment = omnia_store::AttachmentRow {
+        kind: omnia_store::AttachmentKind::Note,
         note_id: "n1".into(),
         title: "Trip plan".into(),
         revision: 4,
@@ -428,4 +429,90 @@ async fn a_title_the_user_chose_or_a_failed_reply_is_left_alone() {
     assert!(f.chat.name(&f.ollama(), &permit(), &ok.conversation_id).await.unwrap().is_none());
     assert_eq!(f.chat.conversation(&ok.conversation_id).unwrap().title, "Third chat");
     assert_eq!(f.mock.chat_requests().len(), 4, "no title was asked for the renamed or failed chats");
+}
+
+#[tokio::test]
+async fn the_title_follows_the_topic_every_few_exchanges_unless_the_user_named_it() {
+    let f = fixture().await;
+    let (_, mut sink) = recorder();
+    let first = f.chat.send(&f.ollama(), &permit(), None, "qwen3:8b", "Plan a trip to Paris", &mut sink).await.unwrap();
+    let id = first.conversation_id;
+    f.mock.script(ChatScript::reply(&["Paris trip"]));
+    assert_eq!(f.chat.name(&f.ollama(), &permit(), &id).await.unwrap().unwrap().title, "Paris trip");
+
+    // Exchanges 2 and 3 ask nothing.
+    for text in ["Which museums?", "Now help me with my CV"] {
+        f.chat.send(&f.ollama(), &permit(), Some(&id), "qwen3:8b", text, &mut sink).await.unwrap();
+        assert!(f.chat.name(&f.ollama(), &permit(), &id).await.unwrap().is_none());
+    }
+    let asked = f.mock.chat_requests().len();
+    assert_eq!(asked, 4, "three replies and one title");
+
+    // At the fourth exchange the model is asked whether the title still fits.
+    f.chat.send(&f.ollama(), &permit(), Some(&id), "qwen3:8b", "Make the CV one page", &mut sink).await.unwrap();
+    f.mock.script(ChatScript::reply(&["Writing a one-page CV"]));
+    let renamed = f.chat.name(&f.ollama(), &permit(), &id).await.unwrap().expect("the topic changed");
+    assert_eq!(renamed.title, "Writing a one-page CV");
+    assert!(!renamed.title_by_user);
+    let prompt = f.mock.chat_requests()[asked + 1]["messages"][0]["content"].as_str().unwrap().to_owned();
+    assert!(prompt.contains("titled \"Paris trip\""));
+    assert!(prompt.contains("Make the CV one page"));
+    assert!(!prompt.contains("Plan a trip to Paris"), "only the latest exchanges");
+
+    // "SAME" keeps the title.
+    for text in ["Add a skills list", "Shorter", "Thanks"] {
+        f.chat.send(&f.ollama(), &permit(), Some(&id), "qwen3:8b", text, &mut sink).await.unwrap();
+    }
+    f.chat.send(&f.ollama(), &permit(), Some(&id), "qwen3:8b", "One more change", &mut sink).await.unwrap();
+    f.mock.script(ChatScript::reply(&["SAME"]));
+    assert!(f.chat.name(&f.ollama(), &permit(), &id).await.unwrap().is_none());
+    assert_eq!(f.chat.conversation(&id).unwrap().title, "Writing a one-page CV");
+
+    // A typed title is never replaced, at any exchange.
+    f.chat.rename(&id, "My CV").unwrap();
+    for text in ["a", "b", "c", "d"] {
+        f.chat.send(&f.ollama(), &permit(), Some(&id), "qwen3:8b", text, &mut sink).await.unwrap();
+    }
+    let before = f.mock.chat_requests().len();
+    assert!(f.chat.name(&f.ollama(), &permit(), &id).await.unwrap().is_none());
+    assert_eq!(f.mock.chat_requests().len(), before, "nothing asked");
+    assert_eq!(f.chat.conversation(&id).unwrap().title, "My CV");
+}
+
+#[tokio::test]
+async fn searching_other_chats_finds_the_best_matching_exchange_of_each() {
+    let f = fixture().await;
+    let (_, mut sink) = recorder();
+    f.mock.script(ChatScript::reply(&["Book the Louvre for Tuesday morning."]));
+    let paris = f
+        .chat
+        .send(&f.ollama(), &permit(), None, "qwen3:8b", "Louvre tickets for the Paris trip?", &mut sink)
+        .await
+        .unwrap();
+    f.chat.send(&f.ollama(), &permit(), None, "qwen3:8b", "Bake sourdough bread", &mut sink).await.unwrap();
+    let here = f.chat.send(&f.ollama(), &permit(), None, "qwen3:8b", "Paris again", &mut sink).await.unwrap();
+
+    let found = f
+        .chat
+        .find_in_chats("What did we decide about the Louvre tickets in my other chat?", Some(&here.conversation_id))
+        .unwrap();
+    assert_eq!(found.len(), 1);
+    let excerpt = &found[0];
+    assert_eq!(excerpt.kind, omnia_store::AttachmentKind::Chat);
+    assert_eq!(excerpt.note_id, paris.conversation_id);
+    assert_eq!(excerpt.title, "Louvre tickets for the Paris trip?");
+    assert!(excerpt.body.contains("User: Louvre tickets for the Paris trip?"));
+    assert!(excerpt.body.contains("Reply (qwen3:8b): Book the Louvre for Tuesday morning."));
+
+    // Nothing to search for, or nothing matching, finds nothing.
+    assert!(f.chat.find_in_chats("what did we say in the other chat?", None).unwrap().is_empty());
+    assert!(f.chat.find_in_chats("quantum chromodynamics", None).unwrap().is_empty());
+    // The conversation the message goes to is never searched.
+    assert!(f.chat.find_in_chats("Louvre tickets", Some(&paris.conversation_id)).unwrap().is_empty());
+
+    // The model reads the excerpts in <chat> blocks after a line saying what they are.
+    let text = omnia_chat::model_text("When is the Louvre?", &found);
+    assert!(text.starts_with("The user asked OMNIA to search their other chats"));
+    assert!(text.contains("<chat title=\"Louvre tickets for the Paris trip?\">"));
+    assert!(text.ends_with("When is the Louvre?"));
 }

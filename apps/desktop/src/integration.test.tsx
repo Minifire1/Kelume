@@ -84,7 +84,7 @@ describe("notes in chat", () => {
     expect(screen.queryByRole("list", { name: "Attached notes" })).not.toBeInTheDocument();
     expect(core.audit().filter((e) => e.action === "note.share").map((e) => e.resource)).toEqual([trip.id]);
 
-    const sent = within(screen.getByRole("list", { name: "Notes sent with this message" }));
+    const sent = within(screen.getByRole("list", { name: "Sent with this message" }));
     expect(sent.getByText("rev 1")).toBeInTheDocument();
     await user.click(sent.getByRole("button", { name: "Trip plan" }));
     expect(await screen.findByRole("textbox", { name: "Note title" })).toHaveValue("Trip plan");

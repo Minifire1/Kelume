@@ -25,6 +25,7 @@ import type {
   Conversation,
   Folder,
   Message,
+  MessageAttachment,
   Note,
   OllamaStatus,
   ReplyLength,
@@ -33,9 +34,9 @@ import type {
 } from "../api/client";
 
 export const INFO: AppInfo = {
-  apiVersion: 8,
-  appVersion: "1.1.2",
-  schemaVersion: 7,
+  apiVersion: 9,
+  appVersion: "1.1.3",
+  schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\OMNIA",
   logsDir: "C:\\Users\\test\\AppData\\Local\\OMNIA\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -71,6 +72,10 @@ export type ReplyScript =
 /** What the model is asked when a cut-off reply is continued, as crates/chat writes it. */
 export const CONTINUE_PROMPT =
   "Your last reply was cut off. Continue it exactly where it stopped, without repeating anything or starting over.";
+/** The line before excerpts of other chats, as crates/chat writes it. */
+export const CHATS_PREAMBLE =
+  "The user asked OMNIA to search their other chats for this message. These excerpts were found. Use them if they help, and say which chat you used.";
+const SEARCH_STOP = new Set(["what", "about", "chat", "chats", "other", "said", "remember", "that", "this", "with", "were"]);
 const INSTRUCTIONS: Record<ReplyLength, string | null> = {
   short:
     "Keep your replies short: a few sentences or a brief list. Write more only when the question cannot be answered well in less.",
@@ -172,6 +177,8 @@ export function fakeCore(options: Options = {}) {
   /** Titles `name_conversation` hands out, and each conversation's first title. */
   const titles: string[] = [];
   const firstTitles = new Map<string, string>();
+  /** Conversations the user renamed: never titled automatically again. */
+  const typedTitles = new Set<string>();
   const calls: { cmd: string; args: Record<string, unknown> }[] = [];
   const held = new Map<string, () => void>();
 
@@ -270,7 +277,7 @@ export function fakeCore(options: Options = {}) {
   const consentGate = (
     conversation: Conversation | null,
     model: string,
-    text: { text: string; titles: string[] } | null,
+    text: { text: string; titles: string[]; chats?: string[] } | null,
     exclude: string[],
     reason: string,
   ) => {
@@ -285,10 +292,13 @@ export function fakeCore(options: Options = {}) {
         id: m.id,
         role: m.role,
         text: modelText.get(m.id) ?? m.content,
-        attachments: m.attachments.map((a) => a.title),
+        attachments: m.attachments.filter((a) => a.kind === "note").map((a) => a.title),
+        chats: m.attachments.filter((a) => a.kind === "chat").map((a) => a.title),
         included: !exclude.includes(m.id),
       })),
-      ...(text === null ? [] : [{ id: null, role: "user" as const, text: text.text, attachments: text.titles, included: true }]),
+      ...(text === null
+        ? []
+        : [{ id: null, role: "user" as const, text: text.text, attachments: text.titles, chats: text.chats ?? [], included: true }]),
     ];
     const instruction = INSTRUCTIONS[replyLength];
     const body = JSON.stringify(
@@ -383,9 +393,29 @@ export function fakeCore(options: Options = {}) {
     });
     const composed = found.map((n) => `<note title="${n.title}">\n${n.body.trimEnd()}\n</note>\n\n`).join("") + text;
     return {
-      attachments: found.map((n) => ({ noteId: n.id, title: n.title, revision: n.revision, chars: n.body.length })),
+      attachments: found.map((n): MessageAttachment => ({ kind: "note", noteId: n.id, title: n.title, revision: n.revision, chars: n.body.length })),
       composed,
     };
+  };
+  /**
+   * A small stand-in for crates/chat's search of other chats: conversations
+   * other than `skip` with a finished message containing a word of four or
+   * more letters from `text`, newest first, at most three.
+   */
+  const searchChats = (text: string, skip: string | null) => {
+    const words = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !SEARCH_STOP.has(w));
+    const found = [...conversations.values()]
+      .filter((c) => c.id !== skip)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .flatMap((c) => {
+        const hit = (messages.get(c.id) ?? []).find((m) => m.status === "complete" && words.some((w) => m.content.toLowerCase().includes(w)));
+        return hit ? [{ conversation: c, body: `From today.\n\n${hit.content}` }] : [];
+      })
+      .slice(0, 3);
+    return found.map(({ conversation, body }): { attachment: MessageAttachment; block: string } => ({
+      attachment: { kind: "chat", noteId: conversation.id, title: conversation.title, revision: 0, chars: body.length },
+      block: `<chat title="${conversation.title}">\n${body}\n</chat>\n\n`,
+    }));
   };
   const fail = (code: ApiError["code"], msg: string): never => {
     throw { code, message: msg } satisfies ApiError;
@@ -589,9 +619,31 @@ export function fakeCore(options: Options = {}) {
               ? `Local: ${model}, chosen for this conversation`
               : `Local: ${model}, picked for this new conversation`;
         const attached = attach((args.notes as string[] | undefined) ?? [], text);
+        if (args.searchChats === true) {
+          const found = searchChats(text, existing?.id ?? null);
+          if (found.length === 0) {
+            fail(
+              "invalid_input",
+              "None of your other chats match this message, so nothing was sent. Reword it, or turn off Search my chats to send it as it is.",
+            );
+          }
+          const notesPart = attached.composed.slice(0, attached.composed.length - text.length);
+          attached.composed = `${notesPart}${CHATS_PREAMBLE}\n\n${found.map((f) => f.block).join("")}${text}`;
+          attached.attachments.push(...found.map((f) => f.attachment));
+        }
         const body =
           provider === "anthropic"
-            ? consentGate(existing, model, { text: attached.composed, titles: attached.attachments.map((a) => a.title) }, exclude, reason)
+            ? consentGate(
+                existing,
+                model,
+                {
+                  text: attached.composed,
+                  titles: attached.attachments.filter((a) => a.kind === "note").map((a) => a.title),
+                  chats: attached.attachments.filter((a) => a.kind === "chat").map((a) => a.title),
+                },
+                exclude,
+                reason,
+              )
             : undefined;
         let conversation: Conversation;
         if (existing === null) {
@@ -618,7 +670,7 @@ export function fakeCore(options: Options = {}) {
         const user = message({ conversationId: conversation.id, role: "user", content: text, attachments: attached.attachments });
         if (attached.attachments.length > 0) {
           modelText.set(user.id, attached.composed);
-          for (const a of attached.attachments) record("note.share", a.noteId, "allow", "ordinary");
+          for (const a of attached.attachments) record(a.kind === "chat" ? "chat.share" : "note.share", a.noteId, "allow", "ordinary");
         }
         messages.get(conversation.id)?.push(user);
         return reply(conversation, user, args.onEvent as Channel<ChatEvent>, model, { provider, reason, body });
@@ -706,10 +758,12 @@ export function fakeCore(options: Options = {}) {
         return release !== undefined;
       }
       case "name_conversation": {
-        // Like the core: only a conversation still titled after its first message.
+        // Like the core: never a title the user typed. (The core also decides
+        // when to ask; here a queued title is the model's answer.)
         const conversation = conversations.get(String(args.conversationId)) ?? fail("not_found", "Gone.");
+        if (typedTitles.has(conversation.id)) return null;
         const title = titles.shift();
-        if (!title || conversation.title !== firstTitles.get(conversation.id)) return null;
+        if (!title || title === conversation.title) return null;
         conversation.title = title;
         return { ...conversation };
       }
@@ -718,6 +772,7 @@ export function fakeCore(options: Options = {}) {
         const title = String(args.title).trim();
         if (!title) fail("invalid_input", "A title needs at least one character and at most 200.");
         conversation.title = title;
+        typedTitles.add(conversation.id);
         return { ...conversation };
       }
       case "set_conversation_model": {

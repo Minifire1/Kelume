@@ -37,9 +37,15 @@ Pick a model from the list above the message box and type. Replies stream in; **
 can be searched, renamed (**Rename** above the conversation) and deleted (deleting asks).
 
 A new conversation is first named after your message. When the first reply from a local model is
-done, that model writes a short title for it, which replaces the name unless you already renamed
-the conversation. Conversations with Claude keep the name from your message: a title is never
-worth a cloud request.
+done, that model writes a short title for it. Every fourth exchange after that (4, 8, 12, ...) the
+model is asked whether the title still fits, and writes a new one if the conversation has moved
+to another topic. A name you typed with **Rename** is never replaced. Conversations with Claude
+keep the name from your message: a title is never worth a cloud request. Conversations from
+before 1.1.3 keep the name they had.
+
+Each reply shows the model that wrote it and where it ran: **Local** (on this PC, through
+Ollama) or **Cloud** (at Anthropic). Replies can contain tables, checklists and code; code with a
+language is highlighted and has its own **Copy** button.
 
 `Ctrl+F` finds text in the open conversation, in your messages and the replies. Matches are
 marked, the bar says "2 of 5", and `Enter` / `Shift+Enter` move between them.
@@ -89,10 +95,26 @@ or all notes can be exported as `.md` files.
 - **Attach note** under the message box picks notes to send with the next message (up to 10).
   On a note, **Ask in chat** starts a new conversation with it attached.
 - The model receives each note's full text before your message. The message keeps the version
-  that was sent, listed under it as "Notes sent with this message"; editing the note later does
+  that was sent, listed under it as "Sent with this message"; editing the note later does
   not change the conversation.
 - With Claude, the attached notes are shown in full on the consent screen before anything is sent.
 - **Save as note** under a finished reply turns it into a new note, titled after the conversation.
+
+## Searching your other chats
+
+Turn on **Search my chats** under the message box when your message is about something from
+another conversation ("what did we decide about the Louvre tickets?"). When you send, OMNIA
+searches your other chats on this PC for the message's words, and sends excerpts of the best
+matches (up to 3 chats, each the best matching question and reply) with it. The model is told
+where they come from. Under your message they are listed as **Chat** links ("Sent with this
+message"); click one to open that chat.
+
+- It is asked for one message at a time: the switch turns off after sending.
+- If no other chat matches, nothing is sent and your message stays in the box, so you can reword
+  it or turn the search off.
+- With Claude, the consent screen lists the chats ("With excerpts of your chat ...") and shows
+  their text in full before anything leaves the PC. Nothing is sent until you allow it.
+- Each chat used is recorded in the audit log as `chat.share`.
 
 ## Permissions and the audit log
 

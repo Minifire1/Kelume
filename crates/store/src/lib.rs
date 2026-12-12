@@ -22,7 +22,10 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::{Connection, OpenFlags};
 
 pub use audit::{AuditQuery, AuditRow, GENESIS_HASH, NewAuditRow};
-pub use conversations::{AttachmentRow, ConversationRow, MessageOutcome, MessageRole, MessageRow, MessageStatus};
+pub use conversations::{
+    AttachmentKind, AttachmentRow, ConversationRow, MessageOutcome, MessageRole, MessageRow, MessageStatus,
+    ScannedMessage,
+};
 pub use grants::GrantRow;
 pub use maintenance::StoreCounts;
 pub use migrations::LATEST_SCHEMA_VERSION;

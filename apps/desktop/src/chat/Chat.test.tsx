@@ -83,13 +83,18 @@ describe("chat", () => {
     expect(list.getByRole("button", { name: /Planning a Paris trip/ })).toBeInTheDocument();
     expect(core.calls.filter((c) => c.cmd === "name_conversation")).toHaveLength(1);
 
-    // Follow-ups never rename it.
-    core.nameNext("Something else");
+    // After each local reply the core is asked again; when the topic has
+    // moved on it hands out a new title, and the header and list follow.
     await user.type(screen.getByRole("textbox", { name: "Message" }), "and in winter?{Enter}");
     await waitFor(() => {
       expect(transcript().getAllByText("Hello from the fake core.")).toHaveLength(2);
     });
-    expect(core.calls.filter((c) => c.cmd === "name_conversation")).toHaveLength(1);
+    expect(core.calls.filter((c) => c.cmd === "name_conversation")).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 1, name: "Planning a Paris trip" })).toBeInTheDocument();
+    core.nameNext("Packing for snow");
+    await user.type(screen.getByRole("textbox", { name: "Message" }), "what should I pack?{Enter}");
+    expect(await screen.findByRole("heading", { level: 1, name: "Packing for snow" })).toBeInTheDocument();
+    expect(list.getByRole("button", { name: /Packing for snow/ })).toBeInTheDocument();
   });
 
   it("finds text inside the open chat with Ctrl+F", async () => {

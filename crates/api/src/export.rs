@@ -285,7 +285,12 @@ fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String
         };
         out.push_str(&format!("\n---\n\n**{who}** · {}\n\n", m.created_at));
         for a in &m.attachments {
-            out.push_str(&format!("> Attached note: {} (revision {})\n", a.title, a.revision));
+            match a.kind {
+                omnia_store::AttachmentKind::Note => {
+                    out.push_str(&format!("> Attached note: {} (revision {})\n", a.title, a.revision))
+                }
+                omnia_store::AttachmentKind::Chat => out.push_str(&format!("> Excerpt of the chat: {}\n", a.title)),
+            }
         }
         if !m.attachments.is_empty() {
             out.push('\n');

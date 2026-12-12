@@ -39,12 +39,12 @@ pub use permissions::{
     Grant, Scope, Subject, Tier,
 };
 pub use types::{
-    AppInfo, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus, MessageUsage, ModelInfo,
-    OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
+    AppInfo, AttachmentKind, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus,
+    MessageUsage, ModelInfo, OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
 };
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 8;
+pub const API_VERSION: u32 = 9;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -250,15 +250,51 @@ impl Api {
         text: &str,
         notes: &[String],
         exclude: &[String],
+        on_event: impl FnMut(ChatEvent) + Send,
+    ) -> Result<Message, ApiError> {
+        self.send_message_with(conversation_id, provider, model, text, notes, false, exclude, on_event).await
+    }
+
+    /// [`Api::send_message`], and when `search_chats` is set, OMNIA first
+    /// searches the user's other chats for what the message is about and
+    /// sends excerpts of the best matches with it (see
+    /// [`omnia_chat::Chat::find_in_chats`]). They are saved with the message
+    /// like attached notes, and for a cloud model the consent screen shows
+    /// them in full before anything leaves the PC. Finding nothing refuses
+    /// the send, so the user is never left guessing whether it searched.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_message_with(
+        &self,
+        conversation_id: Option<&str>,
+        provider: &str,
+        model: &str,
+        text: &str,
+        notes: &[String],
+        search_chats: bool,
+        exclude: &[String],
         mut on_event: impl FnMut(ChatEvent) + Send,
     ) -> Result<Message, ApiError> {
         let route = self.route(provider, model, conversation_id.is_none(), false)?;
-        let outgoing = Outgoing { text, attachments: self.attachments(notes)? };
+        let mut attachments = self.attachments(notes)?;
+        if search_chats {
+            let found = self.chat.find_in_chats(text, conversation_id)?;
+            if found.is_empty() {
+                return Err(omnia_chat::ChatError::NoChatsFound.into());
+            }
+            attachments.extend(found);
+        }
+        let chats: Vec<String> = attachments
+            .iter()
+            .filter(|a| a.kind == omnia_store::AttachmentKind::Chat)
+            .map(|a| a.note_id.clone())
+            .collect();
+        let outgoing = Outgoing { text, attachments };
         let mut sink = |update: omnia_chat::Update| on_event(update.into());
         if !route.cloud {
             let ollama = self.ollama()?;
             let permit = self.authorize_send(conversation_id)?;
             self.record_shared_notes(notes, conversation_id)?;
+            self.record_shared_chats(&chats, conversation_id)?;
             let reply = self
                 .chat
                 .send_with(Backend::Local(&ollama), &permit, conversation_id, &route, outgoing, &mut sink)
@@ -269,6 +305,7 @@ impl Api {
         let plan = self.chat.plan_send(conversation_id, &route.model, outgoing.clone(), exclude)?;
         let approved = self.approve_cloud(&plan, &route, conversation_id, exclude)?;
         self.record_shared_notes(notes, conversation_id)?;
+        self.record_shared_chats(&chats, conversation_id)?;
         let call =
             CloudCall { client: &self.anthropic, key: &approved.key, exclude, reservation: approved.reservation };
         let reply = self
@@ -289,6 +326,7 @@ impl Api {
                 return Err(omnia_knowledge::NotesError::InTrash.into());
             }
             out.push(omnia_store::AttachmentRow {
+                kind: omnia_store::AttachmentKind::Note,
                 note_id: note.id,
                 title: note.title,
                 revision: note.revision,
@@ -307,6 +345,19 @@ impl Api {
         let mut seen = std::collections::HashSet::new();
         for id in note_ids.iter().filter(|id| seen.insert(id.as_str())) {
             let mut request = Request::new(Actor::User, Action::NoteShare, id);
+            if let Some(c) = conversation_id {
+                request = request.in_conversation(c);
+            }
+            self.security.authorize(request)?;
+        }
+        Ok(())
+    }
+
+    /// Records which other chats a message carries excerpts of: one
+    /// `chat.share` row per conversation, once the send itself is allowed.
+    fn record_shared_chats(&self, chat_ids: &[String], conversation_id: Option<&str>) -> Result<(), ApiError> {
+        for id in chat_ids {
+            let mut request = Request::new(Actor::User, Action::ChatShare, id);
             if let Some(c) = conversation_id {
                 request = request.in_conversation(c);
             }

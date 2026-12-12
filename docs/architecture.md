@@ -520,3 +520,56 @@ Custom Highlight API. A match that crosses formatting (half bold, half plain) is
   conversations with Claude keep the first-line title.
 - **The wait is explained, not guessed.** The UI cannot know whether Ollama is loading or
   thinking, so after 10 s it says the model is "probably" still loading.
+
+## Titles that follow the topic, rich replies and chat search (v1.1.3)
+
+**Titles.** Schema 8 adds `conversations.title_by_user`. **Rename** sets it; automatic titles
+never touch such a conversation. The migration sets it on every existing conversation, because an
+older title cannot say whether the user typed it. `name_conversation` (still `provider.send`) is
+now called by the UI after every complete local reply, and the core decides: after exchange 1 it
+writes a title as in 1.1.2 (only while the title is still the first line of the message); at every
+multiple of `RETITLE_EVERY` (4) exchanges it sends the current title and the latest 3 exchanges and
+asks for a new title or exactly `SAME`. The save is one `UPDATE ... WHERE title = <old> AND
+title_by_user = 0`, so a rename while the model was writing wins.
+
+**Rich replies** stay in `MessageBody.tsx`: remark-gfm already parsed tables and task lists;
+rehype-highlight (highlight.js "common" languages through lowlight, `detect: false`) adds
+`hljs-*` classes to fenced code with a language, coloured by design tokens. Raw HTML is still
+skipped. Code blocks get a header with the language and a Copy button; tables scroll in a focusable
+region; task-list checkboxes are read-only and labelled.
+
+**Where a reply ran** needs no new data: `messages.provider` is set before a reply starts
+(`set_message_route`), so the badge is right while it streams. Replies from before M3 have no
+provider and were all local.
+
+**Searching other chats.** `send_message` takes `searchChats`. When set, `Chat::find_in_chats`
+takes up to 8 words of the message (lower case, three letters or more, without stop words,
+including the ones people use to ask for a search), scans the newest 20,000 finished messages of
+other conversations and keeps those containing at least half of the words. The best message of
+each conversation wins (more words, then newer), and the top 3 conversations become attachments of
+kind `chat` (schema 8: `message_attachments.kind`): the matching message with the question or
+reply next to it (800 and 2,000 characters at most), dated. They are saved with the message like
+notes, so the history and later requests carry the same text. The model reads them in
+`<chat title="...">` blocks after one line saying the user asked for a search. Finding nothing
+refuses the send (`invalid_input`) before anything is saved. Each conversation used is recorded
+as `chat.share` (ordinary for the user, forbidden for the assistant), after `provider.send` is
+allowed. For Claude the search runs before the consent screen, whose message lists the chats
+(`ConsentMessage.chats`) and whose body carries their text; the approval is bound to those bytes.
+API 9.
+
+## Choices made in v1.1.3
+
+- **Old titles are kept.** Marking every pre-1.1.3 conversation as named by the user is the only
+  way to never overwrite a name the user typed; the cost is that older chats do not follow their
+  topic.
+- **Retitle every 4 exchanges, from the last 3.** Often enough to follow a change of topic,
+  rarely enough that titles do not flicker or keep the GPU busy. Local only, like 1.1.2.
+- **The user asks, OMNIA searches.** A per-message switch instead of letting the model call a
+  search tool: it works with every local model (tool calling is uneven across them), the user
+  always knows when other chats go along, and the consent screen can show them before a cloud
+  request. Word matching instead of embeddings: no index to keep, and good enough for "that chat
+  about X"; semantic search can come with the memory work later.
+- **Nothing found, nothing sent.** Sending without excerpts would leave the user unsure whether
+  the model saw anything.
+- **rehype-highlight** over CodeMirror's parsers: one dependency, about 35 common languages, and
+  it plugs into the Markdown renderer that is already there.
