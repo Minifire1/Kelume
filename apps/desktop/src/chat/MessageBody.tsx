@@ -86,6 +86,11 @@ const components: Components = {
     </span>
   ),
   img: ({ alt }) => <span className="md-image mono">[image{alt ? `: ${alt}` : ""}]</span>,
+  // A checklist mark from the model: read-only, named for screen readers.
+  input: ({ type, checked }) =>
+    type === "checkbox" ? (
+      <input type="checkbox" checked={checked ?? false} disabled aria-label={checked ? "Done" : "To do"} />
+    ) : null,
   pre: ({ node, children }) => <CodeBlock node={node}>{children}</CodeBlock>,
   // A wide table scrolls on its own instead of widening the reply.
   table: ({ children }) => (

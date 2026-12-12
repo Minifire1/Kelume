@@ -2152,11 +2152,11 @@ button {
   gap: var(--space-1);
 }
 
+/* Model ids can be long (claude-sonnet-5-5): wrap at their hyphens, never cut. */
 .turn-model {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -2362,7 +2362,7 @@ button {
 /* An excerpt of another chat: the same strip as a note, with a ruled marker. */
 .attachment-chat {
   border-left-style: double;
-  border-left-width: 3px;
+  border-left-width: 4px;
 }
 
 @media (forced-colors: active) {

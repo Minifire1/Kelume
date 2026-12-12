@@ -184,6 +184,27 @@ rendered screens with a tool.
   Matches are painted with the CSS Custom Highlight API in `--accent-wash`, the current one in
   `--accent`, so the transcript's markup never changes.
 
+## Replies and chat search (v1.1.3)
+
+- The reply gutter holds the model id in the mono label face (wrapping at its hyphens, never
+  cut) and under it a small uppercase tag: **LOCAL**, a hairline-ruled tag in muted ink, or
+  **CLOUD**, the accent border on `--accent-wash`, the same signal the consent screen uses for
+  anything that leaves the PC.
+- Fenced code sits in a block with a 2px left rule (as before), now with a one-line header ruled
+  off by a hairline: the language in mono lowercase on the left, **Copy** on the right. Syntax
+  colours are six tokens per theme (`--code-keyword`, `--code-string`, `--code-number`,
+  `--code-title`, `--code-type`, `--code-comment`), muted inks from the paper/graphite palette,
+  each at least 4.5:1 on `--surface-frame`; comments are italic. Blocks without a language are
+  not guessed at.
+- Tables are a ledger: hairline cells, the header row on `--surface-frame` above a 2px rule,
+  faint banding, column alignment from the Markdown. A wide table scrolls inside its own frame.
+- Checklists use square 14px marks in the list's own column; done items fill with the accent and
+  their text turns muted. They are read-only (a reply is a record).
+- **Search my chats** is a quiet word in the composer bar, next to **Attach note**; when on it is
+  underlined in the accent like a pressed tool, and the hint line says what will happen. Excerpts
+  of other chats appear in the same attachment strip as notes, labelled CHAT with a double left
+  rule, and link to the chat.
+
 ## Keyboard
 
 - `Ctrl+1` Chat, `Ctrl+2` Notes, `Ctrl+3` Settings. Jumping by shortcut moves focus to the section

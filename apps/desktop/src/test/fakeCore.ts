@@ -412,7 +412,7 @@ export function fakeCore(options: Options = {}) {
         return hit ? [{ conversation: c, body: `From today.\n\n${hit.content}` }] : [];
       })
       .slice(0, 3);
-    return found.map(({ conversation, body }) => ({
+    return found.map(({ conversation, body }): { attachment: MessageAttachment; block: string } => ({
       attachment: { kind: "chat", noteId: conversation.id, title: conversation.title, revision: 0, chars: body.length },
       block: `<chat title="${conversation.title}">\n${body}\n</chat>\n\n`,
     }));
