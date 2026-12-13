@@ -424,6 +424,11 @@ button {
   height: 100%;
 }
 
+/* Kept mounted behind other sections so replies keep streaming (v1.1.4). */
+.chat[hidden] {
+  display: none;
+}
+
 .conversations {
   display: flex;
   flex-direction: column;

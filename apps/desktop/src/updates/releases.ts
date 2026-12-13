@@ -18,7 +18,8 @@ export const RELEASES: ReleaseNotes[] = [
     summary: "OMNIA now tells you when a new version is out.",
     notes: `- **New version notices.** When a newer OMNIA is published, the status bar says so. Select it to see the release page, then install the \`.msi\` as before. OMNIA never downloads or installs anything by itself.
 - **Private by design.** The check is one request to GitHub with nothing about you or this PC in it, made when OMNIA starts and twice a day while it stays open. Turn it off in **Settings › Updates**; **Check now** still works when you want it.
-- **What's new.** This panel opens once after each update. Find it again any time in **Settings › Updates**.`,
+- **What's new.** This panel opens once after each update. Find it again any time in **Settings › Updates**.
+- **Fixed:** going to Settings or Notes while a reply was on its way reset the "Waiting for the model" clock, and back in the chat the reply could no longer be stopped. The chat now stays as you left it, and the reply keeps coming in while you are elsewhere.`,
   },
   {
     version: "1.1.3",

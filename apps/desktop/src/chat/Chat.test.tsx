@@ -63,7 +63,23 @@ describe("chat", () => {
       await vi.advanceTimersByTimeAsync(12_000);
       expect(waiting).toHaveTextContent("0:12");
       expect(waiting).toHaveTextContent(/probably still loading into memory/);
+
+      // Leaving the chat and coming back: the same chat, still counting
+      // from the send, and the reply can still be stopped.
+      await user.click(screen.getByRole("button", { name: /Settings/ }));
+      await screen.findByRole("heading", { level: 1, name: "Settings" });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await user.click(screen.getByRole("button", { name: /^Chat/ }));
+      expect(transcript().getByRole("status")).toHaveTextContent(/Waiting for the model… 0:1[7-9]/);
+      // Another chat and back: the clock is the reply's, not the screen's.
+      await user.keyboard("{Control>}n{/Control}");
+      await screen.findByRole("heading", { level: 1, name: "New conversation" });
+      await vi.advanceTimersByTimeAsync(3_000);
+      const list = within(screen.getByRole("list", { name: "Conversations" }));
+      await user.click(list.getByRole("button", { name: /Hello\?/ }));
+      expect(await transcript().findByRole("status")).toHaveTextContent(/Waiting for the model… 0:2[0-3]/);
       await user.click(screen.getByRole("button", { name: "Stop generating" }));
+      expect(core.calls.some((c) => c.cmd === "stop_reply")).toBe(true);
     } finally {
       vi.useRealTimers();
     }

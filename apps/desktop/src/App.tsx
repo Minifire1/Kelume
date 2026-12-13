@@ -158,11 +158,12 @@ export function App() {
           }}
         />
         <main className="shell-main">
-          {boot.state === "loading" ? (
-            <p className="loading">Opening workspace…</p>
-          ) : section === "chat" ? (
+          {boot.state === "ready" && (
+            // Always mounted once ready, hidden behind other sections, so a
+            // reply being written keeps streaming in while the user is away.
             <ChatSection
               key="chat"
+              active={section === "chat"}
               ollama={ollama}
               cloud={cloud}
               defaultModel={boot.prefs.defaultModel}
@@ -174,7 +175,10 @@ export function App() {
               incomingNote={incomingNote}
               focusOnMount={focusHeading}
             />
-          ) : section === "notes" ? (
+          )}
+          {boot.state === "loading" ? (
+            <p className="loading">Opening workspace…</p>
+          ) : section === "chat" ? null : section === "notes" ? (
             <NotesSection
               key="notes"
               focusOnMount={focusHeading}

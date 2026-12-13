@@ -604,6 +604,12 @@ shows nothing. The notes ship inside the app (`apps/desktop/src/updates/releases
 panel works offline; after skipping versions it lists each one since the last seen. API 10,
 schema unchanged (8).
 
+**Chat stays mounted.** The Chat section is no longer unmounted when another section opens; it
+is hidden (`active={false}`), with its Ctrl+N/Ctrl+F keys off. A reply that is streaming keeps
+its channel, live text and Stop button, and coming back shows the same conversation. The
+"Waiting for the model" clock counts from the reply's `createdAt`, not from when it was drawn.
+The chat heading's id is `chat-heading`, so it never clashes with another section's.
+
 ## Choices made in v1.1.4
 
 - **On by default, one switch to turn it off.** A notice nobody turns on helps nobody, and the

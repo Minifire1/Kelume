@@ -155,7 +155,7 @@ export function ConversationHeader({
             </button>
           </form>
         ) : (
-          <h1 id="section-heading" className="section-heading chat-title" tabIndex={-1} ref={headingRef}>
+          <h1 id="chat-heading" className="section-heading chat-title" tabIndex={-1} ref={headingRef}>
             {conversation?.title ?? "New conversation"}
           </h1>
         )}
