@@ -27,7 +27,9 @@ const REACHABLE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The only hosts off this PC that OMNIA may contact, always over HTTPS on
 /// the default port.
-pub const CLOUD_HOSTS: &[&str] = &["api.anthropic.com"];
+/// api.github.com answers the update check (v1.1.4), which sends nothing
+/// about the user.
+pub const CLOUD_HOSTS: &[&str] = &["api.anthropic.com", "api.github.com"];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EgressError {
@@ -36,7 +38,7 @@ pub enum EgressError {
     #[error("{0} is not on this PC. This version of OMNIA only connects to services on this computer (localhost).")]
     NotLocal(String),
     #[error(
-        "{0} is not a service OMNIA may contact. It only connects to services on this PC and to api.anthropic.com."
+        "{0} is not a service OMNIA may contact. It only connects to services on this PC, to api.anthropic.com and, to check for updates, to api.github.com."
     )]
     NotAllowed(String),
 }
@@ -180,6 +182,8 @@ mod tests {
             "https://user:pw@api.anthropic.com/v1/messages",
             "https://api.anthropic.com.example.com/v1/messages",
             "https://192.168.1.20/v1/messages",
+            "https://github.com/Minifire1/omnia/releases",
+            "https://uploads.github.com/repos",
         ] {
             let url = Url::parse(refused).unwrap();
             assert!(matches!(egress.get(&url), Err(EgressError::NotAllowed(_))), "{refused}");
@@ -190,7 +194,11 @@ mod tests {
     #[test]
     fn the_cloud_host_is_allowed_over_https_only() {
         let egress = Egress::new();
-        for allowed in ["https://api.anthropic.com/v1/messages", "https://API.anthropic.com/v1/models"] {
+        for allowed in [
+            "https://api.anthropic.com/v1/messages",
+            "https://API.anthropic.com/v1/models",
+            "https://api.github.com/repos/Minifire1/omnia/releases/latest",
+        ] {
             assert!(egress.post(&Url::parse(allowed).unwrap()).is_ok(), "{allowed}");
         }
         // Local services stay reachable over plain HTTP.

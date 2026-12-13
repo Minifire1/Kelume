@@ -24,6 +24,7 @@ async fn fixture_at(base: Option<Url>) -> Fixture {
     let config = CloudConfig {
         secrets: Box::new(MemoryStore::default()),
         anthropic_base: Some(base.unwrap_or_else(|| cloud.url())),
+        releases_base: None,
     };
     let api = Api::open_with(DataDir::at(tmp.path().join("data")), "0.0.0-test", config).unwrap();
     api.set_ollama_url(local.url().as_str()).unwrap();

@@ -87,6 +87,13 @@ pub struct Preferences {
     /// False until the welcome screen has been closed once (M5).
     pub welcome_done: bool,
     pub reply_length: ReplyLength,
+    /// Whether OMNIA checks GitHub for a newer release by itself (v1.1.4).
+    pub update_check: bool,
+    /// The version whose "What's new" was last closed; `None` before 1.1.4.
+    pub last_seen_version: Option<String>,
+    /// Open the "What's new" panel now: this version is newer than the last
+    /// one whose notes were closed.
+    pub show_whats_new: bool,
 }
 
 /// Whether Ollama answers at the configured address, and what it has installed.

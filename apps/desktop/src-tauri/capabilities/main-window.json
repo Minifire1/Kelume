@@ -61,6 +61,10 @@
     "allow-export-all-data",
     "allow-diagnostics",
     "allow-save-diagnostics",
-    "allow-set-reply-length"
+    "allow-set-reply-length",
+    "allow-set-update-check",
+    "allow-check-for-update",
+    "allow-open-release-page",
+    "allow-finish-whats-new"
   ]
 }

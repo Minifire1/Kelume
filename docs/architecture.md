@@ -53,8 +53,9 @@ Dependencies point downward only: Surface → Domain → Engine → Platform →
   makes it the single writer. Other crates use its methods.
 - **The kernel knows no domain types.** It owns the data folder, logging and the single outbound
   HTTP client, `Egress`.
-- **Only this PC and api.anthropic.com.** `Egress` refuses any host other than `127.0.0.0/8`,
-  `::1`, `localhost` and, since M3, `api.anthropic.com` over HTTPS on the default port, before
+- **Only this PC, api.anthropic.com and api.github.com.** `Egress` refuses any host other than
+  `127.0.0.0/8`, `::1`, `localhost`, since M3 `api.anthropic.com`, and since v1.1.4
+  `api.github.com` (the update check only), the last two over HTTPS on the default port, before
   connecting. It pins `localhost` to `127.0.0.1`, ignores system proxies and never follows
   redirects. The Ollama address in Settings is checked the same way when it is saved. Content
   only goes to Anthropic in a request the user approved byte for byte (see Cloud models below).
@@ -573,3 +574,46 @@ API 9.
   the model saw anything.
 - **rehype-highlight** over CodeMirror's parsers: one dependency, about 35 common languages, and
   it plugs into the Markdown renderer that is already there.
+
+## Update check and What's new (v1.1.4)
+
+**The check.** `check_for_update(force)` sends one GET to
+`https://api.github.com/repos/Minifire1/omnia/releases/latest` through `Egress` (which now allows
+`api.github.com`), with `User-Agent: OMNIA`, no token, no cookie and no version or other detail
+about the PC (`crates/api/src/updates.rs`). Only `tag_name`, `draft`, `prerelease` and
+`published_at` are read; the tag must be `vX.Y.Z` (numbers only), drafts and pre-releases are
+ignored, and the release page the user is sent to is built by OMNIA from the parsed version, never
+taken from the answer. A 404 means "no release yet"; other failures (offline, rate limit, an odd
+tag) come back as `UpdateStatus.error`, never as a command error. The result lives in memory
+only. Without `force` the core sends nothing while `updates.check` is `off` and reuses a good
+answer younger than 12 hours, so the UI can ask every hour (and once at start, after the welcome
+screen) and GitHub sees at most a couple of requests a day. **Check now** passes `force` and works
+with the setting off. OMNIA never downloads or runs an installer.
+
+`set_update_check` is a recorded `settings.write`. `check_for_update` and `open_release_page`
+are exempt in `authorize_coverage.rs`: the first sends no user content, the second hands a
+github.com address OMNIA built to the default browser (`explorer <url>` on Windows) and sends
+nothing itself. Test builds point the check at `OMNIA_E2E_RELEASES_URL`, or at a closed local port,
+so the suite never contacts GitHub.
+
+**What's new.** `app.last_seen_version` holds the version whose notes were last closed
+(`finish_whats_new`, a recorded `settings.write`). `Preferences.showWhatsNew` is true when the
+welcome screen is done and the running version is newer than that one, or none is stored (an
+update from 1.1.3 or earlier). Closing the welcome screen records the version too, so a new install
+shows nothing. The notes ship inside the app (`apps/desktop/src/updates/releases.ts`), so the
+panel works offline; after skipping versions it lists each one since the last seen. API 10,
+schema unchanged (8).
+
+## Choices made in v1.1.4
+
+- **On by default, one switch to turn it off.** A notice nobody turns on helps nobody, and the
+  request carries nothing about the user. Settings › Updates says exactly what is sent, and
+  **Only when I ask** stops it completely.
+- **Notify, never install.** The installer is unsigned; downloading and running one silently
+  would bypass SmartScreen's warning and the user's own choice. The release page shows the notes
+  and the `.sha256` next to the `.msi`.
+- **Status bar, not a pop-up.** A new version is shown in the status bar until it is installed and
+  leads to Settings › Updates; nothing interrupts work. Only "What's new" opens by itself, once,
+  right after an update.
+- **Notes in the app, not from GitHub.** The panel needs no network and cannot show anything
+  OMNIA did not ship.

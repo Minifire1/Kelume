@@ -14,6 +14,8 @@ import { useCloudStatus } from "./shell/cloud";
 import { useOllamaStatus } from "./shell/ollama";
 import { useAppliedTheme } from "./shell/theme";
 import { Welcome } from "./shell/Welcome";
+import { useUpdates } from "./updates/useUpdates";
+import { WhatsNew } from "./updates/WhatsNew";
 import type { NoteRef } from "./chat/Composer";
 
 type Boot =
@@ -49,6 +51,13 @@ export function App() {
   useAppliedTheme(prefs?.theme);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
+  const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
+  // No check during the welcome screen: it explains nothing about it yet.
+  const update = useUpdates(boot.state === "ready" && !welcoming, prefs?.updateCheck);
+  /** "What's new" opened from Settings: the current version only. */
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  /** Bumped when the status bar sends the user to Settings › Updates. */
+  const [updatesFocus, setUpdatesFocus] = useState(0);
 
   const setPrefs = useCallback((next: Preferences) => {
     setBoot((current) => (current.state === "ready" ? { ...current, prefs: next } : current));
@@ -80,7 +89,25 @@ export function App() {
     select("settings", false);
   }, [select]);
 
-  const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
+  const showUpdate = useCallback(() => {
+    setSection("settings");
+    setFocusHeading(false);
+    setUpdatesFocus((n) => n + 1);
+  }, []);
+
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNewOpen(false);
+    if (boot.state !== "ready" || !boot.prefs.showWhatsNew) return;
+    api
+      .finishWhatsNew()
+      .then(setPrefs)
+      .catch(() => {
+        // Not recorded: it opens again next start, which is harmless.
+        setBoot((current) =>
+          current.state === "ready" ? { ...current, prefs: { ...current.prefs, showWhatsNew: false } } : current,
+        );
+      });
+  }, [boot, setPrefs]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -166,6 +193,11 @@ export function App() {
               onChainChecked={setChain}
               ollama={ollama}
               cloud={cloud}
+              update={update}
+              onShowWhatsNew={() => {
+                setWhatsNewOpen(true);
+              }}
+              updatesFocus={updatesFocus}
               focusOnMount={focusHeading}
             />
           )}
@@ -180,7 +212,20 @@ export function App() {
             }}
           />
         )}
-        <StatusBar info={boot.state === "ready" ? boot.info : undefined} ollama={ollama.status} cloud={cloud.status} />
+        {boot.state === "ready" && (boot.prefs.showWhatsNew || whatsNewOpen) && (
+          <WhatsNew
+            current={boot.info.appVersion}
+            since={whatsNewOpen ? null : boot.prefs.lastSeenVersion}
+            onClose={closeWhatsNew}
+          />
+        )}
+        <StatusBar
+          info={boot.state === "ready" ? boot.info : undefined}
+          ollama={ollama.status}
+          cloud={cloud.status}
+          update={update.status}
+          onShowUpdate={showUpdate}
+        />
       </div>
     </ApprovalProvider>
   );

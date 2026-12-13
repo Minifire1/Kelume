@@ -5,7 +5,7 @@ use omnia_api::{
     ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, ChatEvent, CloudStatus,
     CloudUsage, Conversation, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message, Note, NoteSummary,
     NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences, ReplyLength, SearchHit, SearchIndexStatus,
-    ThemePreference,
+    ThemePreference, UpdateStatus,
 };
 use tauri::State;
 use tauri::ipc::Channel;
@@ -30,6 +30,26 @@ pub fn set_theme(core: State<'_, Core>, theme: ThemePreference) -> Result<Prefer
 #[tauri::command]
 pub fn set_reply_length(core: State<'_, Core>, length: ReplyLength) -> Result<Preferences, ApiError> {
     core.api()?.set_reply_length(length)
+}
+
+#[tauri::command]
+pub fn set_update_check(core: State<'_, Core>, enabled: bool) -> Result<Preferences, ApiError> {
+    core.api()?.set_update_check(enabled)
+}
+
+#[tauri::command]
+pub async fn check_for_update(core: State<'_, Core>, force: bool) -> Result<UpdateStatus, ApiError> {
+    core.api()?.check_for_update(force).await
+}
+
+#[tauri::command]
+pub fn open_release_page(core: State<'_, Core>, version: Option<String>) -> Result<(), ApiError> {
+    core.api()?.open_release_page(version.as_deref())
+}
+
+#[tauri::command]
+pub fn finish_whats_new(core: State<'_, Core>) -> Result<Preferences, ApiError> {
+    core.api()?.finish_whats_new()
 }
 
 #[tauri::command]
