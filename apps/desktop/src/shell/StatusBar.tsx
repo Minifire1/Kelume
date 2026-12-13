@@ -1,13 +1,16 @@
-import type { AppInfo, CloudStatus, OllamaStatus } from "../api/client";
+import type { AppInfo, CloudStatus, OllamaStatus, UpdateStatus } from "../api/client";
 import { usd } from "../chat/format";
 
 interface Props {
   info: AppInfo | undefined;
   ollama: OllamaStatus | null;
   cloud: CloudStatus | null;
+  update: UpdateStatus | null;
+  /** Opens Settings › Updates. */
+  onShowUpdate: () => void;
 }
 
-export function StatusBar({ info, ollama, cloud }: Props) {
+export function StatusBar({ info, ollama, cloud, update, onShowUpdate }: Props) {
   return (
     <footer className="statusbar mono" aria-label="Status">
       {info ? (
@@ -27,6 +30,14 @@ export function StatusBar({ info, ollama, cloud }: Props) {
           <span className="statusbar-cloud" data-available={cloud?.available ?? false}>
             {cloudLabel(cloud)}
           </span>
+          {update?.available && update.latest && (
+            <>
+              <span className="statusbar-sep" aria-hidden="true" />
+              <button type="button" className="statusbar-update" onClick={onShowUpdate}>
+                OMNIA {update.latest} is available
+              </button>
+            </>
+          )}
         </>
       ) : (
         <span>Opening workspace…</span>

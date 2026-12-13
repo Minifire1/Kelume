@@ -13,6 +13,7 @@ mod export;
 mod notes;
 mod permissions;
 mod types;
+mod updates;
 
 use std::sync::{Arc, Mutex};
 
@@ -42,9 +43,10 @@ pub use types::{
     AppInfo, AttachmentKind, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus,
     MessageUsage, ModelInfo, OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
 };
+pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 9;
+pub const API_VERSION: u32 = 10;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -69,6 +71,11 @@ pub struct Api {
     spending: Spending,
     /// Whether api.anthropic.com answered last time OMNIA looked.
     online: Mutex<Option<bool>>,
+    /// Where the update check asks for the latest release.
+    releases_base: omnia_kernel::Url,
+    /// The last update check since OMNIA started. Not saved: a new start
+    /// checks again.
+    update: Mutex<Option<updates::Checked>>,
 }
 
 /// Where cloud requests go and where their keys are kept. The real API and
@@ -77,11 +84,13 @@ pub struct CloudConfig {
     pub secrets: Box<dyn SecretStore>,
     /// The API's base address; `None` for the real one.
     pub anthropic_base: Option<omnia_kernel::Url>,
+    /// Where the update check looks; `None` for GitHub's API.
+    pub releases_base: Option<omnia_kernel::Url>,
 }
 
 impl Default for CloudConfig {
     fn default() -> Self {
-        Self { secrets: Box::new(SystemStore), anthropic_base: None }
+        Self { secrets: Box::new(SystemStore), anthropic_base: None, releases_base: None }
     }
 }
 
@@ -89,7 +98,13 @@ impl CloudConfig {
     /// A fake API at `base` (on this PC) and keys kept in memory: for tests
     /// and the end-to-end suite only.
     pub fn in_memory(base: omnia_kernel::Url) -> Self {
-        Self { secrets: Box::new(omnia_ai::MemoryStore::default()), anthropic_base: Some(base) }
+        Self { secrets: Box::new(omnia_ai::MemoryStore::default()), anthropic_base: Some(base), releases_base: None }
+    }
+
+    /// Sends the update check to a fake GitHub at `base` (on this PC).
+    pub fn with_releases(mut self, base: omnia_kernel::Url) -> Self {
+        self.releases_base = Some(base);
+        self
     }
 }
 
@@ -128,6 +143,10 @@ impl Api {
             anthropic,
             spending: Spending::default(),
             online: Mutex::new(None),
+            releases_base: cloud
+                .releases_base
+                .unwrap_or_else(|| omnia_kernel::Url::parse(GITHUB_API).expect("a valid address")),
+            update: Mutex::new(None),
         })
     }
 
@@ -156,7 +175,75 @@ impl Api {
             default_model: self.store.get_setting(DEFAULT_MODEL_KEY)?,
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
             reply_length: self.chat.reply_length()?.into(),
+            update_check: self.update_check_enabled()?,
+            last_seen_version: self.store.get_setting(updates::SEEN_KEY)?,
+            show_whats_new: updates::show_whats_new(
+                self.store.get_setting(WELCOME_KEY)?.is_some(),
+                &self.app_version,
+                self.store.get_setting(updates::SEEN_KEY)?.as_deref(),
+            ),
         })
+    }
+
+    fn update_check_enabled(&self) -> Result<bool, ApiError> {
+        Ok(self.store.get_setting(updates::CHECK_KEY)?.as_deref() != Some("off"))
+    }
+
+    /// Turns the automatic update check on or off. **Check now** works
+    /// either way.
+    pub fn set_update_check(&self, enabled: bool) -> Result<Preferences, ApiError> {
+        self.write_setting(updates::CHECK_KEY, if enabled { "on" } else { "off" })?;
+        tracing::info!(enabled, "update check setting saved");
+        self.preferences()
+    }
+
+    /// Whether a newer OMNIA is out. With `force` unset this is the
+    /// automatic check: it sends nothing while the setting is off, and
+    /// reuses an answer younger than [`RECHECK_AFTER_MS`]. With `force` set
+    /// (the user pressed **Check now**) it always asks GitHub. Never fails
+    /// because GitHub is unreachable: that is shown in the status.
+    pub async fn check_for_update(&self, force: bool) -> Result<UpdateStatus, ApiError> {
+        let enabled = self.update_check_enabled()?;
+        let now = system_now_ms();
+        let cached = self.update.lock().expect("update lock").clone();
+        let fresh = cached.as_ref().is_some_and(|c| now - c.at_ms < RECHECK_AFTER_MS && c.result.is_ok());
+        if !force && (!enabled || fresh) {
+            return Ok(updates::status(enabled, &self.app_version, cached.as_ref()));
+        }
+        let result = updates::fetch_latest(&self.egress, &self.releases_base).await;
+        match &result {
+            Ok(Some(release)) => tracing::info!(latest = %release.version, "update check done"),
+            Ok(None) => tracing::info!("update check done: no release published"),
+            Err(message) => tracing::info!(%message, "update check failed"),
+        }
+        let checked = updates::Checked { at_ms: now, result };
+        let status = updates::status(enabled, &self.app_version, Some(&checked));
+        *self.update.lock().expect("update lock") = Some(checked);
+        Ok(status)
+    }
+
+    /// Opens a release page in the default browser: `version`'s, or the
+    /// list of all releases. The address is built by OMNIA from a checked
+    /// version, never taken from GitHub's answer.
+    pub fn open_release_page(&self, version: Option<&str>) -> Result<(), ApiError> {
+        let version = match version {
+            None => None,
+            Some(text) => Some(
+                Version::parse(text)
+                    .ok_or_else(|| ApiError::new(ErrorCode::InvalidInput, format!("\"{text}\" is not a version.")))?,
+            ),
+        };
+        updates::open_in_browser(&updates::release_page(version))
+    }
+
+    /// Records that this version's "What's new" was closed, so it is not
+    /// opened again until the next update.
+    pub fn finish_whats_new(&self) -> Result<Preferences, ApiError> {
+        if self.store.get_setting(updates::SEEN_KEY)?.as_deref() != Some(self.app_version.as_str()) {
+            self.write_setting(updates::SEEN_KEY, &self.app_version)?;
+            tracing::info!(version = %self.app_version, "what's new closed");
+        }
+        self.preferences()
     }
 
     /// Sets how long replies should be. Applies to every reply written from
@@ -174,7 +261,8 @@ impl Api {
             self.write_setting(WELCOME_KEY, "1")?;
             tracing::info!("welcome screen closed");
         }
-        self.preferences()
+        // A new installation has nothing "new" to show after the welcome.
+        self.finish_whats_new()
     }
 
     pub fn set_theme(&self, theme: ThemePreference) -> Result<Preferences, ApiError> {

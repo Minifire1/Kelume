@@ -30,12 +30,14 @@ import type {
   OllamaStatus,
   ReplyLength,
   ThemePreference,
+  UpdateStatus,
   UsageEntry,
 } from "../api/client";
+import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 9,
-  appVersion: "1.1.3",
+  apiVersion: 10,
+  appVersion: "1.1.4",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\OMNIA",
   logsDir: "C:\\Users\\test\\AppData\\Local\\OMNIA\\logs",
@@ -104,6 +106,14 @@ interface Options {
   folders?: Folder[];
   /** False shows the welcome screen, as on a first start. Default true. */
   welcomeDone?: boolean;
+  /** The latest release on the fake GitHub (default: the running version); null for none. */
+  latestRelease?: string | null;
+  /** Makes every GitHub request fail with this message. */
+  updateError?: string;
+  /** The automatic update check setting at startup. Default on. */
+  updateCheck?: boolean;
+  /** The version whose "What's new" was last closed (default: the running one, so it stays shut). */
+  lastSeenVersion?: string | null;
 }
 
 /** A note as crates/api returns it. */
@@ -164,6 +174,12 @@ export function fakeCore(options: Options = {}) {
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
   let replyLength: ReplyLength = "normal";
+  let updateCheck = options.updateCheck ?? true;
+  let lastSeenVersion = options.lastSeenVersion === undefined ? INFO.appVersion : options.lastSeenVersion;
+  let latestRelease = options.latestRelease === undefined ? INFO.appVersion : options.latestRelease;
+  /** The last check, as crates/api keeps it in memory, and how many requests GitHub got. */
+  let lastCheck: { at: string; latest: string | null; error: string | null } | null = null;
+  let githubRequests = 0;
   /** What the model read for a message with notes attached, by message id. */
   const modelText = new Map<string, string>();
   let status = options.status ?? readyStatus();
@@ -180,6 +196,8 @@ export function fakeCore(options: Options = {}) {
   /** Conversations the user renamed: never titled automatically again. */
   const typedTitles = new Set<string>();
   const calls: { cmd: string; args: Record<string, unknown> }[] = [];
+  /** Release pages "opened in the browser" (null: all releases). */
+  const openedPages: (string | null)[] = [];
   const held = new Map<string, () => void>();
 
   // ---- Permissions and audit, as crates/security decides them ----
@@ -383,7 +401,25 @@ export function fakeCore(options: Options = {}) {
     return { ...next };
   };
 
-  const prefs = () => ({ theme, ollamaUrl, defaultModel, welcomeDone, replyLength });
+  const prefs = () => ({
+    theme,
+    ollamaUrl,
+    defaultModel,
+    welcomeDone,
+    replyLength,
+    updateCheck,
+    lastSeenVersion,
+    showWhatsNew: welcomeDone && (lastSeenVersion === null || compareVersions(INFO.appVersion, lastSeenVersion) > 0),
+  });
+  const updateStatus = (): UpdateStatus => ({
+    enabled: updateCheck,
+    current: INFO.appVersion,
+    checkedAt: lastCheck?.at ?? null,
+    latest: lastCheck?.latest ?? null,
+    publishedAt: lastCheck?.latest ? "2026-12-20T09:00:00.000Z" : null,
+    available: lastCheck?.latest ? compareVersions(lastCheck.latest, INFO.appVersion) > 0 : false,
+    error: lastCheck?.error ?? null,
+  });
   /** The notes attached to a message, and what the model reads for it, as crates/chat writes it. */
   const attach = (ids: string[], text: string) => {
     const found = [...new Set(ids)].map((id) => {
@@ -569,6 +605,31 @@ export function fakeCore(options: Options = {}) {
       case "finish_welcome":
         if (!welcomeDone) record("settings.write", "app.welcome_done", "allow", "ordinary");
         welcomeDone = true;
+        if (lastSeenVersion !== INFO.appVersion) record("settings.write", "app.last_seen_version", "allow", "ordinary");
+        lastSeenVersion = INFO.appVersion;
+        return prefs();
+      case "set_update_check":
+        updateCheck = Boolean(args.enabled);
+        record("settings.write", "updates.check", "allow", "ordinary");
+        return prefs();
+      case "check_for_update": {
+        // Sends nothing while off, and reuses a good answer, unless forced.
+        if (!args.force && (!updateCheck || (lastCheck && !lastCheck.error))) return updateStatus();
+        githubRequests += 1;
+        lastCheck = options.updateError
+          ? { at: now(), latest: null, error: options.updateError }
+          : { at: now(), latest: latestRelease, error: null };
+        return updateStatus();
+      }
+      case "open_release_page": {
+        const version = args.version as string | null;
+        if (version !== null && !/^\d+\.\d+\.\d+$/.test(version)) fail("invalid_input", `"${version}" is not a version.`);
+        openedPages.push(version);
+        return null;
+      }
+      case "finish_whats_new":
+        if (lastSeenVersion !== INFO.appVersion) record("settings.write", "app.last_seen_version", "allow", "ordinary");
+        lastSeenVersion = INFO.appVersion;
         return prefs();
       case "save_reply_as_note": {
         const found =
@@ -1066,6 +1127,12 @@ export function fakeCore(options: Options = {}) {
       if (current) writeNote(id, current.revision, current.title, body);
     },
     spentNano: () => spentNano,
+    githubRequests: () => githubRequests,
+    openedPages: () => [...openedPages],
+    /** Publishes a release on the fake GitHub. */
+    publish: (version: string | null) => {
+      latestRelease = version;
+    },
   };
 }
 /* eslint-enable @typescript-eslint/only-throw-error */

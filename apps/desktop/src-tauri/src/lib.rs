@@ -94,6 +94,10 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::diagnostics,
         commands::save_diagnostics,
         commands::set_reply_length,
+        commands::set_update_check,
+        commands::check_for_update,
+        commands::open_release_page,
+        commands::finish_whats_new,
     ])
 }
 
@@ -133,15 +137,27 @@ fn enable_devtools_port(context: &mut tauri::Context) {
     }
 }
 
-/// The real Anthropic API and Windows Credential Manager. Test builds can
-/// point at a fake API on this PC instead, with keys kept in memory.
+/// The real Anthropic API, GitHub and Windows Credential Manager. Test
+/// builds can point at fake APIs on this PC instead, with keys kept in
+/// memory.
 fn cloud_config() -> CloudConfig {
+    #[allow(unused_mut)]
+    let mut config = CloudConfig::default();
     #[cfg(feature = "e2e-devtools")]
-    if let Some(url) = std::env::var("OMNIA_E2E_ANTHROPIC_URL").ok().and_then(|u| omnia_kernel::Url::parse(&u).ok()) {
-        tracing::warn!(%url, "test build: cloud requests go to a fake API");
-        return CloudConfig::in_memory(url);
+    {
+        let env_url = |name: &str| std::env::var(name).ok().and_then(|u| omnia_kernel::Url::parse(&u).ok());
+        if let Some(url) = env_url("OMNIA_E2E_ANTHROPIC_URL") {
+            tracing::warn!(%url, "test build: cloud requests go to a fake API");
+            config = CloudConfig::in_memory(url);
+        }
+        // A test build never asks the real GitHub: without a fake, the
+        // update check goes to a closed port on this PC and fails.
+        let releases = env_url("OMNIA_E2E_RELEASES_URL")
+            .unwrap_or_else(|| omnia_kernel::Url::parse("http://127.0.0.1:9").expect("valid"));
+        tracing::warn!(url = %releases, "test build: the update check goes to a fake GitHub");
+        config = config.with_releases(releases);
     }
-    CloudConfig::default()
+    config
 }
 
 fn start_core() -> (Core, Option<LogGuard>) {

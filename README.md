@@ -164,7 +164,8 @@ appears in the model list. Before each message to Claude you see the full reques
 cost and what is left of your cap; you can leave earlier messages out, and nothing is sent until
 you allow that one request. When a local reply fails, "Try with Claude" offers the same thing as
 a one-off. Each reply says which model wrote it and why, and cloud replies show their cost.
-Without a key, OMNIA only connects to services on your own PC.
+Without a key, OMNIA only connects to services on your own PC, plus one anonymous request to
+GitHub now and then to see whether a newer version is out (Settings → Updates turns it off).
 
 Notes are Markdown text written in a formatting editor (Markdown shortcuts such as `#`, `-` or
 `**` work as you type) or straight as Markdown, saved on their own as you write (or at once with

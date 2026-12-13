@@ -29,6 +29,7 @@ import type { OllamaStatus } from "./bindings/OllamaStatus";
 import type { Preferences } from "./bindings/Preferences";
 import type { ReplyLength } from "./bindings/ReplyLength";
 import type { ThemePreference } from "./bindings/ThemePreference";
+import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { UsageEntry } from "./bindings/UsageEntry";
 import type { Folder } from "./bindings/Folder";
 import type { Note } from "./bindings/Note";
@@ -69,6 +70,7 @@ export type {
   Preferences,
   ReplyLength,
   ThemePreference,
+  UpdateStatus,
   UsageEntry,
   Folder,
   Note,
@@ -143,6 +145,19 @@ export const api = {
   ollamaStatus: () => invoke<OllamaStatus>("ollama_status"),
   /** Records that the welcome screen was closed; it is not shown again. */
   finishWelcome: () => recorded(invoke<Preferences>("finish_welcome")),
+
+  /** Turns the automatic update check on or off; Check now works either way. */
+  setUpdateCheck: (enabled: boolean) => recorded(invoke<Preferences>("set_update_check", { enabled })),
+  /**
+   * Whether a newer OMNIA is out. Without `force` it sends nothing while the
+   * check is off and reuses a recent answer; with it, GitHub is always asked.
+   * A failed check resolves with `error` set.
+   */
+  checkForUpdate: (force: boolean) => invoke<UpdateStatus>("check_for_update", { force }),
+  /** Opens a release page (or all releases) in the default browser. */
+  openReleasePage: (version: string | null) => invoke<null>("open_release_page", { version }),
+  /** Records that this version's "What's new" was closed. */
+  finishWhatsNew: () => recorded(invoke<Preferences>("finish_whats_new")),
 
   conversations: (query: string) => invoke<Conversation[]>("conversations", { query }),
   messages: (conversationId: string) => invoke<Message[]>("messages", { conversationId }),

@@ -14,4 +14,17 @@ defaultModel: string | null,
 /**
  * False until the welcome screen has been closed once (M5).
  */
-welcomeDone: boolean, replyLength: ReplyLength, };
+welcomeDone: boolean, replyLength: ReplyLength, 
+/**
+ * Whether OMNIA checks GitHub for a newer release by itself (v1.1.4).
+ */
+updateCheck: boolean, 
+/**
+ * The version whose "What's new" was last closed; `None` before 1.1.4.
+ */
+lastSeenVersion: string | null, 
+/**
+ * Open the "What's new" panel now: this version is newer than the last
+ * one whose notes were closed.
+ */
+showWhatsNew: boolean, };

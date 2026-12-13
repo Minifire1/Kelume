@@ -205,6 +205,19 @@ rendered screens with a tool.
   of other chats appear in the same attachment strip as notes, labelled CHAT with a double left
   rule, and link to the chat.
 
+## Updates (v1.1.4)
+
+- **A new version** is one underlined accent item at the end of the status bar ("OMNIA 1.2.0 is
+  available"), a button that opens Settings › Updates and focuses its heading. No pop-up, badge or
+  dot: it waits until the user looks.
+- **Settings › Updates** follows the other groups: a segmented choice (Automatically / Only when I
+  ask) with a hint that says what is sent, the last result on one line (a new version gets the
+  accent marker rule on its left), then Check now, Get OMNIA x.y.z (primary, only when there is
+  one) and What's new.
+- **What's new** reuses the approval dialog's frame (accent top rule, kicker "Updated · OMNIA
+  x.y.z"), one section per version with the number in mono accent, a one-line summary in lead
+  size, then the notes as Markdown. Close has focus; Escape closes.
+
 ## Keyboard
 
 - `Ctrl+1` Chat, `Ctrl+2` Notes, `Ctrl+3` Settings. Jumping by shortcut moves focus to the section

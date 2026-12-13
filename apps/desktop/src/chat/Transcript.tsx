@@ -134,19 +134,26 @@ const LOADING_HINT_AFTER_S = 10;
 /**
  * Shown until the first word of a reply arrives. Ollama loads a model into
  * memory on its first use, which can take a minute, so the wait is timed and
- * explained instead of looking stuck.
+ * explained instead of looking stuck. The clock counts from when the reply
+ * was started (`since`, the reply's creation time), so leaving the chat and
+ * coming back does not restart it.
  */
-function Waiting() {
-  const [seconds, setSeconds] = useState(0);
+function Waiting({ since }: { since: string }) {
+  // Read once: the reply's creation time does not change while it waits.
+  const [started] = useState(() => {
+    const at = Date.parse(since);
+    const now = Date.now();
+    return Number.isNaN(at) ? now : Math.min(at, now);
+  });
+  const [seconds, setSeconds] = useState(() => Math.floor((Date.now() - started) / 1000));
   useEffect(() => {
-    const started = Date.now();
     const timer = setInterval(() => {
       setSeconds(Math.floor((Date.now() - started) / 1000));
     }, 1000);
     return () => {
       clearInterval(timer);
     };
-  }, []);
+  }, [started]);
   const clock = `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
   return (
     <div className="turn-waiting mono" role="status">
@@ -254,7 +261,7 @@ const Turn = memo(function Turn({
         ) : message.content ? (
           <MessageBody text={message.content} />
         ) : streaming && !message.thinking ? (
-          <Waiting />
+          <Waiting since={message.createdAt} />
         ) : null}
         {!isUser && (
           <Outcome message={message} onRetry={onRetry} escalation={escalation} onOpenSettings={onOpenSettings} />

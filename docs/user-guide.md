@@ -138,6 +138,20 @@ To restore from an export: close OMNIA, copy `omnia.db` from the ZIP into
 
 Uninstalling leaves the data folder; delete it by hand for a clean slate.
 
+## Updates
+
+When a newer OMNIA is published, the status bar says **OMNIA x.y.z is available**. Select it to
+open Settings → Updates, then **Get OMNIA x.y.z** opens the release page in your browser: download
+the `.msi` and install it over the version you have. Your data stays as it is. OMNIA never
+downloads or installs anything by itself.
+
+To know, OMNIA asks GitHub for the latest release when it starts and about twice a day while it
+stays open. The request carries nothing about you, this PC or your data. Choose **Only when I ask**
+in Settings → Updates to stop it; **Check now** still works.
+
+After an update, **What's new** opens once with what changed. Open it again any time from
+Settings → Updates.
+
 ## When something goes wrong
 
 Settings → Diagnostics → **Run checks** checks the database, the search index, the audit log and

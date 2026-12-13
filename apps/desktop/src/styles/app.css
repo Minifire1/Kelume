@@ -424,6 +424,11 @@ button {
   height: 100%;
 }
 
+/* Kept mounted behind other sections so replies keep streaming (v1.1.4). */
+.chat[hidden] {
+  display: none;
+}
+
 .conversations {
   display: flex;
   flex-direction: column;
@@ -2374,5 +2379,73 @@ button {
 
   .md .task-list-item input[type="checkbox"]:checked {
     background: Highlight;
+  }
+}
+
+/* ---- Updates (v1.1.4) ---- */
+
+/* A new version in the status bar: plain text in the accent, a link-like
+   button that opens Settings › Updates. */
+.statusbar-update {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.update-state {
+  color: var(--ink-body);
+}
+
+.update-state:empty {
+  display: none;
+}
+
+.update-state[data-available="true"] {
+  color: var(--ink-strong);
+  padding-left: var(--space-3);
+  border-left: var(--border-marker) solid var(--accent);
+}
+
+.whats-new {
+  width: min(600px, calc(100vw - 2 * var(--space-6)));
+  max-height: calc(100vh - 2 * var(--space-6));
+  margin-top: var(--space-6);
+  overflow-y: auto;
+}
+
+.whats-new-release + .whats-new-release {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-hairline) solid var(--rule);
+}
+
+.whats-new-version {
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+  color: var(--accent);
+}
+
+.whats-new-summary {
+  margin-top: var(--space-1);
+  font-size: var(--text-lead);
+  color: var(--ink-strong);
+}
+
+.whats-new-release .md {
+  margin-top: var(--space-2);
+}
+
+@media (forced-colors: active) {
+  .statusbar-update {
+    color: LinkText;
+  }
+
+  .update-state[data-available="true"] {
+    border-left-color: Highlight;
   }
 }

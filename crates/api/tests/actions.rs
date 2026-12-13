@@ -21,7 +21,11 @@ async fn ready() -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let cloud = MockAnthropic::start().await;
     let local = MockOllama::start().await;
-    let config = CloudConfig { secrets: Box::new(MemoryStore::default()), anthropic_base: Some(cloud.url()) };
+    let config = CloudConfig {
+        secrets: Box::new(MemoryStore::default()),
+        anthropic_base: Some(cloud.url()),
+        releases_base: None,
+    };
     let api = Api::open_with(DataDir::at(tmp.path().join("data")), "0.0.0-test", config).unwrap();
     api.set_ollama_url(local.url().as_str()).unwrap();
     api.save_anthropic_key(MockAnthropic::KEY).await.unwrap();

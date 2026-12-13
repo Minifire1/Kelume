@@ -1,0 +1,75 @@
+/**
+ * What each version brought, as shown in the "What's new" panel. Kept in
+ * the app, so the panel works offline and needs no request. Newest first;
+ * add an entry with every release (the test checks the running version has
+ * one).
+ */
+export interface ReleaseNotes {
+  version: string;
+  /** One line under the version number. */
+  summary: string;
+  /** Markdown list of what changed, in the user's words. */
+  notes: string;
+}
+
+export const RELEASES: ReleaseNotes[] = [
+  {
+    version: "1.1.4",
+    summary: "OMNIA now tells you when a new version is out.",
+    notes: `- **New version notices.** When a newer OMNIA is published, the status bar says so. Select it to see the release page, then install the \`.msi\` as before. OMNIA never downloads or installs anything by itself.
+- **Private by design.** The check is one request to GitHub with nothing about you or this PC in it, made when OMNIA starts and twice a day while it stays open. Turn it off in **Settings › Updates**; **Check now** still works when you want it.
+- **What's new.** This panel opens once after each update. Find it again any time in **Settings › Updates**.
+- **Fixed:** going to Settings or Notes while a reply was on its way reset the "Waiting for the model" clock, and back in the chat the reply could no longer be stopped. The chat now stays as you left it, and the reply keeps coming in while you are elsewhere.`,
+  },
+  {
+    version: "1.1.3",
+    summary: "Titles that follow the topic, richer replies, and search across your chats.",
+    notes: `- **Titles follow the topic.** Every fourth exchange the local model checks the chat's name still fits. A name you typed is never replaced.
+- **Tables, checklists and highlighted code** in replies, with a Copy button on each code block.
+- **Local or Cloud on every reply**, so you always know where it was written.
+- **Search my chats.** A switch under the message box sends excerpts of your best-matching other chats with your message.`,
+  },
+  {
+    version: "1.1.2",
+    summary: "Chats name themselves, and Ctrl+F finds text in the open chat.",
+    notes: `- **Automatic chat titles** from the first exchange, written by the local model.
+- **Find in chat** with Ctrl+F.
+- **Fixed:** replies that stayed on "waiting for model" with a large Ollama context setting.`,
+  },
+  {
+    version: "1.1.1",
+    summary: "Copy, regenerate, edit and continue.",
+    notes: `- **Message actions:** copy, regenerate, and edit and resend.
+- **Stop generating**, and a **reply length** setting (Short, Normal, Long).
+- **Continue** a reply that was cut off.`,
+  },
+];
+
+/** Compares two "1.2.3" versions; a version that does not parse sorts first. */
+export function compareVersions(a: string, b: string): number {
+  const parse = (v: string) => {
+    const parts = v.replace(/^v/, "").split(".").map(Number);
+    return parts.length === 3 && parts.every((n) => Number.isInteger(n) && n >= 0) ? parts : null;
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (!pa || !pb) return pa ? 1 : pb ? -1 : 0;
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/**
+ * The notes to show after updating to `current` from `lastSeen`: every
+ * version in between, newest first. Without `lastSeen` (an update from
+ * before 1.1.4) only the current version's.
+ */
+export function notesSince(current: string, lastSeen: string | null): ReleaseNotes[] {
+  return RELEASES.filter(
+    (r) =>
+      compareVersions(r.version, current) <= 0 &&
+      (lastSeen === null ? r.version === current : compareVersions(r.version, lastSeen) > 0),
+  );
+}

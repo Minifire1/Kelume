@@ -90,6 +90,20 @@ const EFFECTS: &[(&str, Effect)] = &[
         ),
     ),
     ("save_diagnostics", Audited("data.export")),
+    ("set_update_check", Audited("settings.write")),
+    (
+        "check_for_update",
+        Exempt(
+            "one anonymous GET to api.github.com for the latest release, only while the setting is on or when the user presses Check now; sends no user content",
+        ),
+    ),
+    (
+        "open_release_page",
+        Exempt(
+            "hands a github.com release page address that OMNIA builds itself to the default browser; sends nothing",
+        ),
+    ),
+    ("finish_whats_new", Audited("settings.write")),
 ];
 
 /// The command names declared in build.rs.
@@ -238,6 +252,15 @@ async fn every_sensitive_command_records_a_decision() {
                 api.export_notes(None).unwrap();
             }
             "finish_welcome" => drop(api.finish_welcome().unwrap()),
+            "set_update_check" => drop(api.set_update_check(false).unwrap()),
+            "finish_whats_new" => {
+                // finish_welcome already recorded this version as seen, so
+                // the same data opened by a newer OMNIA (the last scenario,
+                // so the two never write in turn).
+                let upgraded = Api::open(DataDir::at(tmp.path()), "99.0.0").unwrap();
+                assert!(upgraded.preferences().unwrap().show_whats_new);
+                assert!(!upgraded.finish_whats_new().unwrap().show_whats_new);
+            }
             "save_reply_as_note" => {
                 let reply =
                     api.send_message(Some(&id), "ollama", "qwen3:8b", "save me", &[], &[], |_| {}).await.unwrap();

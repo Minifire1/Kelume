@@ -58,6 +58,10 @@ const COMMANDS: &[&str] = &[
     "diagnostics",
     "save_diagnostics",
     "set_reply_length",
+    "set_update_check",
+    "check_for_update",
+    "open_release_page",
+    "finish_whats_new",
 ];
 
 fn main() {

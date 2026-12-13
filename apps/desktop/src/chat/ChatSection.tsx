@@ -33,6 +33,11 @@ interface Props {
   /** A note the Notes section asked to attach to the next message. */
   incomingNote?: { note: NoteRef; seq: number } | null;
   focusOnMount: boolean;
+  /**
+   * False while another section is open. The chat stays mounted then, so a
+   * reply being written keeps streaming in, with its clock and Stop button.
+   */
+  active?: boolean;
 }
 
 /** Text received so far for a reply that is still being written. */
@@ -54,6 +59,7 @@ export function ChatSection({
   onOpenNote,
   incomingNote = null,
   focusOnMount,
+  active = true,
 }: Props) {
   const withApproval = useApproval();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -80,12 +86,11 @@ export function ChatSection({
   const heading = useRef<HTMLHeadingElement>(null);
 
   // Opened by keyboard shortcut: move focus to the heading so it is announced.
-  // Only on mount; the header re-mounts when the conversation changes.
-  const focusRequested = useRef(focusOnMount);
+  // On mount and each time the section is shown again; the header re-mounts
+  // when the conversation changes.
   useEffect(() => {
-    if (focusRequested.current) heading.current?.focus();
-    focusRequested.current = false;
-  }, []);
+    if (active && focusOnMount) heading.current?.focus();
+  }, [active, focusOnMount]);
 
   const selected = conversations.find((c) => c.id === selectedId) ?? null;
   const models = useMemo(() => ollama.status?.models.map((m) => m.name) ?? [], [ollama.status]);
@@ -387,6 +392,7 @@ export function ChatSection({
   }, [openConversation]);
 
   useEffect(() => {
+    if (!active) return;
     function onKey(event: KeyboardEvent) {
       if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
       const key = event.key.toLowerCase();
@@ -404,7 +410,7 @@ export function ChatSection({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [startNew]);
+  }, [startNew, active]);
 
   async function chooseModel(next: ModelChoice) {
     setError(null);
@@ -479,7 +485,7 @@ export function ChatSection({
   const cloudLabel = cloudModels.find((m) => m.id === choice?.model)?.label ?? choice?.model;
 
   return (
-    <div className="chat">
+    <div className="chat" hidden={!active}>
       <ConversationList
         conversations={conversations}
         query={query}
@@ -489,7 +495,7 @@ export function ChatSection({
         onNew={startNew}
         busyIds={busyIds}
       />
-      <section className="chat-main" aria-labelledby="section-heading" ref={main}>
+      <section className="chat-main" aria-labelledby="chat-heading" ref={main}>
         <ConversationHeader
           key={selectedId ?? "new"}
           conversation={selected}

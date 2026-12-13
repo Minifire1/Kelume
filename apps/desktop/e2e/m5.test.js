@@ -17,6 +17,9 @@ import { after, before, describe, it } from "node:test";
 import { launch } from "./harness.js";
 import { startMockOllama } from "./mock-ollama.js";
 
+/** The version being tested, so this file needs no edit per release. */
+const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+
 const require = createRequire(import.meta.url);
 const AXE_SOURCE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
@@ -212,7 +215,7 @@ describe("M5 integration", () => {
       const reportZip = await savedPath(page, "Report");
       const report = unzip(reportZip);
       const text = readFileSync(join(report, "report.txt"), "utf8");
-      assert.match(text, /Version: +1\.1\.3 /);
+      assert.match(text, new RegExp(`Version: +${VERSION.replaceAll(".", "\\.")} `));
       assert.ok(!text.includes(planted) && !text.includes("Export me"), "the report holds note content");
     } finally {
       await app.close();

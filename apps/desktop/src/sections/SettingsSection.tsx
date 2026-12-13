@@ -19,6 +19,8 @@ import type { OllamaCheck } from "../shell/ollama";
 import { CloudSettings } from "./CloudSettings";
 import { DataExportSettings, DiagnosticsSettings } from "./DataSettings";
 import { SectionFrame } from "./SectionFrame";
+import { UpdateSettings } from "../updates/UpdateSettings";
+import type { UpdateCheck } from "../updates/useUpdates";
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: "system", label: "System" },
@@ -51,6 +53,10 @@ interface Props {
   onChainChecked: (chain: AuditChain) => void;
   ollama: OllamaCheck;
   cloud: CloudCheck;
+  update: UpdateCheck;
+  onShowWhatsNew: () => void;
+  /** Changes when the status bar sends the user to Updates. */
+  updatesFocus: number;
   focusOnMount: boolean;
 }
 
@@ -61,6 +67,9 @@ export function SettingsSection({
   onChainChecked,
   ollama,
   cloud,
+  update,
+  onShowWhatsNew,
+  updatesFocus,
   focusOnMount,
 }: Props) {
   const theme = prefs.theme;
@@ -125,6 +134,14 @@ export function SettingsSection({
 
       <DiagnosticsSettings />
 
+      <UpdateSettings
+        prefs={prefs}
+        onPreferencesSaved={onPreferencesSaved}
+        update={update}
+        onShowWhatsNew={onShowWhatsNew}
+        focusSeq={updatesFocus}
+      />
+
       <div className="group">
         <h2 className="group-title">About this installation</h2>
         <dl className="facts">
@@ -141,8 +158,8 @@ export function SettingsSection({
         </dl>
         <p className="hint">
           Everything OMNIA stores is in the data folder, except the Anthropic API key, which is kept in Windows
-          Credential Manager. OMNIA connects only to services on this PC and, when you allow a request, to
-          api.anthropic.com.
+          Credential Manager. OMNIA connects only to services on this PC, to
+          api.anthropic.com when you allow a request, and to api.github.com to check for a new version (see Updates).
         </p>
       </div>
     </SectionFrame>
