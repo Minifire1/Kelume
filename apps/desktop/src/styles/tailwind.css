@@ -1,0 +1,45 @@
+/*
+ * Tailwind v4 entry (v1.2). No preflight: app.css keeps its own small reset.
+ * Layer order: Tailwind theme, OMNIA's app.css, then components and utilities,
+ * so a utility class on a shadcn component always beats app.css element rules.
+ * Colours and fonts come only from OMNIA tokens (tokens.css), never Tailwind's palette.
+ */
+@layer theme, base, app, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./app.css" layer(app);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+
+  --color-frame: var(--surface-frame);
+  --color-background: var(--surface-page);
+  --color-raised: var(--surface-raised);
+  --color-foreground: var(--ink-body);
+  --color-strong: var(--ink-strong);
+  --color-muted: var(--ink-muted);
+  --color-border: var(--rule);
+  --color-border-strong: var(--rule-strong);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-ink);
+  --color-primary-wash: var(--accent-wash);
+  --color-ring: var(--accent);
+  --color-destructive: var(--danger);
+  --color-destructive-wash: var(--danger-wash);
+  --color-cloud: var(--cloud);
+  --color-cloud-wash: var(--cloud-wash);
+  --color-transparent: transparent;
+
+  --font-sans: var(--font-ui);
+  --font-display: var(--font-display);
+  --font-code: var(--font-mono);
+
+  --ease-settle: var(--ease-settle);
+  --ease-glide: var(--ease-glide);
+  --ease-snap: var(--ease-snap);
+  --ease-leave: var(--ease-leave);
+}
