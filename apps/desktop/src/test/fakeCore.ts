@@ -25,6 +25,7 @@ import type {
   Conversation,
   Folder,
   Message,
+  MotionPreference,
   MessageAttachment,
   Note,
   OllamaStatus,
@@ -36,7 +37,7 @@ import type {
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 10,
+  apiVersion: 11,
   appVersion: "1.1.4",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\OMNIA",
@@ -170,6 +171,7 @@ export function message(partial: Partial<Message> & Pick<Message, "conversationI
 
 export function fakeCore(options: Options = {}) {
   let theme: ThemePreference = "system";
+  let motion: MotionPreference = "system";
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -403,6 +405,7 @@ export function fakeCore(options: Options = {}) {
 
   const prefs = () => ({
     theme,
+    motion,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -590,6 +593,10 @@ export function fakeCore(options: Options = {}) {
         if (options.setThemeError) throw options.setThemeError;
         theme = args.theme as ThemePreference;
         record("settings.write", "ui.theme", "allow", "ordinary");
+        return prefs();
+      case "set_motion":
+        motion = args.motion as MotionPreference;
+        record("settings.write", "ui.motion", "allow", "ordinary");
         return prefs();
       case "set_ollama_url": {
         const url = String(args.url);

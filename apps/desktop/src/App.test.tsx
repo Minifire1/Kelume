@@ -63,6 +63,34 @@ describe("app shell", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
+  it("saves the Motion setting and applies it to the page", async () => {
+    const { calls } = fakeCore();
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "New conversation" });
+    expect(document.documentElement.dataset.motion).toBe("full"); // Auto, and the mock reports no reduced motion
+
+    await user.click(screen.getByRole("button", { name: /Settings/ }));
+    await user.click(screen.getByRole("radio", { name: "Reduced" }));
+
+    expect(calls).toContainEqual({ cmd: "set_motion", args: { motion: "reduced" } });
+    expect(screen.getByRole("radio", { name: "Reduced" })).toBeChecked();
+    expect(document.documentElement.dataset.motion).toBe("reduced");
+  });
+
+  it("opens Settings with Ctrl+comma and search from the top bar", async () => {
+    fakeCore();
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "New conversation" });
+
+    await user.keyboard("{Control>},{/Control}");
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Search notes" }));
+    expect(await screen.findByRole("combobox", { name: "Search notes" })).toBeInTheDocument();
+  });
+
   it("explains a failed theme save and keeps the previous choice", async () => {
     fakeCore({ setThemeError: { code: "storage", message: "disk is full" } });
     const user = userEvent.setup();

@@ -28,6 +28,21 @@ in place so far:
 - **Motion tokens:** `--ease-settle` (arrive), `--ease-glide` (move), `--ease-snap` (confirm, slight
   overshoot), `--ease-leave` (go away) with durations 120 / 180 / 220 / 420 / 560ms. All durations
   are 0 under reduced motion.
+- **Block 2, frame and motion.** The 216px sidebar became an 84px **rail**: the OMNIA mark sits in
+  a 60px cell whose ruler continues the top bar's ruler; Chat and Notes at the top, Settings at the
+  foot, the version written vertically above it. Shortcuts show as a tag on hover and focus. The
+  current section gets a hatched Ember wash and the **filament**, a slanted light that glides to it
+  (`--ease-glide`). The **top bar** (60px) holds the section tag, the Ctrl+K search (hexagonal
+  field, opens the existing notes search) and the local model chip (default model if installed,
+  Ollama's state in words: ready, not running, not answering). A ruler with fine ticks every 8px
+  and an Ember tick every 64px runs under it. The **status strip** (30px) keeps its facts, with
+  slanted separators and an Ember light when Ollama is ready. Sections arrive with a short settle
+  (opacity and 22px slide, 420ms); Chat replays it when shown again. **Ctrl+,** opens Settings
+  (Ctrl+3 still works).
+- **Motion setting** (Settings > Appearance): Auto (follows Windows "Animation effects"), Full,
+  Reduced. Stored as `ui.motion`, command `set_motion` (API 11). The app writes `<html
+  data-motion="full|reduced">`; tokens.css zeroes every duration for `reduced`, and scripts call
+  `motionReduced()` from `src/shell/motion.ts`.
 
 ## Direction: a workbench, not a dashboard
 

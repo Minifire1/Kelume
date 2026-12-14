@@ -39,8 +39,9 @@
   --radius-control: 2px;
   --radius-none: 0;
 
-  --sidebar-width: 216px;
-  --statusbar-height: 26px;
+  --rail-width: 84px;
+  --topbar-height: 60px; /* the rail's mark cell has the same height, so the rulers line up */
+  --statusbar-height: 30px;
   --content-max: 720px;
 
   --focus-width: 2px;
@@ -117,8 +118,22 @@
   --code-comment: #988b80;
 }
 
+/*
+ * Reduced motion. Settings > Appearance > Motion sets <html data-motion>
+ * ("full" or "reduced", following Windows for "System"). Before the setting
+ * is read, the Windows preference applies directly.
+ */
+:root[data-motion="reduced"] {
+  --duration-fast: 0ms;
+  --duration-press: 0ms;
+  --duration-snap: 0ms;
+  --duration-leave: 0ms;
+  --duration-settle: 0ms;
+  --duration-glide: 0ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-motion]) {
     --duration-fast: 0ms;
     --duration-press: 0ms;
     --duration-snap: 0ms;

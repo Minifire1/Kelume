@@ -9,6 +9,7 @@
     "allow-app-info",
     "allow-preferences",
     "allow-set-theme",
+    "allow-set-motion",
     "allow-set-ollama-url",
     "allow-ollama-status",
     "allow-conversations",

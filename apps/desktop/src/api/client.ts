@@ -25,6 +25,7 @@ import type { KeyCheck } from "./bindings/KeyCheck";
 import type { Grant } from "./bindings/Grant";
 import type { Message } from "./bindings/Message";
 import type { ModelInfo } from "./bindings/ModelInfo";
+import type { MotionPreference } from "./bindings/MotionPreference";
 import type { OllamaStatus } from "./bindings/OllamaStatus";
 import type { Preferences } from "./bindings/Preferences";
 import type { ReplyLength } from "./bindings/ReplyLength";
@@ -66,6 +67,7 @@ export type {
   KeyCheck,
   Message,
   ModelInfo,
+  MotionPreference,
   OllamaStatus,
   Preferences,
   ReplyLength,
@@ -139,6 +141,7 @@ export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   preferences: () => invoke<Preferences>("preferences"),
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
+  setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
   setOllamaUrl: (url: string) => recorded(invoke<Preferences>("set_ollama_url", { url })),
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),

@@ -3,9 +3,9 @@
 
 use omnia_api::{
     ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, ChatEvent, CloudStatus,
-    CloudUsage, Conversation, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message, Note, NoteSummary,
-    NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences, ReplyLength, SearchHit, SearchIndexStatus,
-    ThemePreference, UpdateStatus,
+    CloudUsage, Conversation, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message, MotionPreference, Note,
+    NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences, ReplyLength, SearchHit,
+    SearchIndexStatus, ThemePreference, UpdateStatus,
 };
 use tauri::State;
 use tauri::ipc::Channel;
@@ -25,6 +25,11 @@ pub fn preferences(core: State<'_, Core>) -> Result<Preferences, ApiError> {
 #[tauri::command]
 pub fn set_theme(core: State<'_, Core>, theme: ThemePreference) -> Result<Preferences, ApiError> {
     core.api()?.set_theme(theme)
+}
+
+#[tauri::command]
+pub fn set_motion(core: State<'_, Core>, motion: MotionPreference) -> Result<Preferences, ApiError> {
+    core.api()?.set_motion(motion)
 }
 
 #[tauri::command]

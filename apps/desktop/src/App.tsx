@@ -7,12 +7,14 @@ import { NotesSection, type OpenNote } from "./notes/NotesSection";
 import { SearchPalette } from "./notes/SearchPalette";
 import { SettingsSection } from "./sections/SettingsSection";
 import { SECTIONS, type SectionId } from "./shell/sections";
-import { Sidebar } from "./shell/Sidebar";
+import { Rail } from "./shell/Rail";
 import { StartupError } from "./shell/StartupError";
 import { StatusBar } from "./shell/StatusBar";
 import { useCloudStatus } from "./shell/cloud";
 import { useOllamaStatus } from "./shell/ollama";
+import { useAppliedMotion } from "./shell/motion";
 import { useAppliedTheme } from "./shell/theme";
+import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { useUpdates } from "./updates/useUpdates";
 import { WhatsNew } from "./updates/WhatsNew";
@@ -49,6 +51,7 @@ export function App() {
 
   const prefs = boot.state === "ready" ? boot.prefs : undefined;
   useAppliedTheme(prefs?.theme);
+  useAppliedMotion(prefs?.motion);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
   const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
@@ -118,7 +121,7 @@ export function App() {
         setSearching(true);
         return;
       }
-      const target = SECTIONS.find((s) => s.key === event.key);
+      const target = SECTIONS.find((s) => s.key === event.key || s.alias === event.key);
       if (target) {
         event.preventDefault();
         select(target.id, true);
@@ -151,10 +154,19 @@ export function App() {
   return (
     <ApprovalProvider>
       <div className="shell">
-        <Sidebar
+        <Rail
           current={section}
           onSelect={(id) => {
             select(id, false);
+          }}
+          version={boot.state === "ready" ? boot.info.appVersion : undefined}
+        />
+        <TopBar
+          section={section}
+          ollama={ollama.status}
+          defaultModel={prefs?.defaultModel ?? null}
+          onSearch={() => {
+            if (boot.state === "ready") setSearching(true);
           }}
         />
         <main className="shell-main">

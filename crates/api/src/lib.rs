@@ -41,17 +41,18 @@ pub use permissions::{
 };
 pub use types::{
     AppInfo, AttachmentKind, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus,
-    MessageUsage, ModelInfo, OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
+    MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
 };
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 10;
+pub const API_VERSION: u32 = 11;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
 
 const THEME_KEY: &str = "ui.theme";
+const MOTION_KEY: &str = "ui.motion";
 const OLLAMA_URL_KEY: &str = "ollama.url";
 const DEFAULT_MODEL_KEY: &str = "chat.default_model";
 /// Set once the welcome screen has been closed. Any value counts.
@@ -169,8 +170,16 @@ impl Api {
                 ThemePreference::default()
             }),
         };
+        let motion = match self.store.get_setting(MOTION_KEY)? {
+            None => MotionPreference::default(),
+            Some(raw) => MotionPreference::parse(&raw).unwrap_or_else(|| {
+                tracing::warn!(value = %raw, "unknown stored motion setting, using the default");
+                MotionPreference::default()
+            }),
+        };
         Ok(Preferences {
             theme,
+            motion,
             ollama_url: self.ollama()?.base_url().as_str().trim_end_matches('/').to_owned(),
             default_model: self.store.get_setting(DEFAULT_MODEL_KEY)?,
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
@@ -268,6 +277,12 @@ impl Api {
     pub fn set_theme(&self, theme: ThemePreference) -> Result<Preferences, ApiError> {
         self.write_setting(THEME_KEY, theme.as_str())?;
         tracing::info!(theme = theme.as_str(), "theme preference saved");
+        self.preferences()
+    }
+
+    pub fn set_motion(&self, motion: MotionPreference) -> Result<Preferences, ApiError> {
+        self.write_setting(MOTION_KEY, motion.as_str())?;
+        tracing::info!(motion = motion.as_str(), "motion preference saved");
         self.preferences()
     }
 
@@ -778,6 +793,17 @@ mod tests {
             assert_eq!(api.set_theme(ThemePreference::Dark).unwrap().theme, ThemePreference::Dark);
         }
         assert_eq!(api_in(&tmp).preferences().unwrap().theme, ThemePreference::Dark);
+    }
+
+    #[test]
+    fn motion_preference_defaults_to_system_and_persists() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().motion, MotionPreference::System);
+            assert_eq!(api.set_motion(MotionPreference::Reduced).unwrap().motion, MotionPreference::Reduced);
+        }
+        assert_eq!(api_in(&tmp).preferences().unwrap().motion, MotionPreference::Reduced);
     }
 
     #[test]

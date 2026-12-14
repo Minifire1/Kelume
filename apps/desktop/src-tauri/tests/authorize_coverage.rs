@@ -22,6 +22,7 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("app_info", Exempt("reads installation facts")),
     ("preferences", Exempt("reads settings")),
     ("set_theme", Audited("settings.write")),
+    ("set_motion", Audited("settings.write")),
     ("set_ollama_url", Audited("settings.write")),
     (
         "ollama_status",
@@ -149,6 +150,7 @@ async fn every_sensitive_command_records_a_decision() {
         let before = last_row(&api).map(|r| r.0).unwrap_or(0);
         match *name {
             "set_theme" => drop(api.set_theme(omnia_api::ThemePreference::Dark).unwrap()),
+            "set_motion" => drop(api.set_motion(omnia_api::MotionPreference::Reduced).unwrap()),
             "set_ollama_url" => drop(api.set_ollama_url(&url).unwrap()),
             "send_message" => {
                 drop(api.send_message(Some(&id), "ollama", "qwen3:8b", "hi", &[], &[], |_| {}).await.unwrap())
