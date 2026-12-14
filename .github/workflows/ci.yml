@@ -24,6 +24,9 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with:
+          # No GitHub token left in .git/config for build scripts to read.
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -141,21 +144,3 @@ jobs:
             install.log
             ${{ env.LOCALAPPDATA }}/OMNIA/logs/
           if-no-files-found: ignore
-
-  audit:
-    name: Dependency audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit
-      - name: cargo audit
-        run: cargo audit
-      - name: pnpm audit (high and critical)
-        run: pnpm audit --audit-level high

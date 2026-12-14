@@ -1,0 +1,38 @@
+name: Dependency audit
+
+# Checks the Rust and JavaScript dependencies against the RustSec and npm
+# advisory databases. Runs on every change, and once a week so a new
+# advisory for a dependency that did not change is still noticed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # No GitHub token left in .git/config for build scripts to read.
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: cargo audit
+        run: cargo audit
+      - name: pnpm audit (high and critical)
+        run: pnpm audit --audit-level high
