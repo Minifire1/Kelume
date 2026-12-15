@@ -17,6 +17,9 @@ export const PALETTES: Record<Hue, Palette> = {
 
 export const WARM_WHITE: Rgb = [255, 236, 220];
 
+/** Warm yellow-white of notes and memory. */
+export const POLLEN: Rgb = [236, 220, 174];
+
 export function rgba(color: Rgb, alpha: number): string {
   return `rgba(${color[0]},${color[1]},${color[2]},${alpha})`;
 }

@@ -1,6 +1,7 @@
 import { motionReduced } from "../shell/motion";
 import { drawField, type FieldState } from "./field";
 import { Nucleus, type ModelState } from "./nucleus";
+import { drawThreads, makeStrands } from "./threads";
 
 /*
  * The living engine: one animation loop for the Field and every Nucleus.
@@ -31,6 +32,10 @@ function rand(): number {
 
 const nuclei = new Set<Registered>();
 let fieldCanvas: HTMLCanvasElement | null = null;
+let threadsCanvas: HTMLCanvasElement | null = null;
+const THREADS_W = 560;
+const THREADS_H = 350;
+const strands = makeStrands(rand);
 const field: FieldState = { energy: 0.25, cloud: false, focus: { x: 0.55, y: 0.62 }, t: 0 };
 let energyTarget = 0.25;
 let beatHz = DEFAULT_BEAT_HZ;
@@ -53,6 +58,9 @@ function drawFrame(dt: number, reduced: boolean): boolean {
   field.energy += (energyTarget - field.energy) * ease;
   const fieldCtx = fieldCanvas?.getContext("2d");
   if (fieldCanvas && fieldCtx) drawField(fieldCtx, FIELD_W, FIELD_H, field);
+
+  const threadsCtx = threadsCanvas?.getContext("2d");
+  if (threadsCanvas && threadsCtx && shown(threadsCanvas)) drawThreads(threadsCtx, THREADS_W, THREADS_H, strands, field);
 
   let moving = false;
   for (const item of nuclei) {
@@ -121,6 +129,17 @@ export const living = {
     wake();
     return () => {
       if (fieldCanvas === canvas) fieldCanvas = null;
+    };
+  },
+
+  /** Draws the light threads into `canvas` (Home). */
+  attachThreads(canvas: HTMLCanvasElement): () => void {
+    canvas.width = THREADS_W;
+    canvas.height = THREADS_H;
+    threadsCanvas = canvas;
+    wake();
+    return () => {
+      if (threadsCanvas === canvas) threadsCanvas = null;
     };
   },
 

@@ -41,12 +41,13 @@ pub use permissions::{
 };
 pub use types::{
     AppInfo, AttachmentKind, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus,
-    MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
+    MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength, ReplyTime,
+    ThemePreference,
 };
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 11;
+pub const API_VERSION: u32 = 12;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -327,6 +328,15 @@ impl Api {
                 }
             }
         })
+    }
+
+    /// Replies written since `since` (an ISO 8601 UTC time, such as the start
+    /// of today on this PC), oldest first, at most 5,000. Read-only.
+    pub fn reply_times(&self, since: &str) -> Result<Vec<ReplyTime>, ApiError> {
+        if since.len() > 40 || !since.starts_with(|c: char| c.is_ascii_digit()) {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "since must be an ISO 8601 time"));
+        }
+        Ok(self.store.reply_times_since(since, 5_000)?.into_iter().map(|(at, cloud)| ReplyTime { at, cloud }).collect())
     }
 
     /// Conversations whose title contains `query`, most recent first.
@@ -802,6 +812,14 @@ mod tests {
             assert_eq!(api.set_theme(ThemePreference::Dark).unwrap().theme, ThemePreference::Dark);
         }
         assert_eq!(api_in(&tmp).preferences().unwrap().theme, ThemePreference::Dark);
+    }
+
+    #[tokio::test]
+    async fn reply_times_reports_when_replies_were_written() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (api, _mock) = api_with_mock(&tmp).await;
+        assert!(api.reply_times("2000-01-01T00:00:00.000Z").unwrap().is_empty());
+        assert_eq!(api.reply_times("nonsense").unwrap_err().code, ErrorCode::InvalidInput);
     }
 
     #[test]

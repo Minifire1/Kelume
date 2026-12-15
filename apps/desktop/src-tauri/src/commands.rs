@@ -4,8 +4,8 @@
 use omnia_api::{
     ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, ChatEvent, CloudStatus,
     CloudUsage, Conversation, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message, MotionPreference, Note,
-    NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences, ReplyLength, SearchHit,
-    SearchIndexStatus, ThemePreference, UpdateStatus,
+    NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences, ReplyLength, ReplyTime,
+    SearchHit, SearchIndexStatus, ThemePreference, UpdateStatus,
 };
 use tauri::State;
 use tauri::ipc::Channel;
@@ -236,6 +236,11 @@ pub fn remove_anthropic_key(core: State<'_, Core>) -> Result<CloudStatus, ApiErr
 #[tauri::command]
 pub fn set_spend_cap(core: State<'_, Core>, cents: u32) -> Result<CloudStatus, ApiError> {
     core.api()?.set_spend_cap(cents)
+}
+
+#[tauri::command]
+pub fn reply_times(core: State<'_, Core>, since: String) -> Result<Vec<ReplyTime>, ApiError> {
+    core.api()?.reply_times(&since)
 }
 
 #[tauri::command]

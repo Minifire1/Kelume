@@ -31,6 +31,7 @@ const EFFECTS: &[(&str, Effect)] = &[
         ),
     ),
     ("conversations", Exempt("reads the database")),
+    ("reply_times", Exempt("reads the database")),
     ("messages", Exempt("reads the database")),
     ("send_message", Audited("provider.send")),
     ("retry_reply", Audited("provider.send")),

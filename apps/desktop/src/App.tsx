@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, toUiError, type AppInfo, type AuditChain, type Preferences, type UiError } from "./api/client";
 import { ChatSection } from "./chat/ChatSection";
+import { HomeSection } from "./home/HomeSection";
 import { ApprovalProvider } from "./permissions/ApprovalProvider";
 import { NotesSection, type OpenNote } from "./notes/NotesSection";
 import { SearchPalette } from "./notes/SearchPalette";
@@ -35,6 +36,8 @@ export function App() {
   const [focusHeading, setFocusHeading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [openNote, setOpenNote] = useState<OpenNote | null>(null);
+  /** Home asked the chat to open a conversation (null: a new one). */
+  const [chatRequest, setChatRequest] = useState<{ id: string | null; seq: number } | null>(null);
   /** What the chat is doing, for the Nucleus and the Field. */
   const [chatActivity, setChatActivity] = useState<ChatActivity>(IDLE);
   /** A note the Notes section asked to attach to the next chat message. */
@@ -91,6 +94,12 @@ export function App() {
     setOpenNote((prev) => ({ noteId, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
+  const openChat = useCallback((id: string | null) => {
+    setSection("chat");
+    setFocusHeading(false);
+    setChatRequest((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
+
   const attachToChat = useCallback((note: NoteRef) => {
     setSection("chat");
     setFocusHeading(false);
@@ -130,7 +139,7 @@ export function App() {
         setSearching(true);
         return;
       }
-      const target = SECTIONS.find((s) => s.key === event.key || s.alias === event.key);
+      const target = SECTIONS.find((s) => s.key === event.key.toLowerCase() || s.alias === event.key);
       if (target) {
         event.preventDefault();
         select(target.id, true);
@@ -200,12 +209,30 @@ export function App() {
               onActivity={setChatActivity}
               onOpenNote={showNote}
               incomingNote={incomingNote}
+              openRequest={chatRequest}
               focusOnMount={focusHeading}
             />
           )}
           {boot.state === "loading" ? (
             <p className="loading">Opening workspace…</p>
-          ) : section === "chat" ? null : section === "notes" ? (
+          ) : section === "chat" ? null : section === "home" ? (
+            <HomeSection
+              key="home"
+              ollama={ollama.status}
+              cloud={cloud.status}
+              state={nucleusState}
+              cloudActive={chatActivity.cloud && chatActivity.phase !== "idle"}
+              focusOnMount={focusHeading}
+              onOpenChat={openChat}
+              onOpenNotes={() => {
+                select("notes", false);
+              }}
+              onOpenNote={showNote}
+              onSearch={() => {
+                setSearching(true);
+              }}
+            />
+          ) : section === "notes" ? (
             <NotesSection
               key="notes"
               focusOnMount={focusHeading}

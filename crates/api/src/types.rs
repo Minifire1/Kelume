@@ -40,6 +40,17 @@ impl ThemePreference {
     }
 }
 
+/// When a reply was written, for the Home screen's activity ring (v1.2).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReplyTime {
+    /// ISO 8601, UTC.
+    pub at: String,
+    /// Written by a cloud model.
+    pub cloud: bool,
+}
+
 /// How much the interface moves (v1.2). `System` follows the Windows
 /// "Animation effects" setting; `Full` and `Reduced` override it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

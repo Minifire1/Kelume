@@ -34,6 +34,8 @@ interface Props {
   onOpenNote: (noteId: string) => void;
   /** A note the Notes section asked to attach to the next message. */
   incomingNote?: { note: NoteRef; seq: number } | null;
+  /** Home asked to open a conversation (null: a new one). Handled once per `seq`. */
+  openRequest?: { id: string | null; seq: number } | null;
   focusOnMount: boolean;
   /**
    * False while another section is open. The chat stays mounted then, so a
@@ -62,6 +64,7 @@ export function ChatSection({
   onOpenSettings,
   onOpenNote,
   incomingNote = null,
+  openRequest = null,
   focusOnMount,
   active = true,
   onActivity,
@@ -428,6 +431,13 @@ export function ChatSection({
   const startNew = useCallback(() => {
     openConversation(null);
   }, [openConversation]);
+
+  const handledRequest = useRef(0);
+  useEffect(() => {
+    if (!openRequest || openRequest.seq === handledRequest.current) return;
+    handledRequest.current = openRequest.seq;
+    openConversation(openRequest.id);
+  }, [openRequest, openConversation]);
 
   useEffect(() => {
     if (!active) return;

@@ -13,6 +13,7 @@
     "allow-set-ollama-url",
     "allow-ollama-status",
     "allow-conversations",
+    "allow-reply-times",
     "allow-messages",
     "allow-send-message",
     "allow-retry-reply",

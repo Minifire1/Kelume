@@ -669,6 +669,18 @@ export function fakeCore(options: Options = {}) {
           .filter((c) => !q || c.title.toLowerCase().includes(q))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       }
+      case "reply_times": {
+        const since = String(args.since);
+        const times: { at: string; cloud: boolean }[] = [];
+        for (const list of messages.values()) {
+          for (const m of list) {
+            if (m.role === "assistant" && (m.status === "complete" || m.status === "stopped") && m.createdAt >= since) {
+              times.push({ at: m.createdAt, cloud: m.provider === "anthropic" });
+            }
+          }
+        }
+        return times.sort((a, b) => a.at.localeCompare(b.at));
+      }
       case "messages": {
         const list = messages.get(String(args.conversationId));
         return list ? list.map((m) => ({ ...m })) : fail("not_found", "This conversation no longer exists.");

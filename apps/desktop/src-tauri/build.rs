@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "set_ollama_url",
     "ollama_status",
     "conversations",
+    "reply_times",
     "messages",
     "send_message",
     "retry_reply",

@@ -437,6 +437,438 @@ button {
   box-shadow: 0 0 6px var(--accent-glow);
 }
 
+/* ---- Home (v1.2) ---- */
+
+.home {
+  position: relative;
+  min-height: 100%;
+  padding: var(--space-6) var(--space-6) var(--space-7);
+}
+
+.threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+:root[data-theme="light"] .threads {
+  display: none;
+}
+
+.home-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(320px, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1060px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+}
+
+.home-dialbox {
+  position: relative;
+  width: 560px;
+  max-width: 100%;
+  height: 520px;
+}
+
+.dial {
+  position: absolute;
+  top: 50px;
+  left: 70px;
+  width: 420px;
+  height: 420px;
+}
+
+.dial-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dial-tick {
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.dial-tick-major {
+  opacity: 1;
+}
+
+.dial-model,
+.dial-hour {
+  fill: none;
+  stroke: var(--rule-strong);
+}
+
+.dial-model {
+  stroke-width: 6;
+  opacity: 0.8;
+}
+
+.dial-model-lit {
+  stroke: var(--accent);
+  opacity: 1;
+}
+
+.dial-model-glow {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  opacity: 0.6;
+}
+
+.dial-hour {
+  stroke-width: 4;
+  stroke: var(--rule);
+  animation: dial-hour-in var(--duration-settle) var(--ease-settle) both;
+}
+
+.dial-hour-on {
+  stroke: var(--accent);
+}
+
+.dial-hour-cloud {
+  stroke: var(--cloud);
+}
+
+.dial-hour-now {
+  stroke-width: 6;
+  stroke: var(--ink-strong);
+}
+
+.dial-hour-now.dial-hour-on {
+  stroke: var(--accent);
+}
+
+@keyframes dial-hour-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.dial-spend-track {
+  fill: none;
+  stroke: var(--cloud-wash);
+  stroke-width: 3;
+}
+
+.dial-spend {
+  fill: none;
+  stroke: var(--cloud);
+  stroke-width: 3;
+}
+
+.dial-dash {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-dasharray: 2 6;
+  transform-origin: 210px 210px;
+}
+
+.dial-slow-arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  opacity: 0.35;
+}
+
+/* The rings turn only while the model works; at rest the dial is still. */
+.dial-spin,
+.dial-spin-reverse,
+.dial-spin-slow {
+  transform-origin: 210px 210px;
+}
+
+.dial[data-live="true"] .dial-spin {
+  animation: dial-turn 90s linear infinite;
+}
+
+.dial[data-live="true"] .dial-spin-reverse {
+  animation: dial-turn 60s linear infinite reverse;
+}
+
+.dial[data-live="true"] .dial-spin-slow {
+  animation: dial-turn 40s linear infinite;
+}
+
+@keyframes dial-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:root[data-motion="reduced"] .dial * {
+  animation: none;
+}
+
+.dial-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.dial-nucleus {
+  margin-top: -36px;
+}
+
+.dial-word {
+  margin: 30px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.18em;
+  color: var(--ink-strong);
+}
+
+.dial-hint {
+  margin: 8px 0 0;
+  max-width: 200px;
+  text-align: center;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* Callouts sit beside the rings; a leader line ties each to its ring. */
+.callouts {
+  margin: 0;
+}
+
+.callout {
+  position: absolute;
+  max-width: 150px;
+}
+
+.callout dt {
+  margin: 0;
+}
+
+.callout dd {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  line-height: 1.15;
+  color: var(--ink-strong);
+}
+
+.callout .callout-sub {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--weight-regular);
+  color: var(--ink-muted);
+}
+
+.callout::before {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 1px;
+  background: var(--rule-strong);
+}
+
+.callout-models {
+  top: 14px;
+  right: 0;
+}
+
+.callout-models::before {
+  left: -34px;
+  top: 8px;
+}
+
+.callout-today {
+  top: 40px;
+  left: 0;
+}
+
+.callout-today::before {
+  right: -34px;
+  top: 8px;
+}
+
+.callout-cloud {
+  right: 0;
+  bottom: 24px;
+}
+
+.callout-cloud .label {
+  color: var(--cloud);
+}
+
+.callout-cloud::before {
+  left: -34px;
+  top: 8px;
+  background: var(--cloud);
+  opacity: 0.5;
+}
+
+.home-side {
+  min-width: 0;
+}
+
+.home-heading {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: var(--weight-strong);
+  line-height: 1.08;
+  color: var(--ink-strong);
+}
+
+.home-heading em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.home-sub {
+  margin: var(--space-3) 0 var(--space-5);
+  color: var(--ink-muted);
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.quick-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--rule);
+  border-left: var(--border-marker) solid var(--rule-strong);
+  background: var(--surface-frame);
+  text-align: left;
+  color: var(--ink-body);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) linear,
+    border-color var(--duration-fast) linear;
+}
+
+.quick-item:hover:not(:disabled),
+.quick-item:focus-visible {
+  border-left-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.quick-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.quick-n {
+  grid-row: span 2;
+  color: var(--accent);
+}
+
+.quick-item b {
+  font-weight: var(--weight-medium);
+  color: var(--ink-strong);
+}
+
+.quick-d {
+  overflow: hidden;
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+@media (max-width: 1300px) {
+  .recent,
+  .quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A tab header: mono label in Ember over a hairline. */
+.tab-title {
+  margin: 0 0 var(--space-2);
+  border-bottom: var(--border-hairline) solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.16em;
+  line-height: 26px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+
+.recent-row > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-row .mono {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.recent-row:hover,
+.recent-row:focus-visible {
+  background: var(--accent-wash);
+  color: var(--ink-strong);
+}
+
+.recent-empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-1);
+  color: var(--ink-muted);
+}
+
 /* ---- Sections ---- */
 
 .section {

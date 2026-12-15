@@ -6,13 +6,13 @@ import { App } from "./App";
 import { fakeCore, INFO, UNREACHABLE } from "./test/fakeCore";
 
 describe("app shell", () => {
-  it("opens on Chat with the three sections in the sidebar", async () => {
+  it("opens on Chat with the four sections in the rail", async () => {
     fakeCore();
     render(<App />);
 
     const nav = screen.getByRole("navigation", { name: "Sections" });
     const items = within(nav).getAllByRole("button");
-    expect(items.map((b) => b.textContent)).toEqual(["ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
+    expect(items.map((b) => b.textContent)).toEqual(["HomeCtrl H", "ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
     expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Chat/ })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("OMNIA 1.1.4")).toBeInTheDocument();
@@ -40,6 +40,8 @@ describe("app shell", () => {
     render(<App />);
     await screen.findByRole("heading", { name: "New conversation" });
 
+    await user.tab();
+    expect(screen.getByRole("button", { name: /Home/ })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: /Chat/ })).toHaveFocus();
     await user.tab();

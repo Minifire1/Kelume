@@ -15,6 +15,7 @@ interface Props {
 }
 
 const ICONS: Record<SectionId, ReactNode> = {
+  home: <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
   notes: (
     <>
@@ -54,7 +55,7 @@ export function Rail({ current, onSelect, version, state, cloud }: Props) {
   const button = (id: SectionId) => {
     const section = SECTIONS.find((s) => s.id === id);
     if (!section) return null;
-    const shortcuts = [section.key, section.alias].filter(Boolean).map((k) => `Control+${k ?? ""}`);
+    const shortcuts = [section.key, section.alias].filter(Boolean).map((k) => `Control+${k?.toUpperCase() ?? ""}`);
     return (
       <button
         key={id}
@@ -75,7 +76,7 @@ export function Rail({ current, onSelect, version, state, cloud }: Props) {
         </svg>
         <span>{section.label}</span>
         <span className="rail-tip mono" aria-hidden="true">
-          Ctrl {section.key}
+          Ctrl {section.key.toUpperCase()}
         </span>
       </button>
     );
@@ -89,6 +90,8 @@ export function Rail({ current, onSelect, version, state, cloud }: Props) {
       </div>
       <nav aria-label="Sections" className="rail-nav">
         <ul className="rail-list">
+          <li>{button("home")}</li>
+          <li className="rail-tick" aria-hidden="true" />
           <li>{button("chat")}</li>
           <li className="rail-tick" aria-hidden="true" />
           <li>{button("notes")}</li>

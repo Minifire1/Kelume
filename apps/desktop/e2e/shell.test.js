@@ -62,11 +62,11 @@ describe("M0 shell", () => {
       await page.reload();
       await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
       const order = [];
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         await page.keyboard.press("Tab");
         order.push(await activeText(page));
       }
-      assert.deepEqual(order, ["ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
+      assert.deepEqual(order, ["HomeCtrl H", "ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
       await page.keyboard.press("Control+3");
       assert.equal(await activeText(page), "Settings");
 

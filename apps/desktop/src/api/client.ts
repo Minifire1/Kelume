@@ -29,6 +29,7 @@ import type { MotionPreference } from "./bindings/MotionPreference";
 import type { OllamaStatus } from "./bindings/OllamaStatus";
 import type { Preferences } from "./bindings/Preferences";
 import type { ReplyLength } from "./bindings/ReplyLength";
+import type { ReplyTime } from "./bindings/ReplyTime";
 import type { ThemePreference } from "./bindings/ThemePreference";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { UsageEntry } from "./bindings/UsageEntry";
@@ -71,6 +72,7 @@ export type {
   OllamaStatus,
   Preferences,
   ReplyLength,
+  ReplyTime,
   ThemePreference,
   UpdateStatus,
   UsageEntry,
@@ -162,6 +164,8 @@ export const api = {
   /** Records that this version's "What's new" was closed. */
   finishWhatsNew: () => recorded(invoke<Preferences>("finish_whats_new")),
 
+  /** Replies written since `since` (ISO 8601 UTC), for the Home activity ring. */
+  replyTimes: (since: string) => invoke<ReplyTime[]>("reply_times", { since }),
   conversations: (query: string) => invoke<Conversation[]>("conversations", { query }),
   messages: (conversationId: string) => invoke<Message[]>("messages", { conversationId }),
   /**
