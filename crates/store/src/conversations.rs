@@ -339,6 +339,20 @@ impl Store {
         )? > 0)
     }
 
+    /// When replies were written, oldest first: the time (ISO 8601 UTC, as
+    /// stored) and whether a cloud model wrote it. Only finished replies and
+    /// replies the user stopped count. Capped, because it feeds a summary.
+    pub fn reply_times_since(&self, since: &str, limit: u32) -> Result<Vec<(String, bool)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT created_at, COALESCE(provider, 'ollama') = 'anthropic' FROM messages
+             WHERE role = 'assistant' AND status IN ('complete', 'stopped') AND created_at >= ?1
+             ORDER BY created_at LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![since, limit], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Deletes the conversation and all its messages.
     pub fn delete_conversation(&self, id: &str) -> Result<bool> {
         Ok(self.conn().execute("DELETE FROM conversations WHERE id = ?1", [id])? > 0)
@@ -533,6 +547,25 @@ mod tests {
 
         assert!(!store.rename_conversation("missing", "x").unwrap());
         assert_eq!(store.conversation("missing").unwrap(), None);
+    }
+
+    #[test]
+    fn reply_times_list_finished_replies_since_a_moment() {
+        let store = store_with_conversation();
+        store.insert_message("u", "c1", MessageRole::User, "hi", None, MessageStatus::Complete).unwrap();
+        store.insert_message("a", "c1", MessageRole::Assistant, "hello", Some("m"), MessageStatus::Complete).unwrap();
+        store.insert_message("b", "c1", MessageRole::Assistant, "…", Some("m"), MessageStatus::Failed).unwrap();
+        store.insert_message("c", "c1", MessageRole::Assistant, "cut", Some("m"), MessageStatus::Stopped).unwrap();
+        store.conn().execute("UPDATE messages SET provider = 'anthropic' WHERE id = 'c'", []).unwrap();
+
+        let times = store.reply_times_since("2000-01-01T00:00:00.000Z", 100).unwrap();
+        assert_eq!(
+            times.iter().map(|t| t.1).collect::<Vec<_>>(),
+            [false, true],
+            "failed and user messages are left out"
+        );
+        assert!(store.reply_times_since("2999-01-01T00:00:00.000Z", 100).unwrap().is_empty());
+        assert_eq!(store.reply_times_since("2000-01-01T00:00:00.000Z", 1).unwrap().len(), 1, "capped");
     }
 
     #[test]

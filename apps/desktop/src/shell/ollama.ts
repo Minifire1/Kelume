@@ -30,7 +30,14 @@ export function useOllamaStatus(enabled: boolean, address: string | undefined): 
       })
       .catch((e: unknown) => {
         if (request === latest.current) {
-          setStatus({ address: address ?? "", state: "error", version: null, models: [], message: toUiError(e).message });
+          setStatus({
+            address: address ?? "",
+            state: "error",
+            version: null,
+            models: [],
+            loadedModels: [],
+            message: toUiError(e).message,
+          });
         }
       })
       .finally(() => {

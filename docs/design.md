@@ -5,6 +5,45 @@ with this paper/graphite + oxide direction as it is, and restyles can come in la
 Changing the direction means changing `apps/desktop/src/styles/tokens.css` and this file, not
 individual components.
 
+## v1.2 "HUD" (in progress)
+
+v1.2.0 restyles OMNIA in eight blocks; the plan and previews are in the v1.2 planning doc. What is
+in place so far:
+
+- **Block 1, foundation.** Tailwind CSS v4 (no preflight) and shadcn/ui components, themed only
+  through OMNIA tokens. `src/styles/tailwind.css` maps tokens to Tailwind colour names
+  (`bg-background`, `text-muted`, `bg-primary`, `text-cloud`, …); Tailwind's own palette and fonts
+  are removed so a stray `bg-blue-500` does not exist. Layers: `theme`, `base`, `app` (all of
+  `app.css`), `components`, `utilities`, so a utility class always beats an `app.css` element rule.
+  shadcn components live in `src/components/ui/`, written by hand from the shadcn sources
+  (`components.json` keeps the CLI layout) and restyled: square corners, a cut corner on the
+  primary button, mono labels on quiet actions. `cn()` is in `src/lib/utils.ts`.
+- **Fonts:** IBM Plex Sans (UI), IBM Plex Sans Condensed (titles), IBM Plex Mono (machine facts),
+  bundled from Fontsource (SIL OFL 1.1), Latin and Latin Extended only. No remote fonts: the CSP
+  and offline use both forbid them.
+- **Dark = HUD palette.** Warm black surfaces, Ember `#ff8c4d` for local, active and primary, Ice
+  `--cloud` `#8cd2ff` for cloud and cost, danger `#ff5f6e`. Rules are warm sand at 12% / 28%.
+  Lowest text contrast is `ink-muted` on `surface-raised`, 5.4:1. Light stays "paper" until the
+  Daylight theme (v1.2.1).
+- **Motion tokens:** `--ease-settle` (arrive), `--ease-glide` (move), `--ease-snap` (confirm, slight
+  overshoot), `--ease-leave` (go away) with durations 120 / 180 / 220 / 420 / 560ms. All durations
+  are 0 under reduced motion.
+- **Block 2, frame and motion.** The 216px sidebar became an 84px **rail**: the OMNIA mark sits in
+  a 60px cell whose ruler continues the top bar's ruler; Chat and Notes at the top, Settings at the
+  foot, the version written vertically above it. Shortcuts show as a tag on hover and focus. The
+  current section gets a hatched Ember wash and the **filament**, a slanted light that glides to it
+  (`--ease-glide`). The **top bar** (60px) holds the section tag, the Ctrl+K search (hexagonal
+  field, opens the existing notes search) and the local model chip (default model if installed,
+  Ollama's state in words: ready, not running, not answering). A ruler with fine ticks every 8px
+  and an Ember tick every 64px runs under it. The **status strip** (30px) keeps its facts, with
+  slanted separators and an Ember light when Ollama is ready. Sections arrive with a short settle
+  (opacity and 22px slide, 420ms); Chat replays it when shown again. **Ctrl+,** opens Settings
+  (Ctrl+3 still works).
+- **Motion setting** (Settings > Appearance): Auto (follows Windows "Animation effects"), Full,
+  Reduced. Stored as `ui.motion`, command `set_motion` (API 11). The app writes `<html
+  data-motion="full|reduced">`; tokens.css zeroes every duration for `reduced`, and scripts call
+  `motionReduced()` from `src/shell/motion.ts`.
+
 ## Direction: a workbench, not a dashboard
 
 OMNIA is a tool people keep open all day to think and write in. The interface should feel like a
@@ -27,8 +66,8 @@ All tokens live in `apps/desktop/src/styles/tokens.css`. Components use only the
 
 ### Type
 
-Windows system faces, so nothing is downloaded and the app looks native at every scale:
-Segoe UI Variable (text and display) and Cascadia Mono.
+Since v1.2: IBM Plex Sans / Sans Condensed / Mono, bundled with the app (before v1.2: Segoe UI
+Variable and Cascadia Mono, which remain the fallbacks).
 
 | Token          | Size | Use                                         |
 | -------------- | ---- | ------------------------------------------- |
@@ -42,6 +81,8 @@ Segoe UI Variable (text and display) and Cascadia Mono.
 Weights: 400, 500 (current item), 600 (headings). Line height 1.5 for text, 1.25 for headings.
 
 ### Colour
+
+Dark changed to the HUD palette in v1.2 (see above); the dark column below is the V1 graphite.
 
 | Role            | Light (paper) | Dark (graphite) | Use                                 |
 | --------------- | ------------- | --------------- | ----------------------------------- |

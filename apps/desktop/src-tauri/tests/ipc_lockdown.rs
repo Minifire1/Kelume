@@ -64,6 +64,9 @@ fn the_main_window_can_use_the_command_api() {
 
     let list = invoke(&main, APP_ORIGIN, "conversations", json!({ "query": "" })).expect("conversations is allowed");
     assert_eq!(list, json!([]));
+    let times = invoke(&main, APP_ORIGIN, "reply_times", json!({ "since": "2026-01-01T00:00:00.000Z" }))
+        .expect("reply_times is allowed");
+    assert_eq!(times, json!([]));
     let stopped =
         invoke(&main, APP_ORIGIN, "stop_reply", json!({ "conversationId": "none" })).expect("stop is allowed");
     assert_eq!(stopped, false);

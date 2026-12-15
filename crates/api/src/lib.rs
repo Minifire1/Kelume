@@ -41,17 +41,19 @@ pub use permissions::{
 };
 pub use types::{
     AppInfo, AttachmentKind, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus,
-    MessageUsage, ModelInfo, OllamaState, OllamaStatus, Preferences, ReplyLength, ThemePreference,
+    MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength, ReplyTime,
+    ThemePreference,
 };
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 10;
+pub const API_VERSION: u32 = 12;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
 
 const THEME_KEY: &str = "ui.theme";
+const MOTION_KEY: &str = "ui.motion";
 const OLLAMA_URL_KEY: &str = "ollama.url";
 const DEFAULT_MODEL_KEY: &str = "chat.default_model";
 /// Set once the welcome screen has been closed. Any value counts.
@@ -169,8 +171,16 @@ impl Api {
                 ThemePreference::default()
             }),
         };
+        let motion = match self.store.get_setting(MOTION_KEY)? {
+            None => MotionPreference::default(),
+            Some(raw) => MotionPreference::parse(&raw).unwrap_or_else(|| {
+                tracing::warn!(value = %raw, "unknown stored motion setting, using the default");
+                MotionPreference::default()
+            }),
+        };
         Ok(Preferences {
             theme,
+            motion,
             ollama_url: self.ollama()?.base_url().as_str().trim_end_matches('/').to_owned(),
             default_model: self.store.get_setting(DEFAULT_MODEL_KEY)?,
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
@@ -271,6 +281,12 @@ impl Api {
         self.preferences()
     }
 
+    pub fn set_motion(&self, motion: MotionPreference) -> Result<Preferences, ApiError> {
+        self.write_setting(MOTION_KEY, motion.as_str())?;
+        tracing::info!(motion = motion.as_str(), "motion preference saved");
+        self.preferences()
+    }
+
     /// Changes where OMNIA looks for Ollama. Only addresses on this PC are accepted.
     pub fn set_ollama_url(&self, url: &str) -> Result<Preferences, ApiError> {
         let parsed = parse_local_url(url)?;
@@ -292,6 +308,8 @@ impl Api {
                 state: OllamaState::Ready,
                 version: Some(version),
                 models: models.into_iter().map(Into::into).collect(),
+                // Only a hint for the interface: failing to ask is not an error.
+                loaded_models: ollama.loaded_models().await.unwrap_or_default(),
                 message: None,
             },
             Err(err) => {
@@ -300,9 +318,25 @@ impl Api {
                     _ => OllamaState::Error,
                 };
                 tracing::info!(?state, "Ollama is not available");
-                OllamaStatus { address, state, version: None, models: Vec::new(), message: Some(err.to_string()) }
+                OllamaStatus {
+                    address,
+                    state,
+                    version: None,
+                    models: Vec::new(),
+                    loaded_models: Vec::new(),
+                    message: Some(err.to_string()),
+                }
             }
         })
+    }
+
+    /// Replies written since `since` (an ISO 8601 UTC time, such as the start
+    /// of today on this PC), oldest first, at most 5,000. Read-only.
+    pub fn reply_times(&self, since: &str) -> Result<Vec<ReplyTime>, ApiError> {
+        if since.len() > 40 || !since.starts_with(|c: char| c.is_ascii_digit()) {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "since must be an ISO 8601 time"));
+        }
+        Ok(self.store.reply_times_since(since, 5_000)?.into_iter().map(|(at, cloud)| ReplyTime { at, cloud }).collect())
     }
 
     /// Conversations whose title contains `query`, most recent first.
@@ -780,6 +814,25 @@ mod tests {
         assert_eq!(api_in(&tmp).preferences().unwrap().theme, ThemePreference::Dark);
     }
 
+    #[tokio::test]
+    async fn reply_times_reports_when_replies_were_written() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (api, _mock) = api_with_mock(&tmp).await;
+        assert!(api.reply_times("2000-01-01T00:00:00.000Z").unwrap().is_empty());
+        assert_eq!(api.reply_times("nonsense").unwrap_err().code, ErrorCode::InvalidInput);
+    }
+
+    #[test]
+    fn motion_preference_defaults_to_system_and_persists() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().motion, MotionPreference::System);
+            assert_eq!(api.set_motion(MotionPreference::Reduced).unwrap().motion, MotionPreference::Reduced);
+        }
+        assert_eq!(api_in(&tmp).preferences().unwrap().motion, MotionPreference::Reduced);
+    }
+
     #[test]
     fn newer_database_is_reported_with_a_stable_code() {
         let tmp = tempfile::tempdir().unwrap();
@@ -828,6 +881,9 @@ mod tests {
         assert_eq!(status.state, OllamaState::Ready);
         assert_eq!(status.version.as_deref(), Some("0.0.0-mock"));
         assert_eq!(status.models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["gemma3:4b", "qwen3:8b"]);
+        assert!(status.loaded_models.is_empty(), "installed is not loaded");
+        mock.set_loaded(&["qwen3:8b"]);
+        assert_eq!(api.ollama_status().await.unwrap().loaded_models, ["qwen3:8b"]);
 
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         api.set_ollama_url(&format!("127.0.0.1:{port}")).unwrap();
@@ -835,6 +891,7 @@ mod tests {
         assert_eq!(status.state, OllamaState::Unreachable);
         assert!(status.message.unwrap().contains("Ollama is not running"));
         assert!(status.models.is_empty());
+        assert!(status.loaded_models.is_empty());
     }
 
     #[tokio::test]

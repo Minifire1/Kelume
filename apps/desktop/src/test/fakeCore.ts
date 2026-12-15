@@ -25,6 +25,7 @@ import type {
   Conversation,
   Folder,
   Message,
+  MotionPreference,
   MessageAttachment,
   Note,
   OllamaStatus,
@@ -36,8 +37,8 @@ import type {
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 10,
-  appVersion: "1.1.4",
+  apiVersion: 12,
+  appVersion: "1.2.0",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\OMNIA",
   logsDir: "C:\\Users\\test\\AppData\\Local\\OMNIA\\logs",
@@ -50,6 +51,7 @@ export function readyStatus(models: string[] = ["qwen3:8b", "llama3.2:3b"]): Oll
     state: "ready",
     version: "0.13.0",
     models: models.map((name) => ({ name, sizeBytes: 5_200_000_000, parameterSize: "8.2B", quantization: "Q4_K_M" })),
+    loadedModels: models.slice(0, 1),
     message: null,
   };
 }
@@ -59,6 +61,7 @@ export const UNREACHABLE: OllamaStatus = {
   state: "unreachable",
   version: null,
   models: [],
+  loadedModels: [],
   message: "Ollama is not running at http://127.0.0.1:11434. Start Ollama (it runs in the Windows tray).",
 };
 
@@ -170,6 +173,7 @@ export function message(partial: Partial<Message> & Pick<Message, "conversationI
 
 export function fakeCore(options: Options = {}) {
   let theme: ThemePreference = "system";
+  let motion: MotionPreference = "system";
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -403,6 +407,7 @@ export function fakeCore(options: Options = {}) {
 
   const prefs = () => ({
     theme,
+    motion,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -591,6 +596,10 @@ export function fakeCore(options: Options = {}) {
         theme = args.theme as ThemePreference;
         record("settings.write", "ui.theme", "allow", "ordinary");
         return prefs();
+      case "set_motion":
+        motion = args.motion as MotionPreference;
+        record("settings.write", "ui.motion", "allow", "ordinary");
+        return prefs();
       case "set_ollama_url": {
         const url = String(args.url);
         if (!/^(https?:\/\/)?(127\.|localhost|\[::1\])/.test(url)) {
@@ -659,6 +668,18 @@ export function fakeCore(options: Options = {}) {
         return [...conversations.values()]
           .filter((c) => !q || c.title.toLowerCase().includes(q))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      }
+      case "reply_times": {
+        const since = String(args.since);
+        const times: { at: string; cloud: boolean }[] = [];
+        for (const list of messages.values()) {
+          for (const m of list) {
+            if (m.role === "assistant" && (m.status === "complete" || m.status === "stopped") && m.createdAt >= since) {
+              times.push({ at: m.createdAt, cloud: m.provider === "anthropic" });
+            }
+          }
+        }
+        return times.sort((a, b) => a.at.localeCompare(b.at));
       }
       case "messages": {
         const list = messages.get(String(args.conversationId));

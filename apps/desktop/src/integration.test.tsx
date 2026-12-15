@@ -9,7 +9,7 @@ import { fakeCore, note, UNREACHABLE } from "./test/fakeCore";
 
 async function openApp() {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App initialSection="chat" />);
   await screen.findByRole("heading", { level: 1, name: "New conversation" });
   return user;
 }
@@ -22,7 +22,7 @@ describe("welcome", () => {
   it("is shown on the first start, explains Ollama and closes for good", async () => {
     const core = fakeCore({ welcomeDone: false, status: UNREACHABLE });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
 
     const heading = await screen.findByRole("heading", { level: 1, name: "Welcome to OMNIA" });
     expect(heading).toHaveFocus();
@@ -44,7 +44,7 @@ describe("welcome", () => {
   it("can lead straight to Settings", async () => {
     fakeCore({ welcomeDone: false });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     expect(await screen.findByText(/Ollama 0.13.0 is running with 2 models/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open Settings" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();

@@ -11,6 +11,9 @@ import {
   type OllamaStatus,
   type UiError,
 } from "../api/client";
+import { Contours } from "../living/Contours";
+import { living } from "../living/engine";
+import { IDLE, type ChatActivity } from "../living/modelState";
 import { useApproval } from "../permissions/ApprovalProvider";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
@@ -32,12 +35,16 @@ interface Props {
   onOpenNote: (noteId: string) => void;
   /** A note the Notes section asked to attach to the next message. */
   incomingNote?: { note: NoteRef; seq: number } | null;
+  /** Home asked to open a conversation (null: a new one). Handled once per `seq`. */
+  openRequest?: { id: string | null; seq: number } | null;
   focusOnMount: boolean;
   /**
    * False while another section is open. The chat stays mounted then, so a
    * reply being written keeps streaming in, with its clock and Stop button.
    */
   active?: boolean;
+  /** Tells the shell what the chat is doing, for the living graphics. */
+  onActivity?: (activity: ChatActivity) => void;
 }
 
 /** Text received so far for a reply that is still being written. */
@@ -58,8 +65,10 @@ export function ChatSection({
   onOpenSettings,
   onOpenNote,
   incomingNote = null,
+  openRequest = null,
   focusOnMount,
   active = true,
+  onActivity,
 }: Props) {
   const withApproval = useApproval();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -71,6 +80,11 @@ export function ChatSection({
   const [draftChoice, setDraftChoice] = useState<ModelChoice | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  // What the newest reply in progress is doing; only read while one is.
+  const [replyPhase, setReplyPhase] = useState<"thinking" | "speaking">("thinking");
+  const [replyFromCloud, setReplyFromCloud] = useState(false);
+  /** When the last piece of text arrived, to follow the real token rate. */
+  const lastText = useRef<{ at: number; rate: number | null }>({ at: 0, rate: null });
   const [draftSending, setDraftSending] = useState(false);
   /** Replies saved as notes in this session, by message id. */
   const [savedNotes, setSavedNotes] = useState<ReadonlyMap<string, Note>>(new Map());
@@ -121,6 +135,12 @@ export function ChatSection({
         setError(toUiError(e));
       });
   }, []);
+
+  const replying = busyIds.size > 0;
+  useEffect(() => {
+    onActivity?.(replying ? { phase: replyPhase, cloud: replyFromCloud } : IDLE);
+    if (!replying) living.setTokenRate(null);
+  }, [replying, replyPhase, replyFromCloud, onActivity]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -185,6 +205,18 @@ export function ChatSection({
     });
   }, []);
 
+  /** Follows how fast text arrives (about four characters to a token) for the Nucleus's pulse. */
+  const trackTokenRate = useCallback((text: string) => {
+    const now = performance.now();
+    const last = lastText.current;
+    if (last.at > 0 && now > last.at) {
+      const instant = text.length / 4 / ((now - last.at) / 1000);
+      last.rate = last.rate === null ? instant : last.rate * 0.8 + instant * 0.2;
+      living.setTokenRate(last.rate);
+    }
+    last.at = now;
+  }, []);
+
   /**
    * Handles the events of one reply. `fromDraft` is true for a new
    * conversation; `editedId` is the message an edit replaces, which goes
@@ -205,6 +237,10 @@ export function ChatSection({
           };
           live.current.set(started.id, reply);
           setBusy(conversation.id, true);
+          setReplyPhase("thinking");
+          setReplyFromCloud(started.provider === "anthropic");
+          lastText.current = { at: 0, rate: null };
+          living.setTokenRate(null);
           setConversations((prev) => [conversation, ...prev.filter((c) => c.id !== conversation.id)]);
           const viewing = selectedRef.current === conversation.id || (fromDraft && selectedRef.current === null);
           if (viewing) {
@@ -233,11 +269,15 @@ export function ChatSection({
         }
         if (!reply) return;
         if (event.kind === "thinking") reply.thinking += event.text;
-        else reply.content += event.text;
+        else {
+          reply.content += event.text;
+          setReplyPhase("speaking");
+          trackTokenRate(event.text);
+        }
         scheduleFlush();
       };
     },
-    [scheduleFlush, setBusy],
+    [scheduleFlush, setBusy, trackTokenRate],
   );
 
   /** Shows the reply's final state, and forgets its live text. */
@@ -288,6 +328,8 @@ export function ChatSection({
     } finally {
       if (conversationId === null) setDraftSending(false);
       if (choice.provider === "anthropic") cloud.refresh();
+      // The reply loaded (or kept) the model in memory: the Nucleus reads that from Ollama.
+      else ollama.refresh();
       reloadList(query);
     }
   }
@@ -305,6 +347,7 @@ export function ChatSection({
       setError(toUiError(e));
     } finally {
       if (toCloud) cloud.refresh();
+      else ollama.refresh();
     }
   }
 
@@ -321,6 +364,7 @@ export function ChatSection({
       setError(toUiError(e));
     } finally {
       if (toCloud) cloud.refresh();
+      else ollama.refresh();
     }
   }
 
@@ -341,6 +385,7 @@ export function ChatSection({
       return false;
     } finally {
       if (toCloud) cloud.refresh();
+      else ollama.refresh();
       reloadList(query);
     }
   }
@@ -383,6 +428,14 @@ export function ChatSection({
    */
   const [finding, setFinding] = useState<{ conversationId: string; press: number } | null>(null);
   const main = useRef<HTMLElement>(null);
+  /** Where the newest turn's node sits in the chat, for the contours' hill. */
+  const newestReplyPosition = useCallback(() => {
+    const area = main.current?.getBoundingClientRect();
+    const node = main.current?.querySelector(".turn:last-child .turn-node")?.getBoundingClientRect();
+    if (!area || !node || area.width === 0 || area.height === 0) return { x: 0.2, y: 0.55 };
+    const clamp = (n: number) => Math.min(0.95, Math.max(0.05, n));
+    return { x: clamp((node.left - area.left) / area.width), y: clamp((node.top - area.top + 10) / area.height) };
+  }, []);
   const closeFind = useCallback(() => {
     setFinding(null);
   }, []);
@@ -390,6 +443,18 @@ export function ChatSection({
   const startNew = useCallback(() => {
     openConversation(null);
   }, [openConversation]);
+
+  // The contours canvas is skipped while Chat is hidden; draw it once on return.
+  useEffect(() => {
+    if (active) living.redraw();
+  }, [active]);
+
+  const handledRequest = useRef(0);
+  useEffect(() => {
+    if (!openRequest || openRequest.seq === handledRequest.current) return;
+    handledRequest.current = openRequest.seq;
+    openConversation(openRequest.id);
+  }, [openRequest, openConversation]);
 
   useEffect(() => {
     if (!active) return;
@@ -495,7 +560,15 @@ export function ChatSection({
         onNew={startNew}
         busyIds={busyIds}
       />
-      <section className="chat-main" aria-labelledby="chat-heading" ref={main}>
+      <section
+        className="chat-main"
+        aria-labelledby="chat-heading"
+        ref={main}
+        onScrollCapture={() => {
+          living.redraw();
+        }}
+      >
+        <Contours focus={newestReplyPosition} />
         <ConversationHeader
           key={selectedId ?? "new"}
           conversation={selected}

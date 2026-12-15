@@ -25,9 +25,11 @@ import type { KeyCheck } from "./bindings/KeyCheck";
 import type { Grant } from "./bindings/Grant";
 import type { Message } from "./bindings/Message";
 import type { ModelInfo } from "./bindings/ModelInfo";
+import type { MotionPreference } from "./bindings/MotionPreference";
 import type { OllamaStatus } from "./bindings/OllamaStatus";
 import type { Preferences } from "./bindings/Preferences";
 import type { ReplyLength } from "./bindings/ReplyLength";
+import type { ReplyTime } from "./bindings/ReplyTime";
 import type { ThemePreference } from "./bindings/ThemePreference";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { UsageEntry } from "./bindings/UsageEntry";
@@ -66,9 +68,11 @@ export type {
   KeyCheck,
   Message,
   ModelInfo,
+  MotionPreference,
   OllamaStatus,
   Preferences,
   ReplyLength,
+  ReplyTime,
   ThemePreference,
   UpdateStatus,
   UsageEntry,
@@ -139,6 +143,7 @@ export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   preferences: () => invoke<Preferences>("preferences"),
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
+  setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
   setOllamaUrl: (url: string) => recorded(invoke<Preferences>("set_ollama_url", { url })),
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),
@@ -159,6 +164,8 @@ export const api = {
   /** Records that this version's "What's new" was closed. */
   finishWhatsNew: () => recorded(invoke<Preferences>("finish_whats_new")),
 
+  /** Replies written since `since` (ISO 8601 UTC), for the Home activity ring. */
+  replyTimes: (since: string) => invoke<ReplyTime[]>("reply_times", { since }),
   conversations: (query: string) => invoke<Conversation[]>("conversations", { query }),
   messages: (conversationId: string) => invoke<Message[]>("messages", { conversationId }),
   /**

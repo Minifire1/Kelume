@@ -165,6 +165,25 @@ impl Ollama {
         Ok(models)
     }
 
+    /// Names of the models Ollama holds in memory right now (`/api/ps`,
+    /// read-only). It shows whether the model is awake or asleep. Callers
+    /// treat a failure as "unknown": older Ollama versions lack the endpoint.
+    pub async fn loaded_models(&self) -> Result<Vec<String>, AiError> {
+        #[derive(Deserialize)]
+        struct Ps {
+            #[serde(default)]
+            models: Vec<Running>,
+        }
+        #[derive(Deserialize)]
+        struct Running {
+            name: String,
+        }
+        let ps: Ps = self.get_json("api/ps").await?;
+        let mut names: Vec<String> = ps.models.into_iter().map(|m| m.name).collect();
+        names.sort();
+        Ok(names)
+    }
+
     /// Starts a streamed chat reply at the default reply length. See
     /// [`Ollama::chat_with`].
     pub async fn chat(&self, model: &str, history: &[ChatTurn]) -> Result<ReplyStream, AiError> {

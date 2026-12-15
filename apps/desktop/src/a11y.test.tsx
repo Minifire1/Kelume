@@ -20,7 +20,7 @@ async function violations() {
 describe("accessibility", () => {
   it("finds no axe problems on the welcome page", async () => {
     fakeCore({ welcomeDone: false });
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByText(/Ollama 0.13.0 is running/);
     expect(await violations()).toEqual([]);
   });
@@ -29,7 +29,7 @@ describe("accessibility", () => {
     const core = fakeCore({ notes: [note({ title: "Plan", body: "## Steps\n\n- **one**" })] });
     core.script({ kind: "reply", content: ["Done."] });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { level: 1, name: "New conversation" });
     await user.type(screen.getByRole("textbox", { name: "Message" }), "Hi{Enter}");
     await screen.findByText("Done.");
@@ -43,6 +43,13 @@ describe("accessibility", () => {
     await user.click(screen.getByRole("button", { name: /^Settings/ }));
     await user.click(await screen.findByRole("button", { name: "Run checks" }));
     await screen.findByText(/No problems found/);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("finds no axe problems on Home", async () => {
+    fakeCore();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: /What are we working on/ });
     expect(await violations()).toEqual([]);
   });
 });

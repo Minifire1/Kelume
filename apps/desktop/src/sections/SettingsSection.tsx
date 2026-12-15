@@ -7,6 +7,7 @@ import {
   type AuditChain,
   type Preferences,
   type ReplyLength,
+  type MotionPreference,
   type ThemePreference,
   type UiError,
 } from "../api/client";
@@ -26,6 +27,16 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+];
+
+const MOTIONS: { value: MotionPreference; label: string; hint: string }[] = [
+  { value: "system", label: "Auto", hint: "Follows \"Animation effects\" in Windows settings." },
+  { value: "full", label: "Full", hint: "All transitions and the living graphics move." },
+  {
+    value: "reduced",
+    label: "Reduced",
+    hint: "No transitions; the living graphics stay still and only change colour with the model's state.",
+  },
 ];
 
 const LENGTHS: { value: ReplyLength; label: string; hint: string }[] = [
@@ -116,6 +127,7 @@ export function SettingsSection({
             The theme could not be saved: {error.message}
           </p>
         )}
+        <MotionSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
       </div>
 
       <ReplyLengthSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
@@ -167,6 +179,53 @@ export function SettingsSection({
 }
 
 /** How long replies should be, for every model. */
+function MotionSettings({ prefs, onPreferencesSaved }: Pick<Props, "prefs" | "onPreferencesSaved">) {
+  const [error, setError] = useState<UiError | null>(null);
+  const [pending, setPending] = useState<MotionPreference | null>(null);
+  const shown = pending ?? prefs.motion;
+
+  async function choose(next: MotionPreference) {
+    setPending(next);
+    setError(null);
+    try {
+      onPreferencesSaved(await api.setMotion(next));
+    } catch (e) {
+      setError(toUiError(e));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <>
+      <p className="label motion-label" aria-hidden="true">
+        Motion
+      </p>
+      <fieldset className="segmented" disabled={pending !== null}>
+        <legend>Motion</legend>
+        {MOTIONS.map((option) => (
+          <label key={option.value} className="segment">
+            <input
+              type="radio"
+              name="motion"
+              value={option.value}
+              checked={shown === option.value}
+              onChange={() => void choose(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="hint">{MOTIONS.find((m) => m.value === shown)?.hint}</p>
+      {error && (
+        <p className="notice-error" role="alert">
+          The motion setting could not be saved: {error.message}
+        </p>
+      )}
+    </>
+  );
+}
+
 function ReplyLengthSettings({ prefs, onPreferencesSaved }: Pick<Props, "prefs" | "onPreferencesSaved">) {
   const [error, setError] = useState<UiError | null>(null);
   const [pending, setPending] = useState<ReplyLength | null>(null);

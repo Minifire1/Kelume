@@ -51,6 +51,8 @@ impl ChatScript {
 #[derive(Default)]
 struct State {
     models: Vec<String>,
+    /// Models "in memory", as `/api/ps` reports them.
+    loaded: Vec<String>,
     scripts: VecDeque<ChatScript>,
     chat_requests: Vec<Value>,
     /// Chat replies whose client hung up before the reply was complete.
@@ -92,6 +94,11 @@ impl MockOllama {
         self.lock().models = names.iter().map(|s| (*s).to_owned()).collect();
     }
 
+    /// Sets which models `/api/ps` reports as loaded.
+    pub fn set_loaded(&self, names: &[&str]) {
+        self.lock().loaded = names.iter().map(|n| (*n).to_owned()).collect();
+    }
+
     /// Queues the behaviour of the next chat request. Without a script, chat
     /// answers "Hello from the mock."
     pub fn script(&self, script: ChatScript) {
@@ -129,6 +136,11 @@ async fn serve(mut socket: TcpStream, state: Arc<Mutex<State>>) {
                     })
                 })
                 .collect();
+            respond_json(&mut socket, 200, &json!({ "models": models })).await
+        }
+        ("GET", "/api/ps") => {
+            let models: Vec<Value> =
+                state.lock().unwrap().loaded.iter().map(|name| json!({ "name": name, "model": name })).collect();
             respond_json(&mut socket, 200, &json!({ "models": models })).await
         }
         ("POST", "/api/chat") => {

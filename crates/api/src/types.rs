@@ -40,6 +40,43 @@ impl ThemePreference {
     }
 }
 
+/// When a reply was written, for the Home screen's activity ring (v1.2).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReplyTime {
+    /// ISO 8601, UTC.
+    pub at: String,
+    /// Written by a cloud model.
+    pub cloud: bool,
+}
+
+/// How much the interface moves (v1.2). `System` follows the Windows
+/// "Animation effects" setting; `Full` and `Reduced` override it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum MotionPreference {
+    #[default]
+    System,
+    Full,
+    Reduced,
+}
+
+impl MotionPreference {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Full => "full",
+            Self::Reduced => "reduced",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        [Self::System, Self::Full, Self::Reduced].into_iter().find(|m| m.as_str() == value)
+    }
+}
+
 /// How long replies should be (v1.1.1). Each length is an instruction to
 /// the model and a limit on how much it may write.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -80,6 +117,8 @@ impl From<ReplyLength> for omnia_ai::ReplyLength {
 #[ts(export)]
 pub struct Preferences {
     pub theme: ThemePreference,
+    /// How much the interface animates (v1.2).
+    pub motion: MotionPreference,
     /// Where OMNIA looks for Ollama. Always an address on this PC.
     pub ollama_url: String,
     /// The model last used to send a message; new conversations start with it.
@@ -105,6 +144,9 @@ pub struct OllamaStatus {
     pub state: OllamaState,
     pub version: Option<String>,
     pub models: Vec<ModelInfo>,
+    /// Installed models Ollama holds in memory right now (awake). Empty when
+    /// none is, or when this Ollama version cannot say.
+    pub loaded_models: Vec<String>,
     /// What went wrong, written for the user, when `state` is not `ready`.
     pub message: Option<String>,
 }
@@ -377,5 +419,9 @@ mod tests {
             assert_eq!(serde_json::to_value(t).unwrap(), t.as_str());
         }
         assert_eq!(ThemePreference::parse("purple"), None);
+        for m in [MotionPreference::System, MotionPreference::Full, MotionPreference::Reduced] {
+            assert_eq!(MotionPreference::parse(m.as_str()), Some(m));
+        }
+        assert_eq!(MotionPreference::parse("wobbly"), None);
     }
 }

@@ -2,17 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, toUiError, type AppInfo, type AuditChain, type Preferences, type UiError } from "./api/client";
 import { ChatSection } from "./chat/ChatSection";
+import { HomeSection } from "./home/HomeSection";
 import { ApprovalProvider } from "./permissions/ApprovalProvider";
 import { NotesSection, type OpenNote } from "./notes/NotesSection";
 import { SearchPalette } from "./notes/SearchPalette";
 import { SettingsSection } from "./sections/SettingsSection";
 import { SECTIONS, type SectionId } from "./shell/sections";
-import { Sidebar } from "./shell/Sidebar";
+import { Rail } from "./shell/Rail";
 import { StartupError } from "./shell/StartupError";
 import { StatusBar } from "./shell/StatusBar";
 import { useCloudStatus } from "./shell/cloud";
 import { useOllamaStatus } from "./shell/ollama";
+import { Field } from "./living/Field";
+import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/modelState";
+import { living } from "./living/engine";
+import { useAppliedMotion } from "./shell/motion";
 import { useAppliedTheme } from "./shell/theme";
+import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { useUpdates } from "./updates/useUpdates";
 import { WhatsNew } from "./updates/WhatsNew";
@@ -23,13 +29,18 @@ type Boot =
   | { state: "ready"; info: AppInfo; prefs: Preferences }
   | { state: "failed"; error: UiError };
 
-export function App() {
+/** `initialSection` is for tests; the app opens on Home. */
+export function App({ initialSection = "home" }: { initialSection?: SectionId } = {}) {
   const [boot, setBoot] = useState<Boot>({ state: "loading" });
-  const [section, setSection] = useState<SectionId>("chat");
+  const [section, setSection] = useState<SectionId>(initialSection);
   // True only when the section was opened from the keyboard shortcut.
   const [focusHeading, setFocusHeading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [openNote, setOpenNote] = useState<OpenNote | null>(null);
+  /** Home asked the chat to open a conversation (null: a new one). */
+  const [chatRequest, setChatRequest] = useState<{ id: string | null; seq: number } | null>(null);
+  /** What the chat is doing, for the Nucleus and the Field. */
+  const [chatActivity, setChatActivity] = useState<ChatActivity>(IDLE);
   /** A note the Notes section asked to attach to the next chat message. */
   const [incomingNote, setIncomingNote] = useState<{ note: NoteRef; seq: number } | null>(null);
 
@@ -49,8 +60,13 @@ export function App() {
 
   const prefs = boot.state === "ready" ? boot.prefs : undefined;
   useAppliedTheme(prefs?.theme);
+  useAppliedMotion(prefs?.motion);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
+  const nucleusState = modelState(ollama.status, chatActivity);
+  useEffect(() => {
+    living.setField(fieldEnergy(nucleusState), chatActivity.cloud && chatActivity.phase !== "idle");
+  }, [nucleusState, chatActivity]);
   const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
   // No check during the welcome screen: it explains nothing about it yet.
   const update = useUpdates(boot.state === "ready" && !welcoming, prefs?.updateCheck);
@@ -67,6 +83,12 @@ export function App() {
     setBoot((current) => (current.state === "ready" ? { ...current, info: { ...current.info, auditChain } } : current));
   }, []);
 
+  // "In memory" comes from Ollama and goes stale after its keep-alive: ask again on arriving at Home.
+  const { refresh: refreshOllama } = ollama;
+  useEffect(() => {
+    if (section === "home") refreshOllama();
+  }, [section, refreshOllama]);
+
   const select = useCallback((id: SectionId, fromKeyboard: boolean) => {
     setSection(id);
     setFocusHeading(fromKeyboard);
@@ -77,6 +99,12 @@ export function App() {
     setSection("notes");
     setFocusHeading(false);
     setOpenNote((prev) => ({ noteId, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
+
+  const openChat = useCallback((id: string | null) => {
+    setSection("chat");
+    setFocusHeading(false);
+    setChatRequest((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
   const attachToChat = useCallback((note: NoteRef) => {
@@ -118,7 +146,7 @@ export function App() {
         setSearching(true);
         return;
       }
-      const target = SECTIONS.find((s) => s.key === event.key);
+      const target = SECTIONS.find((s) => s.key === event.key.toLowerCase() || s.alias === event.key);
       if (target) {
         event.preventDefault();
         select(target.id, true);
@@ -151,12 +179,26 @@ export function App() {
   return (
     <ApprovalProvider>
       <div className="shell">
-        <Sidebar
+        <Rail
           current={section}
           onSelect={(id) => {
             select(id, false);
           }}
+          version={boot.state === "ready" ? boot.info.appVersion : undefined}
+          state={nucleusState}
+          cloud={chatActivity.cloud && chatActivity.phase !== "idle"}
         />
+        <TopBar
+          section={section}
+          ollama={ollama.status}
+          state={nucleusState}
+          cloud={chatActivity.cloud && chatActivity.phase !== "idle"}
+          defaultModel={prefs?.defaultModel ?? null}
+          onSearch={() => {
+            if (boot.state === "ready") setSearching(true);
+          }}
+        />
+        <Field />
         <main className="shell-main">
           {boot.state === "ready" && (
             // Always mounted once ready, hidden behind other sections, so a
@@ -171,21 +213,37 @@ export function App() {
                 setPrefs({ ...boot.prefs, defaultModel: model });
               }}
               onOpenSettings={openSettings}
+              onActivity={setChatActivity}
               onOpenNote={showNote}
               incomingNote={incomingNote}
+              openRequest={chatRequest}
               focusOnMount={focusHeading}
             />
           )}
           {boot.state === "loading" ? (
             <p className="loading">Opening workspace…</p>
-          ) : section === "chat" ? null : section === "notes" ? (
+          ) : section === "chat" ? null : section === "home" ? (
+            <HomeSection
+              key="home"
+              ollama={ollama.status}
+              cloud={cloud.status}
+              state={nucleusState}
+              cloudActive={chatActivity.cloud && chatActivity.phase !== "idle"}
+              focusOnMount={focusHeading}
+              onOpenChat={openChat}
+              onOpenNotes={() => {
+                select("notes", false);
+              }}
+              onOpenNote={showNote}
+              onSearch={() => {
+                setSearching(true);
+              }}
+            />
+          ) : section === "notes" ? (
             <NotesSection
               key="notes"
               focusOnMount={focusHeading}
               open={openNote}
-              onSearch={() => {
-                setSearching(true);
-              }}
               onAttachToChat={attachToChat}
             />
           ) : (

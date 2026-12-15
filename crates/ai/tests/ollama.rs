@@ -26,6 +26,16 @@ async fn collect(ollama: &Ollama, model: &str) -> Result<Vec<ChatChunk>, AiError
 }
 
 #[tokio::test]
+async fn reports_which_models_are_loaded_in_memory() {
+    let mock = MockOllama::start().await;
+    let ollama = client(&mock);
+    assert!(ollama.loaded_models().await.unwrap().is_empty(), "nothing loaded at first");
+
+    mock.set_loaded(&["qwen3:8b", "gemma3:4b"]);
+    assert_eq!(ollama.loaded_models().await.unwrap(), ["gemma3:4b", "qwen3:8b"], "sorted by name");
+}
+
+#[tokio::test]
 async fn reports_version_and_installed_models() {
     let mock = MockOllama::start().await;
     mock.set_models(&["qwen3:8b", "llama3.2:3b"]);

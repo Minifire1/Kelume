@@ -11,7 +11,6 @@ interface Props {
   trashOpen: boolean;
   onSelect: (id: string) => void;
   onNew: (folderId: string | null) => void;
-  onSearch: () => void;
   onOpenTrash: () => void;
   onCreateFolder: (parentId: string | null, name: string) => Promise<boolean>;
   onRenameFolder: (id: string, name: string) => Promise<boolean>;
@@ -25,7 +24,7 @@ interface Props {
  * recently changed note comes first.
  */
 export function NoteList(props: Props) {
-  const { notes, folders, selectedId, onSelect, onNew, onSearch } = props;
+  const { notes, folders, selectedId, onSelect, onNew } = props;
   const [creating, setCreating] = useState(false);
   const known = new Set(folders.map((f) => f.id));
   const loose = notes.filter((n) => n.folderId === null || !known.has(n.folderId));
@@ -34,12 +33,6 @@ export function NoteList(props: Props) {
   return (
     <div className="conversations notes-list">
       <div className="conversations-tools">
-        <button type="button" className="search-trigger field" aria-keyshortcuts="Control+K" onClick={onSearch}>
-          <span>Search notes</span>
-          <span className="nav-shortcut mono" aria-hidden="true">
-            Ctrl K
-          </span>
-        </button>
         <button
           type="button"
           className="new-conversation"

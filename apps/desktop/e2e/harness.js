@@ -58,9 +58,11 @@ async function waitFor(check, timeoutMs, what) {
  * default location. `extraEnv` adds variables, such as the fake Anthropic
  * API's address. Returns the page plus the time until the first screen
  * showed. On a new data folder that is the welcome page: it is passed with
- * "Start using OMNIA" unless `keepWelcome` is set.
+ * "Start using OMNIA" unless `keepWelcome` is set. Since v1.2 the app opens
+ * on Home; the suites written before that start in Chat, so unless
+ * `landOnHome` is set the harness opens Chat once the shell is up.
  */
-export async function launch(dataDir, extraEnv = {}, { keepWelcome = false } = {}) {
+export async function launch(dataDir, extraEnv = {}, { keepWelcome = false, landOnHome = false } = {}) {
   if (!EXE) throw new Error("set OMNIA_E2E_EXE to the omnia.exe to test");
   const port = await freePort();
   const env = { ...process.env, ...extraEnv, OMNIA_E2E_DEVTOOLS_PORT: String(port) };
@@ -121,9 +123,14 @@ export async function launch(dataDir, extraEnv = {}, { keepWelcome = false } = {
     );
     await page.waitForSelector("nav[aria-label='Sections'], main.welcome, main.fatal", { timeout: 15_000 });
     const startupMs = performance.now() - startedAt;
-    if (!keepWelcome && (await page.locator("main.welcome").count()) > 0) {
+    const welcomed = (await page.locator("main.welcome").count()) > 0;
+    if (!keepWelcome && welcomed) {
       await page.getByRole("button", { name: "Start using OMNIA" }).click();
       await page.waitForSelector("nav[aria-label='Sections']", { timeout: 15_000 });
+    } else if (!welcomed && !landOnHome && (await page.locator("main.fatal").count()) === 0) {
+      await page.waitForSelector("#home-heading", { timeout: 15_000 });
+      // A dialog already open at launch (What's new) makes the page inert: leave it on Home.
+      if ((await page.locator("dialog[open]").count()) === 0) await page.getByRole("button", { name: /^Chat/ }).click();
     }
     return { page, startupMs, close };
   } catch (error) {

@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from "react";
+
+import {
+  api,
+  toUiError,
+  type CloudStatus,
+  type Conversation,
+  type NoteSummary,
+  type OllamaStatus,
+  type ReplyTime,
+  type UiError,
+} from "../api/client";
+import { shortDate, usd } from "../chat/format";
+import { Threads } from "../living/Threads";
+import type { ModelState } from "../living/nucleusDraw";
+import { CoreDial } from "./CoreDial";
+import { greeting, hourBuckets, startOfToday } from "./dial";
+
+interface Props {
+  ollama: OllamaStatus | null;
+  cloud: CloudStatus | null;
+  state: ModelState;
+  /** A cloud reply is being written: the dial turns Ice. */
+  cloudActive: boolean;
+  focusOnMount: boolean;
+  /** Opens a conversation, or a new one for `null`. */
+  onOpenChat: (id: string | null) => void;
+  onOpenNotes: () => void;
+  onOpenNote: (id: string) => void;
+  onSearch: () => void;
+}
+
+const RECENT = 5;
+
+/** The Home screen: the Core dial with real facts, the way back into recent work, and what is one key away. */
+export function HomeSection({
+  ollama,
+  cloud,
+  state,
+  cloudActive,
+  focusOnMount,
+  onOpenChat,
+  onOpenNotes,
+  onOpenNote,
+  onSearch,
+}: Props) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [chats, setChats] = useState<Conversation[] | null>(null);
+  const [notes, setNotes] = useState<NoteSummary[] | null>(null);
+  const [replies, setReplies] = useState<ReplyTime[]>([]);
+  const [error, setError] = useState<UiError | null>(null);
+  const [now] = useState(() => new Date());
+
+  useEffect(() => {
+    if (focusOnMount) heading.current?.focus();
+  }, [focusOnMount]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.conversations(""), api.notes(), api.replyTimes(startOfToday())])
+      .then(([c, n, r]) => {
+        if (cancelled) return;
+        setChats(c);
+        setNotes(n.filter((note) => note.trashedAt === null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+        setReplies(r);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(toUiError(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const installed = ollama?.state === "ready" ? ollama.models : [];
+  const loaded = new Set(ollama?.loadedModels ?? []);
+  const models = installed.map((m) => ({ name: m.name, loaded: loaded.has(m.name) }));
+  const hours = hourBuckets(replies, now);
+  const activeHours = hours.filter((h) => h.local + h.cloud > 0).length;
+  const capNano = (cloud?.budget.capCents ?? 0) * 1e7;
+  const spendShare = cloud?.keySaved && capNano > 0 ? cloud.budget.spentNanoUsd / capNano : null;
+  const model = loaded.size > 0 ? [...loaded][0] : installed[0]?.name;
+
+  const lastChat = chats?.[0];
+
+  return (
+    <section className="home" aria-labelledby="home-heading">
+      <Threads />
+      <div className="home-grid">
+        <div className="home-dialbox">
+          <CoreDial
+            state={state}
+            cloud={cloudActive}
+            models={models}
+            hours={hours}
+            currentHour={now.getHours()}
+            spendShare={spendShare}
+            word={stateTitle(state)}
+            hint={stateHint(state, ollama, model, cloudActive)}
+          />
+          <dl className="callouts">
+            <div className="callout callout-models">
+              <dt className="label">Models</dt>
+              <dd>{ollama?.state === "ready" ? `${loaded.size} of ${installed.length} loaded` : "Ollama not running"}</dd>
+            </div>
+            <div className="callout callout-today">
+              <dt className="label">Today</dt>
+              <dd>
+                {replies.length === 0
+                  ? "No replies yet"
+                  : `${activeHours} active ${activeHours === 1 ? "hour" : "hours"}`}
+              </dd>
+              {replies.length > 0 && <dd className="callout-sub mono">{replies.length} {replies.length === 1 ? "reply" : "replies"}</dd>}
+            </div>
+            <div className="callout callout-cloud">
+              <dt className="label">Cloud spend</dt>
+              <dd>{cloud?.keySaved ? `${usd(cloud.budget.spentNanoUsd)} of ${usd(capNano)}` : "Cloud is off"}</dd>
+              {!cloud?.keySaved && <dd className="callout-sub mono">no key saved</dd>}
+            </div>
+          </dl>
+        </div>
+
+        <div className="home-side">
+          <p className="label">{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 id="home-heading" className="home-heading" tabIndex={-1} ref={heading}>
+            {greeting(now)}
+            <br />
+            What are we <em>working on</em>?
+          </h1>
+          <p className="home-sub">Everything stays on this PC unless you choose a cloud model.</p>
+
+          <ol className="quick" aria-label="Start here">
+            <li>
+              <button
+                type="button"
+                className="quick-item"
+                disabled={!lastChat}
+                onClick={() => {
+                  if (lastChat) onOpenChat(lastChat.id);
+                }}
+              >
+                <span className="quick-n mono" aria-hidden="true">01</span>
+                <b>Continue last chat</b>
+                <span className="quick-d">{lastChat?.title ?? "no chats yet"}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="quick-item" onClick={() => { onOpenChat(null); }}>
+                <span className="quick-n mono" aria-hidden="true">02</span>
+                <b>New chat</b>
+                <span className="quick-d mono">Ctrl N in Chat</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="quick-item" onClick={onOpenNotes}>
+                <span className="quick-n mono" aria-hidden="true">03</span>
+                <b>Open notes</b>
+                <span className="quick-d">{notes ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}` : ""}</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="quick-item" onClick={onSearch}>
+                <span className="quick-n mono" aria-hidden="true">04</span>
+                <b>Find a note</b>
+                <span className="quick-d mono">Ctrl K</span>
+              </button>
+            </li>
+          </ol>
+
+          {error && (
+            <p className="notice-error" role="alert">
+              Recent work could not be read: {error.message}
+            </p>
+          )}
+
+          <div className="recent">
+            <div>
+              <h2 className="tab-title">Recent chats</h2>
+              {chats && chats.length === 0 && <p className="recent-empty">Chats you start appear here.</p>}
+              <ul className="recent-list">
+                {(chats ?? []).slice(0, RECENT).map((c) => (
+                  <li key={c.id}>
+                    <button type="button" className="recent-row" onClick={() => { onOpenChat(c.id); }}>
+                      <span>{c.title}</span>
+                      <span className="mono">{shortDate(c.updatedAt, now)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h2 className="tab-title">Recent notes</h2>
+              {notes && notes.length === 0 && <p className="recent-empty">Notes you write appear here.</p>}
+              <ul className="recent-list">
+                {(notes ?? []).slice(0, RECENT).map((n) => (
+                  <li key={n.id}>
+                    <button type="button" className="recent-row" onClick={() => { onOpenNote(n.id); }}>
+                      <span>{n.title || "Untitled"}</span>
+                      <span className="mono">{shortDate(n.updatedAt, now)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function stateTitle(state: ModelState): string {
+  return state.toUpperCase();
+}
+
+function stateHint(state: ModelState, ollama: OllamaStatus | null, model: string | undefined, cloudActive: boolean): string {
+  if (cloudActive && (state === "thinking" || state === "speaking")) return "Claude · working";
+  if (!ollama) return "checking Ollama";
+  if (ollama.state === "unreachable") return "Ollama is not running";
+  if (ollama.state === "error") return "Ollama is not answering";
+  const name = model ?? "no model installed";
+  switch (state) {
+    case "asleep":
+      return model ? `${name} · wakes when you ask` : name;
+    case "ready":
+      return `${name} · in memory`;
+    case "waking":
+      return `${name} · loading`;
+    case "thinking":
+    case "speaking":
+      return `${name} · working`;
+    case "fault":
+      return name;
+  }
+}
