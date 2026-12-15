@@ -3280,3 +3280,85 @@ button {
     border-left-color: Highlight;
   }
 }
+
+/* ---- Colors editor (v1.2.1) ---- */
+
+.color-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.color-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.color-preset-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.color-rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+}
+
+.color-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 96px auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--border-hairline) solid var(--rule);
+}
+
+.color-swatch {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: var(--border-hairline) solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+}
+
+.color-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.color-hex {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+.color-hex[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.color-more {
+  margin-top: var(--space-2);
+}
+
+.color-more summary {
+  cursor: pointer;
+  color: var(--ink-body);
+}
+
+.color-issues {
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-4);
+  border-left: var(--border-marker) solid var(--cloud);
+  background: var(--cloud-wash);
+  color: var(--ink-strong);
+  list-style: none;
+}
+
+.colors .inline-form {
+  margin-top: var(--space-3);
+}

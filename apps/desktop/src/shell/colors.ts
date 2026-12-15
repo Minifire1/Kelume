@@ -333,10 +333,10 @@ export function applyColors(colors: CustomColors, mode: ColorMode): void {
 export function useAppliedColors(colors: CustomColors | undefined): void {
   useEffect(() => {
     const value = colors ?? noCustomColors();
-    const apply = () => applyColors(value, currentMode());
+    const apply = () => { applyColors(value, currentMode()); };
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); };
   }, [colors]);
 }

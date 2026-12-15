@@ -18,6 +18,7 @@ import { PermissionsSettings } from "../permissions/PermissionsSettings";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
 import { CloudSettings } from "./CloudSettings";
+import { ColorSettings } from "./ColorSettings";
 import { DataExportSettings, DiagnosticsSettings } from "./DataSettings";
 import { SectionFrame } from "./SectionFrame";
 import { UpdateSettings } from "../updates/UpdateSettings";
@@ -127,6 +128,7 @@ export function SettingsSection({
             The theme could not be saved: {error.message}
           </p>
         )}
+        <ColorSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <MotionSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
       </div>
 

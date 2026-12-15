@@ -1,5 +1,5 @@
+/// <reference types="node" />
 import { readFileSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -17,12 +17,12 @@ import {
   tokensFor,
 } from "./colors";
 
-const tokensCss = readFileSync(resolvePath(__dirname, "../styles/tokens.css"), "utf8");
-
 function block(selector: string): string {
   const start = tokensCss.indexOf(`${selector} {`);
   return tokensCss.slice(start, tokensCss.indexOf("}", start));
 }
+
+const tokensCss = readFileSync("src/styles/tokens.css", "utf8") // vitest runs from apps/desktop;
 
 describe("custom colours", () => {
   afterEach(() => {
