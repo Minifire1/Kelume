@@ -1,6 +1,7 @@
 import { motionReduced } from "../shell/motion";
 import { drawField, type FieldState } from "./field";
 import { Nucleus, type ModelState } from "./nucleus";
+import { CONTOURS_H, CONTOURS_W, drawContours } from "./contours";
 import { drawThreads, makeStrands } from "./threads";
 
 /*
@@ -33,6 +34,7 @@ function rand(): number {
 const nuclei = new Set<Registered>();
 let fieldCanvas: HTMLCanvasElement | null = null;
 let threadsCanvas: HTMLCanvasElement | null = null;
+let contours: { canvas: HTMLCanvasElement; focus: () => { x: number; y: number } } | null = null;
 const THREADS_W = 560;
 const THREADS_H = 350;
 const strands = makeStrands(rand);
@@ -61,6 +63,11 @@ function drawFrame(dt: number, reduced: boolean): boolean {
 
   const threadsCtx = threadsCanvas?.getContext("2d");
   if (threadsCanvas && threadsCtx && shown(threadsCanvas)) drawThreads(threadsCtx, THREADS_W, THREADS_H, strands, field);
+
+  const contoursCtx = contours?.canvas.getContext("2d");
+  if (contours && contoursCtx && shown(contours.canvas)) {
+    drawContours(contoursCtx, CONTOURS_W, CONTOURS_H, field, contours.focus());
+  }
 
   let moving = false;
   for (const item of nuclei) {
@@ -143,6 +150,18 @@ export const living = {
     };
   },
 
+  /** Draws the thought contours into `canvas` (Chat). `focus` says where the newest reply is, as fractions of the canvas. */
+  attachContours(canvas: HTMLCanvasElement, focus: () => { x: number; y: number }): () => void {
+    canvas.width = CONTOURS_W;
+    canvas.height = CONTOURS_H;
+    const item = { canvas, focus };
+    contours = item;
+    wake();
+    return () => {
+      if (contours === item) contours = null;
+    };
+  },
+
   /** How energetic the model is, 0 to 1, and whether the light is cloud (Ice) or local (Ember). */
   setField(energy: number, cloud: boolean): void {
     energyTarget = energy;
@@ -157,4 +176,9 @@ export const living = {
 
   /** Redraw after a state change. */
   wake,
+
+  /** Draws one still frame when the loop is not running (after a scroll or a resize). */
+  redraw(): void {
+    if (rafId === 0 && !document.hidden) drawFrame(0, motionReduced());
+  },
 };

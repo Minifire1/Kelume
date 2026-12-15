@@ -8,7 +8,7 @@ import { fakeCore, INFO, UNREACHABLE } from "./test/fakeCore";
 describe("app shell", () => {
   it("opens on Chat with the four sections in the rail", async () => {
     fakeCore();
-    render(<App />);
+    render(<App initialSection="chat" />);
 
     const nav = screen.getByRole("navigation", { name: "Sections" });
     const items = within(nav).getAllByRole("button");
@@ -21,7 +21,7 @@ describe("app shell", () => {
   it("switches sections by click and by Ctrl+digit, focusing the heading from the keyboard", async () => {
     fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
 
     await user.click(screen.getByRole("button", { name: /Notes/ }));
@@ -37,7 +37,7 @@ describe("app shell", () => {
   it("keeps a logical tab order: sections in order, then the page", async () => {
     fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
 
     await user.tab();
@@ -53,7 +53,7 @@ describe("app shell", () => {
   it("saves the theme through the core and applies it", async () => {
     const { calls } = fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     expect(document.documentElement.dataset.theme).toBe("light"); // system, and the mock reports light
 
@@ -68,7 +68,7 @@ describe("app shell", () => {
   it("shows the model's real state in the rail: ready, thinking, speaking, ready again", async () => {
     const core = fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     const nucleus = () => document.querySelector(".rail .nucleus");
     await waitFor(() => {
@@ -93,7 +93,7 @@ describe("app shell", () => {
 
   it("shows an asleep Nucleus when Ollama is not running", async () => {
     fakeCore({ status: UNREACHABLE });
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     await waitFor(() => {
       expect(screen.getByText("not running", { selector: ".model-chip-state" })).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe("app shell", () => {
   it("saves the Motion setting and applies it to the page", async () => {
     const { calls } = fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     expect(document.documentElement.dataset.motion).toBe("full"); // Auto, and the mock reports no reduced motion
 
@@ -119,7 +119,7 @@ describe("app shell", () => {
   it("opens Settings with Ctrl+comma and search from the top bar", async () => {
     fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
 
     await user.keyboard("{Control>},{/Control}");
@@ -132,7 +132,7 @@ describe("app shell", () => {
   it("explains a failed theme save and keeps the previous choice", async () => {
     fakeCore({ setThemeError: { code: "storage", message: "disk is full" } });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     await user.click(screen.getByRole("button", { name: /Settings/ }));
     await user.click(screen.getByRole("radio", { name: "Dark" }));
@@ -145,7 +145,7 @@ describe("app shell", () => {
     fakeCore({
       startupError: { code: "schema_too_new", message: "the database uses schema version 9" },
     });
-    render(<App />);
+    render(<App initialSection="chat" />);
 
     expect(
       await screen.findByRole("heading", { name: "This data was saved by a newer OMNIA" }),

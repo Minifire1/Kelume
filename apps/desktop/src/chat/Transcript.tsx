@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { Message, Note } from "../api/client";
 import { MessageBody } from "./MessageBody";
-import { replyFacts, wordCount } from "./format";
+import { replyFacts, shortDate, wordCount } from "./format";
 
 /** A one-off retry with a cloud model, offered after a local reply failed. */
 export interface Escalation {
@@ -197,14 +197,19 @@ const Turn = memo(function Turn({
       data-status={message.status}
       aria-busy={streaming || undefined}
     >
+      <span className="turn-node" aria-hidden="true" />
       {isUser ? (
-        <div className="turn-who label">You</div>
+        <div className="turn-who label">
+          You
+          <TurnTime at={message.createdAt} />
+        </div>
       ) : (
         <div className="turn-who">
           <span className="label turn-model" title={message.model ?? undefined}>
             {message.model ?? "Model"}
           </span>
           <WhereBadge provider={message.provider} />
+          <TurnTime at={message.createdAt} />
         </div>
       )}
       <div className="turn-body">
@@ -330,15 +335,28 @@ const Turn = memo(function Turn({
  * Where a reply was written: on this PC (Ollama) or at a cloud provider.
  * Replies older than M3 have no provider and all came from Ollama.
  */
+/** When a turn happened, on the timeline beside its node. */
+function TurnTime({ at }: { at: string }) {
+  const text = shortDate(at);
+  if (!text) return null;
+  return (
+    <time className="turn-time mono" dateTime={at}>
+      {text}
+    </time>
+  );
+}
+
 function WhereBadge({ provider }: { provider: string | null }) {
   const local = provider === null || provider === "ollama";
   return (
-    <span
-      className="where-badge mono"
-      data-where={local ? "local" : "cloud"}
-      title={local ? "Written on this PC by Ollama. Nothing left this computer." : `Written in the cloud by ${providerName(provider)}.`}
-    >
-      {local ? "Local" : "Cloud"}
+    <span className="where-badge mono" data-where={local ? "local" : "cloud"}>
+      <span
+        title={
+          local ? "Written on this PC by Ollama. Nothing left this computer." : `Written in the cloud by ${providerName(provider)}.`
+        }
+      >
+        {local ? "Local" : "Cloud"}
+      </span>
     </span>
   );
 }

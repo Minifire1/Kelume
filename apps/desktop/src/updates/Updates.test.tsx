@@ -13,7 +13,7 @@ describe("update check", () => {
   it("shows a newer release in the status bar, which leads to Settings › Updates", async () => {
     const core = fakeCore({ latestRelease: "1.2.0" });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
 
     const notice = await within(statusBar()).findByRole("button", { name: "OMNIA 1.2.0 is available" });
     expect(core.githubRequests()).toBe(1);
@@ -29,7 +29,7 @@ describe("update check", () => {
   it("says nothing in the status bar while up to date, and Check now asks again", async () => {
     const core = fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
     expect(await screen.findByText(`OMNIA ${INFO.appVersion} is the latest version.`, { exact: false })).toBeInTheDocument();
     expect(within(statusBar()).queryByRole("button")).toBeNull();
@@ -44,7 +44,7 @@ describe("update check", () => {
   it("sends nothing while switched off, and the switch is a recorded settings change", async () => {
     const core = fakeCore({ updateCheck: false, latestRelease: "1.2.0" });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
     expect(screen.getByRole("radio", { name: "Only when I ask" })).toBeChecked();
     expect(screen.getByText("OMNIA does not contact GitHub unless you press Check now.")).toBeInTheDocument();
@@ -60,14 +60,14 @@ describe("update check", () => {
   it("explains a failed check", async () => {
     fakeCore({ updateError: "GitHub could not be reached. Check the internet connection and try again." });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
     expect(await screen.findByText(/The check did not work: GitHub could not be reached/)).toBeInTheDocument();
   });
 
   it("does not check during the welcome screen", async () => {
     const core = fakeCore({ welcomeDone: false });
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { level: 1, name: "Welcome to OMNIA" });
     expect(core.githubRequests()).toBe(0);
   });
@@ -77,7 +77,7 @@ describe("What's new", () => {
   it("opens once after an upgrade and records it when closed", async () => {
     const core = fakeCore({ lastSeenVersion: null });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     const dialog = await screen.findByRole("dialog", { name: "What's new" });
     expect(within(dialog).getByRole("region", { name: `Version ${INFO.appVersion}` })).toBeInTheDocument();
     expect(within(dialog).queryByRole("region", { name: "Version 1.1.3" })).toBeNull();
@@ -92,7 +92,7 @@ describe("What's new", () => {
 
   it("lists every version since the last one seen, newest first", async () => {
     fakeCore({ lastSeenVersion: "1.1.2" });
-    render(<App />);
+    render(<App initialSection="chat" />);
     const dialog = await screen.findByRole("dialog", { name: "What's new" });
     const versions = within(dialog).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(versions).toEqual(["Version 1.1.4", "Version 1.1.3"]);
@@ -105,7 +105,7 @@ describe("What's new", () => {
   it("stays shut when this version was already seen, and opens from Settings", async () => {
     fakeCore();
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await user.click(screen.getByRole("button", { name: `What's new in ${INFO.appVersion}` }));

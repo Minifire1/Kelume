@@ -9,7 +9,7 @@ import { noteExtensions, noteMarkdown } from "./extensions";
 import { SAVE_DELAY_MS } from "./NoteEditor";
 
 async function openNotes(user: ReturnType<typeof userEvent.setup>) {
-  render(<App />);
+  render(<App initialSection="chat" />);
   await screen.findByRole("heading", { name: "New conversation" });
   await user.click(screen.getByRole("button", { name: /^Notes/ }));
   await screen.findByRole("heading", { level: 1, name: "Notes" });
@@ -107,7 +107,7 @@ describe("notes", () => {
       ],
     });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
 
     await user.keyboard("{Control>}k{/Control}");
@@ -126,7 +126,7 @@ describe("notes", () => {
   it("says so when no note matches", async () => {
     fakeCore({ notes: [note({ title: "Trip", body: "passport" })] });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     await user.keyboard("{Control>}k{/Control}");
     await user.type(await screen.findByRole("combobox", { name: "Search notes" }), "zebra");

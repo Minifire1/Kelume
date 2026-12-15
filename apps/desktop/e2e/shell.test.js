@@ -19,7 +19,7 @@ const created = [];
 const startupTimes = [];
 
 async function launch(dataDir) {
-  const app = await launchApp(dataDir);
+  const app = await launchApp(dataDir, {}, { landOnHome: true });
   startupTimes.push(app.startupMs);
   return app;
 }
@@ -49,18 +49,20 @@ describe("M0 shell", () => {
       await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
 
       for (const [button, heading] of [
+        ["Home", "Good (morning|afternoon|evening|night)."],
         ["Notes", "Notes"],
         ["Settings", "Settings"],
         ["Chat", "New conversation"],
       ]) {
         await page.getByRole("button", { name: new RegExp(button) }).click();
-        await page.getByRole("heading", { level: 1, name: heading }).waitFor();
+        await page.getByRole("heading", { level: 1, name: new RegExp(heading) }).waitFor();
       }
 
       // Keyboard: from a fresh page, Tab walks the sections in order;
       // Ctrl+digit jumps and focuses the heading.
       await page.reload();
-      await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
+      // The app opens on Home since v1.2.
+      await page.getByRole("heading", { level: 1, name: /What are we working on/ }).waitFor();
       const order = [];
       for (let i = 0; i < 4; i++) {
         await page.keyboard.press("Tab");

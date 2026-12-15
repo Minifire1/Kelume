@@ -7,7 +7,7 @@ import { fakeCore, message, readyStatus, UNREACHABLE } from "../test/fakeCore";
 
 async function openApp() {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App initialSection="chat" />);
   await screen.findByRole("heading", { level: 1, name: "New conversation" });
   return user;
 }

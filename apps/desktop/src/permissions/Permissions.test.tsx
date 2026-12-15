@@ -7,7 +7,7 @@ import { fakeCore, INFO } from "../test/fakeCore";
 
 async function openSettings() {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App initialSection="chat" />);
   await screen.findByRole("heading", { level: 1, name: "New conversation" });
   await user.click(screen.getByRole("button", { name: /Settings/ }));
   return user;

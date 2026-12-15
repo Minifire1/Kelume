@@ -17,18 +17,15 @@ function chat(id: string, title: string) {
   };
 }
 
-async function openHome(user: ReturnType<typeof userEvent.setup>) {
+async function openHome() {
   render(<App />);
-  await screen.findByRole("heading", { name: "New conversation" });
-  await user.click(screen.getByRole("button", { name: /Home/ }));
   return screen.findByRole("heading", { level: 1, name: /What are we working on/ });
 }
 
 describe("Home", () => {
   it("shows real facts on the dial: models in memory, today's replies, cloud off", async () => {
     fakeCore({ conversations: [chat("a", "Garden plan")], status: readyStatus(["qwen3:8b", "llama3.2:3b"]) });
-    const user = userEvent.setup();
-    await openHome(user);
+    await openHome();
 
     const callouts = within(screen.getByRole("region", { name: /What are we working on/ }));
     expect(await callouts.findByText("1 of 2 loaded")).toBeInTheDocument();
@@ -40,10 +37,16 @@ describe("Home", () => {
 
   it("says when Ollama is not running", async () => {
     fakeCore({ status: UNREACHABLE });
-    await openHome(userEvent.setup());
+    await openHome();
     expect(await screen.findByText("Ollama not running")).toBeInTheDocument();
     expect(screen.getByText("ASLEEP")).toBeInTheDocument();
     expect(screen.getByText("No replies yet")).toBeInTheDocument();
+  });
+
+  it("is the first screen when OMNIA opens", async () => {
+    fakeCore();
+    await openHome();
+    expect(screen.getByRole("button", { name: /Home/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("lists recent chats and notes, and opens them", async () => {
@@ -52,7 +55,7 @@ describe("Home", () => {
       notes: [note({ title: "Balcony layout" })],
     });
     const user = userEvent.setup();
-    await openHome(user);
+    await openHome();
 
     await user.click(await screen.findByRole("button", { name: /Balcony layout/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Notes" })).toBeInTheDocument();
@@ -65,7 +68,7 @@ describe("Home", () => {
   it("starts a new chat and opens with Ctrl+H", async () => {
     fakeCore({ conversations: [chat("a", "Garden plan")] });
     const user = userEvent.setup();
-    render(<App />);
+    render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
 
     await user.keyboard("{Control>}h{/Control}");
@@ -81,7 +84,7 @@ describe("Home", () => {
 
   it("leaves the dial unlit for models that are installed but asleep", async () => {
     fakeCore({ status: { ...readyStatus(["qwen3:8b"]), loadedModels: [] } });
-    await openHome(userEvent.setup());
+    await openHome();
     expect(await screen.findByText("0 of 1 loaded")).toBeInTheDocument();
     expect(document.querySelectorAll(".dial-model-lit")).toHaveLength(0);
   });

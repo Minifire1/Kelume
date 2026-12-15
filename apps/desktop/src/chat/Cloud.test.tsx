@@ -7,7 +7,7 @@ import { CLOUD_COST_NANO, fakeCore, TEST_KEY } from "../test/fakeCore";
 
 async function openApp() {
   const user = userEvent.setup();
-  render(<App />);
+  render(<App initialSection="chat" />);
   await screen.findByRole("heading", { level: 1, name: "New conversation" });
   await waitFor(() => {
     expect(screen.getByRole("combobox")).toHaveValue("qwen3:8b");

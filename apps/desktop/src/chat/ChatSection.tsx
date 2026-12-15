@@ -11,6 +11,7 @@ import {
   type OllamaStatus,
   type UiError,
 } from "../api/client";
+import { Contours } from "../living/Contours";
 import { living } from "../living/engine";
 import { IDLE, type ChatActivity } from "../living/modelState";
 import { useApproval } from "../permissions/ApprovalProvider";
@@ -424,6 +425,14 @@ export function ChatSection({
    */
   const [finding, setFinding] = useState<{ conversationId: string; press: number } | null>(null);
   const main = useRef<HTMLElement>(null);
+  /** Where the newest turn's node sits in the chat, for the contours' hill. */
+  const newestReplyPosition = useCallback(() => {
+    const area = main.current?.getBoundingClientRect();
+    const node = main.current?.querySelector(".turn:last-child .turn-node")?.getBoundingClientRect();
+    if (!area || !node || area.width === 0 || area.height === 0) return { x: 0.2, y: 0.55 };
+    const clamp = (n: number) => Math.min(0.95, Math.max(0.05, n));
+    return { x: clamp((node.left - area.left) / area.width), y: clamp((node.top - area.top + 10) / area.height) };
+  }, []);
   const closeFind = useCallback(() => {
     setFinding(null);
   }, []);
@@ -543,7 +552,15 @@ export function ChatSection({
         onNew={startNew}
         busyIds={busyIds}
       />
-      <section className="chat-main" aria-labelledby="chat-heading" ref={main}>
+      <section
+        className="chat-main"
+        aria-labelledby="chat-heading"
+        ref={main}
+        onScrollCapture={() => {
+          living.redraw();
+        }}
+      >
+        <Contours focus={newestReplyPosition} />
         <ConversationHeader
           key={selectedId ?? "new"}
           conversation={selected}

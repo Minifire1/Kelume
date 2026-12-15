@@ -110,18 +110,20 @@ export function Composer({ busy, blockedReason, onSend, onStop, incoming = null,
           ))}
         </ul>
       )}
-      <textarea
-        ref={input}
-        className="composer-input"
-        aria-label="Message"
-        placeholder="Write a message"
-        rows={2}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-        }}
-        onKeyDown={onKeyDown}
-      />
+      <div className="composer-field">
+        <textarea
+          ref={input}
+          className="composer-input"
+          aria-label="Message"
+          placeholder="Write a message"
+          rows={2}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
       <div className="composer-bar">
         <span className="composer-hint mono">
           {blockedReason ??

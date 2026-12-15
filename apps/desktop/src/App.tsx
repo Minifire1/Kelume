@@ -29,9 +29,10 @@ type Boot =
   | { state: "ready"; info: AppInfo; prefs: Preferences }
   | { state: "failed"; error: UiError };
 
-export function App() {
+/** `initialSection` is for tests; the app opens on Home. */
+export function App({ initialSection = "home" }: { initialSection?: SectionId } = {}) {
   const [boot, setBoot] = useState<Boot>({ state: "loading" });
-  const [section, setSection] = useState<SectionId>("chat");
+  const [section, setSection] = useState<SectionId>(initialSection);
   // True only when the section was opened from the keyboard shortcut.
   const [focusHeading, setFocusHeading] = useState(false);
   const [searching, setSearching] = useState(false);

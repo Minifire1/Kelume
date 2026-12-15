@@ -1237,11 +1237,31 @@ button {
 }
 
 .chat-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   height: 100%;
+}
+
+/* Thought contours: the isolines of a landscape behind the conversation. */
+.contours {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .contours {
+  display: none;
+}
+
+.chat-main > :not(.contours) {
+  position: relative;
+  z-index: 1;
 }
 
 .chat-header {
@@ -1382,12 +1402,81 @@ button {
   list-style: none;
 }
 
+/* A veil behind the text keeps the contours from competing with it. */
+:root[data-theme="dark"] .turns {
+  background: color-mix(in srgb, var(--surface-page) 66%, transparent);
+}
+
 .turn {
+  position: relative;
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-5) 0;
   border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+/* The timeline: a spine beside the turns, a diamond node on each. */
+.turn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -18px;
+  width: 1px;
+  background: var(--rule-strong);
+}
+
+.turn-node {
+  position: absolute;
+  top: 30px;
+  left: -22px;
+  width: 9px;
+  height: 9px;
+  border: var(--border-hairline) solid var(--rule-strong);
+  background: var(--surface-page);
+  transform: rotate(45deg);
+}
+
+.turn-assistant .turn-node {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.turn-time {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+/* While a reply is written, light runs down its stretch of the spine. */
+.turn[data-status="streaming"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -19px;
+  width: 3px;
+  height: 64px;
+  background: linear-gradient(transparent, var(--accent), transparent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  animation: spine-light 1.8s var(--ease-glide) infinite;
+}
+
+@keyframes spine-light {
+  from {
+    transform: translateY(-64px);
+  }
+  to {
+    transform: translateY(calc(100% + 100px));
+  }
+}
+
+:root[data-motion="reduced"] .turn::after {
+  animation: none;
+  transform: none;
 }
 
 .turn-who {
@@ -1601,25 +1690,38 @@ button {
   border-top: var(--border-hairline) solid var(--rule);
 }
 
+/* The message box has a cut corner: a 1px frame behind a clipped textarea. */
+.composer-field {
+  max-width: calc(var(--content-max) + 120px);
+  padding: 1px;
+  background: var(--rule-strong);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  transition: background-color var(--duration-fast) linear;
+}
+
+.composer-field:focus-within {
+  background: var(--accent);
+}
+
 .composer-input {
+  display: block;
   field-sizing: content;
+  width: 100%;
   min-height: 3.2em;
   max-height: 40vh;
-  max-width: calc(var(--content-max) + 120px);
   padding: var(--space-2) var(--space-3);
-  border: var(--border-hairline) solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  border: 0;
   background: var(--surface-raised);
   color: var(--ink-strong);
   font: inherit;
   font-size: var(--text-lead);
   line-height: var(--leading-body);
   resize: none;
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
 }
 
 .composer-input:focus-visible {
-  outline-offset: 0;
-  border-color: var(--accent);
+  outline: none;
 }
 
 .composer-bar {
@@ -2885,20 +2987,31 @@ button {
  * accent, the same mark the consent screen uses for anything leaving the PC.
  */
 .where-badge {
-  padding: 0 var(--space-1);
+  display: inline-flex;
+  padding: 0 var(--space-2);
   border: var(--border-hairline) solid var(--rule-strong);
-  border-radius: var(--radius-control);
   font-size: var(--text-meta);
   line-height: 1.4;
+  transform: skewX(var(--slant));
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--ink-muted);
 }
 
-.where-badge[data-where="cloud"] {
+.where-badge > span {
+  transform: skewX(calc(var(--slant) * -1));
+}
+
+.where-badge[data-where="local"] {
   border-color: var(--accent);
   background: var(--accent-wash);
-  color: var(--ink-strong);
+  color: var(--accent);
+}
+
+.where-badge[data-where="cloud"] {
+  border-color: var(--cloud);
+  background: var(--cloud-wash);
+  color: var(--cloud);
 }
 
 /* Fenced code: a ruled header with the language and Copy, then the code. */
