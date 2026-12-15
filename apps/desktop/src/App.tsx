@@ -51,7 +51,10 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     let cancelled = false;
     Promise.all([api.appInfo(), api.preferences()])
       .then(([info, prefs]) => {
-        if (!cancelled) setBoot({ state: "ready", info, prefs });
+        if (cancelled) return;
+        setBoot({ state: "ready", info, prefs });
+        // Chat reopens the conversation that was open last time.
+        if (prefs.lastConversation) setChatRequest({ id: prefs.lastConversation, seq: 1 });
       })
       .catch((e: unknown) => {
         if (!cancelled) setBoot({ state: "failed", error: toUiError(e) });
@@ -243,6 +246,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onOpenNote={showNote}
               incomingNote={incomingNote}
               openRequest={chatRequest}
+              restoreId={boot.prefs.lastConversation}
               focusOnMount={focusHeading}
             />
           )}

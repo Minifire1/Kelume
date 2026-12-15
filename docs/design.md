@@ -270,7 +270,8 @@ rendered screens with a tool.
   stops the reply, `Esc` while renaming cancels. Editing a message: `Enter` sends it again, `Esc`
   cancels.
 - Tab order follows reading order: sidebar sections top to bottom, then the page.
-- `Ctrl +`, `Ctrl −` and `Ctrl 0` zoom the whole window.
+- Zoom (v1.2.1): `Ctrl` + mouse wheel, `Ctrl +`, `Ctrl −` and `Ctrl 0` zoom the whole window
+  (50 % to 200 %, saved). Text size is separate: Settings › Appearance › Text size and zoom.
 
 ## Open questions for the owner
 

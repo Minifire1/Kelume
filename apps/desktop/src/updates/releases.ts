@@ -14,6 +14,17 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.2.1",
+    summary: "OMNIA is now Kelume, with your own colours, interface sounds, text size, zoom and a window that remembers.",
+    notes: `- **A new name: Kelume.** Everything you saved comes with you. The first start moves your data folder and saved API key over to the new name. Installing this version replaces OMNIA, so you won't get two apps.
+- **Your own colours.** **Settings › Appearance › Colors** changes each colour on its own, with five ready-made sets (Ember, Signal, Moss, Glacier, Mono), a warning when text would be hard to read, and a reset. Light and dark keep separate sets.
+- **Interface sounds.** Ten soft sounds made by Kelume as they play. **Settings › Appearance › Sound** turns them on or off, sets the volume and lets you hear each one.
+- **Text size and zoom.** **Settings › Appearance** has four text sizes, and zoom works anywhere with **Ctrl + mouse wheel**, **Ctrl +**, **Ctrl −** and **Ctrl+0**. Kelume keeps both.
+- **Kelume remembers its window.** It opens where you left it, at the same size, maximized if it was, and reopens the chat you had open.
+- **Smoother lights.** The living graphics now move at your screen's pace and wind down to rest instead of freezing.
+- **Fixed:** text boxes were hidden in light mode.`,
+  },
+  {
     version: "1.2.0",
     summary: "A new look: Kelume now opens on a Home screen and shows what the model is doing.",
     notes: `- **Home.** Kelume opens on a Home screen: a dial that shows your loaded models, today's activity and cloud spend, with shortcuts to your last chat and notes. Press **Ctrl+H** to return to it.

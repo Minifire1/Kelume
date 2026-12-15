@@ -22,6 +22,7 @@ import { ColorSettings } from "./ColorSettings";
 import { DataExportSettings, DiagnosticsSettings } from "./DataSettings";
 import { SectionFrame } from "./SectionFrame";
 import { SoundSettings } from "./SoundSettings";
+import { ViewSettings } from "./ViewSettings";
 import { UpdateSettings } from "../updates/UpdateSettings";
 import type { UpdateCheck } from "../updates/useUpdates";
 
@@ -131,6 +132,7 @@ export function SettingsSection({
         )}
         <ColorSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <MotionSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
+        <ViewSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <SoundSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
       </div>
 

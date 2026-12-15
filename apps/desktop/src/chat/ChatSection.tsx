@@ -39,6 +39,8 @@ interface Props {
   /** Home asked to open a conversation (null: a new one). Handled once per `seq`. */
   openRequest?: { id: string | null; seq: number } | null;
   focusOnMount: boolean;
+  /** The chat that was open when Kelume last closed, which App reopens at start (v1.2.1). */
+  restoreId?: string | null;
   /**
    * False while another section is open. The chat stays mounted then, so a
    * reply being written keeps streaming in, with its clock and Stop button.
@@ -67,6 +69,7 @@ export function ChatSection({
   onOpenNote,
   incomingNote = null,
   openRequest = null,
+  restoreId = null,
   focusOnMount,
   active = true,
   onActivity,
@@ -453,6 +456,15 @@ export function ChatSection({
   useEffect(() => {
     if (active) living.redraw();
   }, [active]);
+
+  // Remember the open chat, so the next start reopens it (App sends the
+  // restore as an open request). Failing to remember is harmless.
+  const remembering = useRef(restoreId === null);
+  useEffect(() => {
+    if (selectedId === null && !remembering.current) return; // still waiting for the restore
+    remembering.current = true;
+    api.setLastConversation(selectedId).catch(() => undefined);
+  }, [selectedId]);
 
   const handledRequest = useRef(0);
   useEffect(() => {

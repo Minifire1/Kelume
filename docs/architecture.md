@@ -417,7 +417,14 @@ start. Schema 6, API 6.
   colour contrast) and inside the real WebView2 in the e2e suite (every rule, light and dark).
   Windows High Contrast is handled with a `forced-colors` block so state shown by colour alone
   (current section, selected row, pressed toggle) keeps a visible marker. Ctrl + / Ctrl − / Ctrl 0
-  zoom the window (`zoomHotkeysEnabled`).
+  zoom the window. Since v1.2.1 the webview's own zoom hotkeys are off (`zoomHotkeysEnabled: false`):
+  the UI handles those keys and the wheel itself, so the zoom is known and saved (`set_zoom`,
+  applied with `Webview::set_zoom`).
+- **View state (v1.2.1).** Zoom (`view.zoom`), the window's size and place (`view.window`, written by
+  the shell when the main window closes, ignored if it lies off every screen) and the open chat
+  (`view.last_conversation`) are stored without audit rows: they change constantly, hold no user
+  content and grant nothing. Text size (`ui.text_size`) is a real setting and is audited. The main
+  window starts hidden and the shell shows it after restoring its place.
 
 | Action          | Subject `user` | Subject `assistant` |
 | --------------- | -------------- | ------------------- |

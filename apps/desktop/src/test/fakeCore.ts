@@ -43,7 +43,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 14,
-  appVersion: "1.2.0",
+  appVersion: "1.2.1",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
@@ -112,6 +112,11 @@ interface Options {
   /** Notes and folders that exist at startup. */
   notes?: Note[];
   folders?: Folder[];
+  /** The chat that was open when Kelume last closed. */
+  lastConversation?: string;
+  /** Text size and zoom saved from an earlier run. */
+  textSize?: TextSize;
+  zoom?: number;
   /** False shows the welcome screen, as on a first start. Default true. */
   welcomeDone?: boolean;
   /** The latest release on the fake GitHub (default: the running version); null for none. */
@@ -181,9 +186,9 @@ export function fakeCore(options: Options = {}) {
   let motion: MotionPreference = "system";
   let colors: CustomColors = { dark: emptyColorSet(), light: emptyColorSet() };
   let sound: SoundPreferences = { enabled: true, volume: 60 };
-  let textSize: TextSize = "default";
-  let zoom = 100;
-  let lastConversation: string | null = null;
+  let textSize: TextSize = options.textSize ?? "default";
+  let zoom = options.zoom ?? 100;
+  let lastConversation: string | null = options.lastConversation ?? null;
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -1204,6 +1209,8 @@ export function fakeCore(options: Options = {}) {
       if (current) writeNote(id, current.revision, current.title, body);
     },
     spentNano: () => spentNano,
+    zoom: () => zoom,
+    lastConversation: () => lastConversation,
     githubRequests: () => githubRequests,
     openedPages: () => [...openedPages],
     /** Publishes a release on the fake GitHub. */
