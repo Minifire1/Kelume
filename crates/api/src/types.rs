@@ -143,6 +143,28 @@ pub struct Preferences {
     pub zoom: u16,
     /// The chat that was open when Kelume last closed, if it still exists (v1.2.1).
     pub last_conversation: Option<String>,
+    /// Settings > Appearance > Advanced (v1.2.2).
+    pub behaviours: Behaviours,
+}
+
+/// Small behaviours that can be switched off, kept together under one
+/// folded Advanced panel in Settings > Appearance (v1.2.2). All on by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Behaviours {
+    /// While a local model is loaded, its light keeps a slow idle movement instead of coming to rest.
+    pub idle_animation: bool,
+    /// Each sound varies a little in pitch, brightness and timing every time it plays.
+    pub sound_variation: bool,
+    /// A small notice when a reply finishes while Chat is not on screen.
+    pub reply_notice: bool,
+}
+
+impl Default for Behaviours {
+    fn default() -> Self {
+        Self { idle_animation: true, sound_variation: true, reply_notice: true }
+    }
 }
 
 /// Interface sounds (v1.2.1). The sounds themselves are made in the window;

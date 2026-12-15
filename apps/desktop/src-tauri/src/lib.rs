@@ -47,6 +47,7 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::set_motion,
         commands::set_colors,
         commands::set_sound,
+        commands::set_behaviours,
         commands::set_text_size,
         commands::set_zoom,
         commands::set_last_conversation,

@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "set_motion",
     "set_colors",
     "set_sound",
+    "set_behaviours",
     "set_text_size",
     "set_zoom",
     "set_last_conversation",

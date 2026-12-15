@@ -41,15 +41,15 @@ pub use permissions::{
     Grant, Scope, Subject, Tier,
 };
 pub use types::{
-    AppInfo, AttachmentKind, ChatEvent, ColorSet, Conversation, CustomColors, Message, MessageAttachment, MessageRole,
-    MessageStatus, MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength,
-    ReplyTime, SoundPreferences, ThemePreference,
+    AppInfo, AttachmentKind, Behaviours, ChatEvent, ColorSet, Conversation, CustomColors, Message, MessageAttachment,
+    MessageRole, MessageStatus, MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences,
+    ReplyLength, ReplyTime, SoundPreferences, ThemePreference,
 };
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 pub use view::{TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 15;
+pub const API_VERSION: u32 = 16;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -59,6 +59,8 @@ const MOTION_KEY: &str = "ui.motion";
 /// JSON of [`CustomColors`] (v1.2.1).
 const COLORS_KEY: &str = "ui.colors";
 const SOUND_KEY: &str = "ui.sound";
+/// JSON of [`Behaviours`] (v1.2.2).
+const BEHAVIOURS_KEY: &str = "ui.behaviours";
 const OLLAMA_URL_KEY: &str = "ollama.url";
 const DEFAULT_MODEL_KEY: &str = "chat.default_model";
 /// Set once the welcome screen has been closed. Any value counts.
@@ -203,7 +205,15 @@ impl Api {
                     SoundPreferences::default()
                 }),
         };
+        let behaviours = match self.store.get_setting(BEHAVIOURS_KEY)? {
+            None => Behaviours::default(),
+            Some(raw) => serde_json::from_str::<Behaviours>(&raw).unwrap_or_else(|_| {
+                tracing::warn!(value = %raw, "unreadable stored behaviours, using the default");
+                Behaviours::default()
+            }),
+        };
         Ok(Preferences {
+            behaviours,
             theme,
             motion,
             colors,
@@ -326,6 +336,14 @@ impl Api {
         let json = serde_json::to_string(&colors).expect("colours serialize");
         self.write_setting(COLORS_KEY, &json)?;
         tracing::info!(custom = colors != CustomColors::default(), "colours saved");
+        self.preferences()
+    }
+
+    /// Saves the small behaviour switches (Settings > Appearance > Advanced).
+    pub fn set_behaviours(&self, behaviours: Behaviours) -> Result<Preferences, ApiError> {
+        let json = serde_json::to_string(&behaviours).expect("behaviours serialize");
+        self.write_setting(BEHAVIOURS_KEY, &json)?;
+        tracing::info!(?behaviours, "behaviours saved");
         self.preferences()
     }
 
@@ -929,6 +947,21 @@ mod tests {
         assert_eq!(api.preferences().unwrap().last_conversation, None);
         api.set_last_conversation(None).unwrap();
         assert_eq!(api.preferences().unwrap().last_conversation, None);
+    }
+
+    #[test]
+    fn behaviours_default_on_persist_and_survive_junk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let off = Behaviours { idle_animation: false, sound_variation: true, reply_notice: false };
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().behaviours, Behaviours::default());
+            assert_eq!(api.set_behaviours(off).unwrap().behaviours, off);
+        }
+        let api = api_in(&tmp);
+        assert_eq!(api.preferences().unwrap().behaviours, off);
+        api.write_setting(BEHAVIOURS_KEY, "nonsense").unwrap();
+        assert_eq!(api.preferences().unwrap().behaviours, Behaviours::default());
     }
 
     #[test]
