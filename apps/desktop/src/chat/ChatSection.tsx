@@ -347,6 +347,7 @@ export function ChatSection({
       setError(toUiError(e));
     } finally {
       if (toCloud) cloud.refresh();
+      else ollama.refresh();
     }
   }
 
@@ -363,6 +364,7 @@ export function ChatSection({
       setError(toUiError(e));
     } finally {
       if (toCloud) cloud.refresh();
+      else ollama.refresh();
     }
   }
 
@@ -383,6 +385,7 @@ export function ChatSection({
       return false;
     } finally {
       if (toCloud) cloud.refresh();
+      else ollama.refresh();
       reloadList(query);
     }
   }
@@ -440,6 +443,11 @@ export function ChatSection({
   const startNew = useCallback(() => {
     openConversation(null);
   }, [openConversation]);
+
+  // The contours canvas is skipped while Chat is hidden; draw it once on return.
+  useEffect(() => {
+    if (active) living.redraw();
+  }, [active]);
 
   const handledRequest = useRef(0);
   useEffect(() => {

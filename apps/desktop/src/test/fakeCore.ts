@@ -37,7 +37,7 @@ import type {
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 11,
+  apiVersion: 12,
   appVersion: "1.2.0",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\OMNIA",

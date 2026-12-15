@@ -45,4 +45,11 @@ describe("accessibility", () => {
     await screen.findByText(/No problems found/);
     expect(await violations()).toEqual([]);
   });
+
+  it("finds no axe problems on Home", async () => {
+    fakeCore();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: /What are we working on/ });
+    expect(await violations()).toEqual([]);
+  });
 });

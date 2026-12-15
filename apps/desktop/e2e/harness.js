@@ -129,7 +129,8 @@ export async function launch(dataDir, extraEnv = {}, { keepWelcome = false, land
       await page.waitForSelector("nav[aria-label='Sections']", { timeout: 15_000 });
     } else if (!welcomed && !landOnHome && (await page.locator("main.fatal").count()) === 0) {
       await page.waitForSelector("#home-heading", { timeout: 15_000 });
-      await page.getByRole("button", { name: /^Chat/ }).click();
+      // A dialog already open at launch (What's new) makes the page inert: leave it on Home.
+      if ((await page.locator("dialog[open]").count()) === 0) await page.getByRole("button", { name: /^Chat/ }).click();
     }
     return { page, startupMs, close };
   } catch (error) {

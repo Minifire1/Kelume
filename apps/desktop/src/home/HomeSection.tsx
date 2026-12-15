@@ -96,7 +96,7 @@ export function HomeSection({
             currentHour={now.getHours()}
             spendShare={spendShare}
             word={stateTitle(state)}
-            hint={stateHint(state, ollama, model)}
+            hint={stateHint(state, ollama, model, cloudActive)}
           />
           <dl className="callouts">
             <div className="callout callout-models">
@@ -213,7 +213,8 @@ function stateTitle(state: ModelState): string {
   return state.toUpperCase();
 }
 
-function stateHint(state: ModelState, ollama: OllamaStatus | null, model: string | undefined): string {
+function stateHint(state: ModelState, ollama: OllamaStatus | null, model: string | undefined, cloudActive: boolean): string {
+  if (cloudActive && (state === "thinking" || state === "speaking")) return "Claude · working";
   if (!ollama) return "checking Ollama";
   if (ollama.state === "unreachable") return "Ollama is not running";
   if (ollama.state === "error") return "Ollama is not answering";

@@ -83,6 +83,12 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     setBoot((current) => (current.state === "ready" ? { ...current, info: { ...current.info, auditChain } } : current));
   }, []);
 
+  // "In memory" comes from Ollama and goes stale after its keep-alive: ask again on arriving at Home.
+  const { refresh: refreshOllama } = ollama;
+  useEffect(() => {
+    if (section === "home") refreshOllama();
+  }, [section, refreshOllama]);
+
   const select = useCallback((id: SectionId, fromKeyboard: boolean) => {
     setSection(id);
     setFocusHeading(fromKeyboard);
