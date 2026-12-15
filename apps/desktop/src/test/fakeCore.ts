@@ -19,6 +19,8 @@ import type {
   AuditFilter,
   ChatEvent,
   CloudConsent,
+  ColorSet,
+  CustomColors,
   Diagnostics,
   CloudStatus,
   Grant,
@@ -34,6 +36,7 @@ import type {
   UpdateStatus,
   UsageEntry,
 } from "../api/client";
+import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
@@ -174,6 +177,7 @@ export function message(partial: Partial<Message> & Pick<Message, "conversationI
 export function fakeCore(options: Options = {}) {
   let theme: ThemePreference = "system";
   let motion: MotionPreference = "system";
+  let colors: CustomColors = { dark: emptyColorSet(), light: emptyColorSet() };
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -408,6 +412,7 @@ export function fakeCore(options: Options = {}) {
   const prefs = () => ({
     theme,
     motion,
+    colors,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -600,6 +605,19 @@ export function fakeCore(options: Options = {}) {
         motion = args.motion as MotionPreference;
         record("settings.write", "ui.motion", "allow", "ordinary");
         return prefs();
+      case "set_colors": {
+        const next = args.colors as CustomColors;
+        for (const set of [next.dark, next.light]) {
+          for (const value of Object.values(set)) {
+            if (value !== null && !/^#[0-9a-fA-F]{6}$/.test(value)) fail("invalid_input", `"${value}" is not a colour like #ff8c4d.`);
+          }
+        }
+        const lower = (set: ColorSet) =>
+          Object.fromEntries(Object.entries(set).map(([k, v]) => [k, v === null ? null : v.toLowerCase()])) as ColorSet;
+        colors = { dark: lower(next.dark), light: lower(next.light) };
+        record("settings.write", "ui.colors", "allow", "ordinary");
+        return prefs();
+      }
       case "set_ollama_url": {
         const url = String(args.url);
         if (!/^(https?:\/\/)?(127\.|localhost|\[::1\])/.test(url)) {

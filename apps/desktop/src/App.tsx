@@ -16,6 +16,7 @@ import { useOllamaStatus } from "./shell/ollama";
 import { Field } from "./living/Field";
 import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/modelState";
 import { living } from "./living/engine";
+import { useAppliedColors } from "./shell/colors";
 import { useAppliedMotion } from "./shell/motion";
 import { useAppliedTheme } from "./shell/theme";
 import { TopBar } from "./shell/TopBar";
@@ -61,6 +62,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const prefs = boot.state === "ready" ? boot.prefs : undefined;
   useAppliedTheme(prefs?.theme);
   useAppliedMotion(prefs?.motion);
+  useAppliedColors(prefs?.colors);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
   const nucleusState = modelState(ollama.status, chatActivity);

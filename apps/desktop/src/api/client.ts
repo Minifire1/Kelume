@@ -20,7 +20,9 @@ import type { CloudModelInfo } from "./bindings/CloudModelInfo";
 import type { CloudStatus } from "./bindings/CloudStatus";
 import type { CloudUsage } from "./bindings/CloudUsage";
 import type { ConsentMessage } from "./bindings/ConsentMessage";
+import type { ColorSet } from "./bindings/ColorSet";
 import type { Conversation } from "./bindings/Conversation";
+import type { CustomColors } from "./bindings/CustomColors";
 import type { KeyCheck } from "./bindings/KeyCheck";
 import type { Grant } from "./bindings/Grant";
 import type { Message } from "./bindings/Message";
@@ -69,6 +71,8 @@ export type {
   Message,
   ModelInfo,
   MotionPreference,
+  ColorSet,
+  CustomColors,
   OllamaStatus,
   Preferences,
   ReplyLength,
@@ -144,6 +148,7 @@ export const api = {
   preferences: () => invoke<Preferences>("preferences"),
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
   setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
+  setColors: (colors: CustomColors) => recorded(invoke<Preferences>("set_colors", { colors })),
   setOllamaUrl: (url: string) => recorded(invoke<Preferences>("set_ollama_url", { url })),
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),

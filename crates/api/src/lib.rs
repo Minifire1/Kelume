@@ -40,20 +40,22 @@ pub use permissions::{
     Grant, Scope, Subject, Tier,
 };
 pub use types::{
-    AppInfo, AttachmentKind, ChatEvent, Conversation, Message, MessageAttachment, MessageRole, MessageStatus,
-    MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength, ReplyTime,
-    ThemePreference,
+    AppInfo, AttachmentKind, ChatEvent, ColorSet, Conversation, CustomColors, Message, MessageAttachment, MessageRole,
+    MessageStatus, MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength,
+    ReplyTime, ThemePreference,
 };
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 12;
+pub const API_VERSION: u32 = 13;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
 
 const THEME_KEY: &str = "ui.theme";
 const MOTION_KEY: &str = "ui.motion";
+/// JSON of [`CustomColors`] (v1.2.1).
+const COLORS_KEY: &str = "ui.colors";
 const OLLAMA_URL_KEY: &str = "ollama.url";
 const DEFAULT_MODEL_KEY: &str = "chat.default_model";
 /// Set once the welcome screen has been closed. Any value counts.
@@ -178,9 +180,20 @@ impl Api {
                 MotionPreference::default()
             }),
         };
+        let colors = match self.store.get_setting(COLORS_KEY)? {
+            None => CustomColors::default(),
+            Some(raw) => serde_json::from_str::<CustomColors>(&raw)
+                .map_err(|e| e.to_string())
+                .and_then(|c| c.normalized().map_err(|bad| format!("bad colour {bad}")))
+                .unwrap_or_else(|reason| {
+                    tracing::warn!(%reason, "unreadable stored colours, using OMNIA's own");
+                    CustomColors::default()
+                }),
+        };
         Ok(Preferences {
             theme,
             motion,
+            colors,
             ollama_url: self.ollama()?.base_url().as_str().trim_end_matches('/').to_owned(),
             default_model: self.store.get_setting(DEFAULT_MODEL_KEY)?,
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
@@ -284,6 +297,18 @@ impl Api {
     pub fn set_motion(&self, motion: MotionPreference) -> Result<Preferences, ApiError> {
         self.write_setting(MOTION_KEY, motion.as_str())?;
         tracing::info!(motion = motion.as_str(), "motion preference saved");
+        self.preferences()
+    }
+
+    /// Saves the user's colours. Each one must be `#rrggbb`; a role left
+    /// empty keeps OMNIA's own colour.
+    pub fn set_colors(&self, colors: CustomColors) -> Result<Preferences, ApiError> {
+        let colors = colors.normalized().map_err(|bad| {
+            ApiError::new(ErrorCode::InvalidInput, format!("\"{bad}\" is not a colour like #ff8c4d."))
+        })?;
+        let json = serde_json::to_string(&colors).expect("colours serialize");
+        self.write_setting(COLORS_KEY, &json)?;
+        tracing::info!(custom = colors != CustomColors::default(), "colours saved");
         self.preferences()
     }
 
@@ -831,6 +856,29 @@ mod tests {
             assert_eq!(api.set_motion(MotionPreference::Reduced).unwrap().motion, MotionPreference::Reduced);
         }
         assert_eq!(api_in(&tmp).preferences().unwrap().motion, MotionPreference::Reduced);
+    }
+
+    #[test]
+    fn colors_default_to_none_persist_and_reject_bad_values() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().colors, CustomColors::default());
+            let mut colors = CustomColors::default();
+            colors.dark.accent = Some("#E5484D".into());
+            colors.light.title = Some("#1f7a3a".into());
+            let saved = api.set_colors(colors).unwrap().colors;
+            assert_eq!(saved.dark.accent.as_deref(), Some("#e5484d"));
+            assert_eq!(saved.light.title.as_deref(), Some("#1f7a3a"));
+            assert_eq!(saved.dark.title, None);
+
+            let mut bad = CustomColors::default();
+            bad.dark.text = Some("red; background: url(x)".into());
+            assert_eq!(api.set_colors(bad).unwrap_err().code, ErrorCode::InvalidInput);
+        }
+        let reopened = api_in(&tmp).preferences().unwrap().colors;
+        assert_eq!(reopened.dark.accent.as_deref(), Some("#e5484d"));
+        assert_eq!(reopened.light.title.as_deref(), Some("#1f7a3a"));
     }
 
     #[test]

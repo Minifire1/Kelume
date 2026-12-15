@@ -635,7 +635,7 @@ button {
   font-size: var(--text-title);
   font-weight: var(--weight-strong);
   letter-spacing: 0.18em;
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .dial-hint {
@@ -733,7 +733,7 @@ button {
   font-size: 42px;
   font-weight: var(--weight-strong);
   line-height: 1.08;
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .home-heading em {
@@ -882,7 +882,7 @@ button {
   font-size: var(--text-page);
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .section-body {
@@ -918,7 +918,7 @@ button {
 .group-title {
   font-size: var(--text-lead);
   font-weight: var(--weight-strong);
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .hint {
@@ -1336,7 +1336,7 @@ button {
 
 .ollama-notice-title {
   font-weight: var(--weight-strong);
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .ollama-notice-bar {
@@ -2160,7 +2160,7 @@ button {
   font-size: var(--text-title);
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .approval-summary {
@@ -2294,7 +2294,7 @@ button {
   font-size: var(--text-title);
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .notes-list {
@@ -2444,7 +2444,7 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-strong);
+  color: var(--ink-title);
 }
 
 .trash-when {
@@ -2496,7 +2496,7 @@ button {
   border: 0;
   border-bottom: var(--border-hairline) solid transparent;
   background: transparent;
-  color: var(--ink-strong);
+  color: var(--ink-title);
   font-family: var(--font-display);
   font-size: var(--text-page);
   font-weight: var(--weight-strong);

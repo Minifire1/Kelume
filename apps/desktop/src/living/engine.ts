@@ -119,6 +119,11 @@ if (typeof document !== "undefined") {
 }
 
 export const living = {
+  /** Draws again, for a change that only the colours show (custom colours, v1.2.1). */
+  repaint(): void {
+    wake();
+  },
+
   /** Draws a Nucleus into `canvas` for as long as the returned function is not called. `host` carries data-state and data-cloud. */
   attachNucleus(host: HTMLElement, canvas: HTMLCanvasElement, size: number): () => void {
     const item: Registered = { host, core: new Nucleus(canvas, size, rand) };

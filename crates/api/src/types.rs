@@ -133,6 +133,84 @@ pub struct Preferences {
     /// Open the "What's new" panel now: this version is newer than the last
     /// one whose notes were closed.
     pub show_whats_new: bool,
+    /// Colours picked in Settings > Appearance > Colors (v1.2.1).
+    pub colors: CustomColors,
+}
+
+/// The user's own colours, one set per light/dark mode (v1.2.1). A role
+/// left `None` keeps OMNIA's own colour for that mode.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CustomColors {
+    pub dark: ColorSet,
+    pub light: ColorSet,
+}
+
+/// One colour per role, each `#rrggbb`. Roles map to the design tokens in
+/// `apps/desktop/src/styles/tokens.css`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[ts(export)]
+pub struct ColorSet {
+    /// Buttons, the active item, the local model and the living graphics.
+    pub accent: Option<String>,
+    /// Headings.
+    pub title: Option<String>,
+    /// Body text.
+    pub text: Option<String>,
+    /// Names and emphasis.
+    pub text_strong: Option<String>,
+    /// Hints, times and other secondary text.
+    pub text_muted: Option<String>,
+    /// The main working area.
+    pub background: Option<String>,
+    /// Side bar, top bar and status strip.
+    pub frame: Option<String>,
+    /// Inputs, menus and selected items.
+    pub panel: Option<String>,
+    /// Dividing lines.
+    pub line: Option<String>,
+    /// Cloud models and cost.
+    pub cloud: Option<String>,
+    /// Errors and dangerous actions.
+    pub danger: Option<String>,
+}
+
+impl ColorSet {
+    fn values_mut(&mut self) -> [&mut Option<String>; 11] {
+        [
+            &mut self.accent,
+            &mut self.title,
+            &mut self.text,
+            &mut self.text_strong,
+            &mut self.text_muted,
+            &mut self.background,
+            &mut self.frame,
+            &mut self.panel,
+            &mut self.line,
+            &mut self.cloud,
+            &mut self.danger,
+        ]
+    }
+}
+
+impl CustomColors {
+    /// Checks every colour is `#rrggbb` and stores it in lower case.
+    /// Returns the first bad value.
+    pub fn normalized(mut self) -> Result<Self, String> {
+        for set in [&mut self.dark, &mut self.light] {
+            for value in set.values_mut().into_iter().flatten() {
+                let ok =
+                    value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit());
+                if !ok {
+                    return Err(value.clone());
+                }
+                *value = value.to_ascii_lowercase();
+            }
+        }
+        Ok(self)
+    }
 }
 
 /// Whether Ollama answers at the configured address, and what it has installed.

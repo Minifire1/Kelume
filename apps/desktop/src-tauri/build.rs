@@ -6,6 +6,7 @@ const COMMANDS: &[&str] = &[
     "preferences",
     "set_theme",
     "set_motion",
+    "set_colors",
     "set_ollama_url",
     "ollama_status",
     "conversations",

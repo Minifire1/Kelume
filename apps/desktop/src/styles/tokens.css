@@ -59,6 +59,9 @@
   --duration-settle: 420ms;
   --duration-glide: 560ms;
   --slant: -18deg; /* slanted tags and primary buttons */
+
+  /* Headings follow the strongest ink unless Settings > Appearance > Colors gives them their own (v1.2.1). */
+  --ink-title: var(--ink-strong);
 }
 
 /* Light: "paper". Warm off-white, near-black ink, one oxide accent. */
