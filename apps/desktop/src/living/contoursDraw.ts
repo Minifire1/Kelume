@@ -1,5 +1,5 @@
 import { PALETTES, rgba } from "./palette";
-import type { FieldState } from "./field";
+import type { FieldState } from "./fieldDraw";
 
 /*
  * Thought contours: the isolines of a slowly moving landscape behind the

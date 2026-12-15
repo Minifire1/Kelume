@@ -1,5 +1,5 @@
 import type { OllamaStatus } from "../api/client";
-import type { ModelState } from "./nucleus";
+import type { ModelState } from "./nucleusDraw";
 
 /** What the chat is doing right now. */
 export interface ChatActivity {

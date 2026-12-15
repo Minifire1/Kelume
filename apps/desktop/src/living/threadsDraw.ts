@@ -1,5 +1,5 @@
 import { PALETTES, POLLEN, rgba } from "./palette";
-import type { FieldState } from "./field";
+import type { FieldState } from "./fieldDraw";
 
 /** Seven strands of light drifting across a page. They lean toward the reply and carry pulses while the model is busy. */
 interface Strand {

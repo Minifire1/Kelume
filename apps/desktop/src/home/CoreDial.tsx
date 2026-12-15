@@ -1,5 +1,5 @@
 import { NucleusView } from "../living/Nucleus";
-import type { ModelState } from "../living/nucleus";
+import type { ModelState } from "../living/nucleusDraw";
 import { arc, polar, segments, type HourBucket } from "./dial";
 
 interface Props {

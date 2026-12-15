@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { living } from "./engine";
-import type { ModelState } from "./nucleus";
+import type { ModelState } from "./nucleusDraw";
 
 interface Props {
   state: ModelState;

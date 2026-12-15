@@ -1,6 +1,6 @@
 import type { OllamaStatus } from "../api/client";
 import { NucleusView } from "../living/Nucleus";
-import type { ModelState } from "../living/nucleus";
+import type { ModelState } from "../living/nucleusDraw";
 import { stateWord } from "../living/modelState";
 import { SECTIONS, type SectionId } from "./sections";
 

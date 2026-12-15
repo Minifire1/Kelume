@@ -1,8 +1,8 @@
 import { motionReduced } from "../shell/motion";
-import { drawField, type FieldState } from "./field";
-import { Nucleus, type ModelState } from "./nucleus";
-import { CONTOURS_H, CONTOURS_W, drawContours } from "./contours";
-import { drawThreads, makeStrands } from "./threads";
+import { drawField, type FieldState } from "./fieldDraw";
+import { Nucleus, type ModelState } from "./nucleusDraw";
+import { CONTOURS_H, CONTOURS_W, drawContours } from "./contoursDraw";
+import { drawThreads, makeStrands } from "./threadsDraw";
 
 /*
  * The living engine: one animation loop for the Field and every Nucleus.

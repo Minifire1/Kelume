@@ -12,7 +12,7 @@ import {
 } from "../api/client";
 import { shortDate, usd } from "../chat/format";
 import { Threads } from "../living/Threads";
-import type { ModelState } from "../living/nucleus";
+import type { ModelState } from "../living/nucleusDraw";
 import { CoreDial } from "./CoreDial";
 import { greeting, hourBuckets, startOfToday } from "./dial";
 
