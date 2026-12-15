@@ -127,11 +127,12 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   }, [section, refreshOllama]);
 
   /** The chat of a reply that finished while Chat was away (v1.2.2). */
-  const [notice, setNotice] = useState<{ id: string; title: string } | null>(null);
+  const [notice, setNotice] = useState<{ id: string; title: string; seq: number } | null>(null);
   const replyNoticeOn = prefs?.behaviours.replyNotice ?? true;
   const onReplyFinishedAway = useCallback(
     (id: string, title: string) => {
-      if (replyNoticeOn) setNotice({ id, title });
+      // A new seq restarts the notice (and its timer) even for the same chat.
+      if (replyNoticeOn) setNotice((prev) => ({ id, title, seq: (prev?.seq ?? 0) + 1 }));
     },
     [replyNoticeOn],
   );
@@ -338,6 +339,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         )}
         {notice && section !== "chat" && (
           <ReplyNotice
+            key={notice.seq}
             title={notice.title}
             onOpen={() => {
               openChat(notice.id);
