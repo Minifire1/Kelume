@@ -14,6 +14,16 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.2.0",
+    summary: "A new look: OMNIA now opens on a Home screen and shows what the model is doing.",
+    notes: `- **Home.** OMNIA opens on a Home screen: a dial that shows your loaded models, today's activity and cloud spend, with shortcuts to your last chat and notes. Press **Ctrl+H** to return to it.
+- **A new look.** A dark, warm HUD style with a left rail, a top bar with search and the active model, and a status strip. Orange means local, ice blue means cloud.
+- **A living model light.** A small light shows the real state of the model: asleep, waking, ready, thinking or speaking. It moves only while there is something to show.
+- **Chat as a timeline.** Every message sits on a spine with its time, and a quiet contour pattern follows the newest reply.
+- **Motion setting.** **Settings › Appearance › Motion** is Auto (follows Windows), Full or Reduced. With Reduced, nothing animates.
+- **Search** lives in the top bar (**Ctrl+K**) instead of inside the notes list.`,
+  },
+  {
     version: "1.1.4",
     summary: "OMNIA now tells you when a new version is out.",
     notes: `- **New version notices.** When a newer OMNIA is published, the status bar says so. Select it to see the release page, then install the \`.msi\` as before. OMNIA never downloads or installs anything by itself.
