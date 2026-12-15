@@ -18,6 +18,7 @@ import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/model
 import { living } from "./living/engine";
 import { useAppliedColors } from "./shell/colors";
 import { useAppliedMotion } from "./shell/motion";
+import { useInterfaceSounds, useSoundWhen } from "./sound";
 import { useAppliedTheme } from "./shell/theme";
 import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
@@ -63,6 +64,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   useAppliedTheme(prefs?.theme);
   useAppliedMotion(prefs?.motion);
   useAppliedColors(prefs?.colors);
+  useInterfaceSounds(prefs?.sound);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
   const nucleusState = modelState(ollama.status, chatActivity);
@@ -72,6 +74,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
   // No check during the welcome screen: it explains nothing about it yet.
   const update = useUpdates(boot.state === "ready" && !welcoming, prefs?.updateCheck);
+  useSoundWhen(nucleusState === "waking", "wake");
+  useSoundWhen(update.status?.available ?? false, "notify");
   /** "What's new" opened from Settings: the current version only. */
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   /** Bumped when the status bar sends the user to Settings › Updates. */

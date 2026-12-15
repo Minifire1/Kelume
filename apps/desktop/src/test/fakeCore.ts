@@ -32,6 +32,7 @@ import type {
   Note,
   OllamaStatus,
   ReplyLength,
+  SoundPreferences,
   ThemePreference,
   UpdateStatus,
   UsageEntry,
@@ -40,7 +41,7 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 12,
+  apiVersion: 14,
   appVersion: "1.2.0",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
@@ -178,6 +179,7 @@ export function fakeCore(options: Options = {}) {
   let theme: ThemePreference = "system";
   let motion: MotionPreference = "system";
   let colors: CustomColors = { dark: emptyColorSet(), light: emptyColorSet() };
+  let sound: SoundPreferences = { enabled: true, volume: 60 };
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -413,6 +415,7 @@ export function fakeCore(options: Options = {}) {
     theme,
     motion,
     colors,
+    sound,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -616,6 +619,15 @@ export function fakeCore(options: Options = {}) {
           Object.fromEntries(Object.entries(set).map(([k, v]) => [k, v === null ? null : v.toLowerCase()])) as ColorSet;
         colors = { dark: lower(next.dark), light: lower(next.light) };
         record("settings.write", "ui.colors", "allow", "ordinary");
+        return prefs();
+      }
+      case "set_sound": {
+        const next = args.sound as SoundPreferences;
+        if (!Number.isInteger(next.volume) || next.volume < 0 || next.volume > 100) {
+          fail("invalid_input", "The volume must be between 0 and 100.");
+        }
+        sound = { ...next };
+        record("settings.write", "ui.sound", "allow", "ordinary");
         return prefs();
       }
       case "set_ollama_url": {

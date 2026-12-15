@@ -135,6 +135,29 @@ pub struct Preferences {
     pub show_whats_new: bool,
     /// Colours picked in Settings > Appearance > Colors (v1.2.1).
     pub colors: CustomColors,
+    /// Interface sounds, Settings > Appearance > Sound (v1.2.1).
+    pub sound: SoundPreferences,
+}
+
+/// Interface sounds (v1.2.1). The sounds themselves are made in the window;
+/// only whether they play and how loud is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SoundPreferences {
+    pub enabled: bool,
+    /// 0 to 100.
+    pub volume: u8,
+}
+
+impl SoundPreferences {
+    pub const MAX_VOLUME: u8 = 100;
+}
+
+impl Default for SoundPreferences {
+    fn default() -> Self {
+        Self { enabled: true, volume: 60 }
+    }
 }
 
 /// The user's own colours, one set per light/dark mode (v1.2.1). A role

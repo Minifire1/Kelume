@@ -23,6 +23,8 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("preferences", Exempt("reads settings")),
     ("set_theme", Audited("settings.write")),
     ("set_motion", Audited("settings.write")),
+    ("set_colors", Audited("settings.write")),
+    ("set_sound", Audited("settings.write")),
     ("set_ollama_url", Audited("settings.write")),
     (
         "ollama_status",
@@ -152,6 +154,8 @@ async fn every_sensitive_command_records_a_decision() {
         match *name {
             "set_theme" => drop(api.set_theme(kelume_api::ThemePreference::Dark).unwrap()),
             "set_motion" => drop(api.set_motion(kelume_api::MotionPreference::Reduced).unwrap()),
+            "set_colors" => drop(api.set_colors(kelume_api::CustomColors::default()).unwrap()),
+            "set_sound" => drop(api.set_sound(kelume_api::SoundPreferences { enabled: false, volume: 40 }).unwrap()),
             "set_ollama_url" => drop(api.set_ollama_url(&url).unwrap()),
             "send_message" => {
                 drop(api.send_message(Some(&id), "ollama", "qwen3:8b", "hi", &[], &[], |_| {}).await.unwrap())

@@ -23,6 +23,7 @@ import { ConversationList } from "./ConversationList";
 import { FindBar } from "./FindBar";
 import { OllamaNotice } from "./OllamaNotice";
 import { Transcript } from "./Transcript";
+import { playSound, useSoundWhen } from "../sound";
 
 interface Props {
   ollama: OllamaCheck;
@@ -79,6 +80,7 @@ export function ChatSection({
   /** The model picked for the new conversation, if the user picked one. */
   const [draftChoice, setDraftChoice] = useState<ModelChoice | null>(null);
   const [error, setError] = useState<UiError | null>(null);
+  useSoundWhen(error !== null, "error");
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   // What the newest reply in progress is doing; only read while one is.
   const [replyPhase, setReplyPhase] = useState<"thinking" | "speaking">("thinking");
@@ -285,6 +287,8 @@ export function ChatSection({
     (final: Message) => {
       live.current.delete(final.id);
       setBusy(final.conversationId, false);
+      if (final.status === "complete") playSound("reply");
+      else if (final.status === "failed") playSound("error");
       setMessages((prev) => prev.map((m) => (m.id === final.id ? final : m)));
     },
     [setBusy],
@@ -306,6 +310,7 @@ export function ChatSection({
 
   async function send(text: string, notes: NoteRef[], searchChats: boolean): Promise<boolean> {
     if (!choice) return false;
+    playSound("send");
     setError(null);
     const conversationId = selectedId;
     if (conversationId === null) setDraftSending(true);

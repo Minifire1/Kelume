@@ -42,12 +42,12 @@ pub use permissions::{
 pub use types::{
     AppInfo, AttachmentKind, ChatEvent, ColorSet, Conversation, CustomColors, Message, MessageAttachment, MessageRole,
     MessageStatus, MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength,
-    ReplyTime, ThemePreference,
+    ReplyTime, SoundPreferences, ThemePreference,
 };
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 13;
+pub const API_VERSION: u32 = 14;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -56,6 +56,7 @@ const THEME_KEY: &str = "ui.theme";
 const MOTION_KEY: &str = "ui.motion";
 /// JSON of [`CustomColors`] (v1.2.1).
 const COLORS_KEY: &str = "ui.colors";
+const SOUND_KEY: &str = "ui.sound";
 const OLLAMA_URL_KEY: &str = "ollama.url";
 const DEFAULT_MODEL_KEY: &str = "chat.default_model";
 /// Set once the welcome screen has been closed. Any value counts.
@@ -190,10 +191,21 @@ impl Api {
                     CustomColors::default()
                 }),
         };
+        let sound = match self.store.get_setting(SOUND_KEY)? {
+            None => SoundPreferences::default(),
+            Some(raw) => serde_json::from_str::<SoundPreferences>(&raw)
+                .ok()
+                .filter(|s| s.volume <= SoundPreferences::MAX_VOLUME)
+                .unwrap_or_else(|| {
+                    tracing::warn!(value = %raw, "unreadable stored sound setting, using the default");
+                    SoundPreferences::default()
+                }),
+        };
         Ok(Preferences {
             theme,
             motion,
             colors,
+            sound,
             ollama_url: self.ollama()?.base_url().as_str().trim_end_matches('/').to_owned(),
             default_model: self.store.get_setting(DEFAULT_MODEL_KEY)?,
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
@@ -309,6 +321,17 @@ impl Api {
         let json = serde_json::to_string(&colors).expect("colours serialize");
         self.write_setting(COLORS_KEY, &json)?;
         tracing::info!(custom = colors != CustomColors::default(), "colours saved");
+        self.preferences()
+    }
+
+    /// Turns interface sounds on or off and sets their volume (0 to 100).
+    pub fn set_sound(&self, sound: SoundPreferences) -> Result<Preferences, ApiError> {
+        if sound.volume > SoundPreferences::MAX_VOLUME {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "The volume must be between 0 and 100."));
+        }
+        let json = serde_json::to_string(&sound).expect("sound settings serialize");
+        self.write_setting(SOUND_KEY, &json)?;
+        tracing::info!(enabled = sound.enabled, volume = sound.volume, "sound preference saved");
         self.preferences()
     }
 
@@ -837,6 +860,30 @@ mod tests {
             assert_eq!(api.set_theme(ThemePreference::Dark).unwrap().theme, ThemePreference::Dark);
         }
         assert_eq!(api_in(&tmp).preferences().unwrap().theme, ThemePreference::Dark);
+    }
+
+    #[test]
+    fn sound_defaults_on_at_sixty_and_persists_across_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().sound, SoundPreferences { enabled: true, volume: 60 });
+            let quiet = SoundPreferences { enabled: false, volume: 25 };
+            assert_eq!(api.set_sound(quiet).unwrap().sound, quiet);
+            let too_loud = SoundPreferences { enabled: true, volume: 101 };
+            assert_eq!(api.set_sound(too_loud).unwrap_err().code, ErrorCode::InvalidInput);
+        }
+        assert_eq!(api_in(&tmp).preferences().unwrap().sound, SoundPreferences { enabled: false, volume: 25 });
+    }
+
+    #[test]
+    fn an_unreadable_stored_sound_setting_falls_back_to_the_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        let api = api_in(&tmp);
+        api.write_setting(SOUND_KEY, "{\"enabled\":true,\"volume\":250}").unwrap();
+        assert_eq!(api.preferences().unwrap().sound, SoundPreferences::default());
+        api.write_setting(SOUND_KEY, "loud").unwrap();
+        assert_eq!(api.preferences().unwrap().sound, SoundPreferences::default());
     }
 
     #[tokio::test]

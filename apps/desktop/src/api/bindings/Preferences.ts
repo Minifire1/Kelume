@@ -2,6 +2,7 @@
 import type { CustomColors } from "./CustomColors";
 import type { MotionPreference } from "./MotionPreference";
 import type { ReplyLength } from "./ReplyLength";
+import type { SoundPreferences } from "./SoundPreferences";
 import type { ThemePreference } from "./ThemePreference";
 
 export type Preferences = { theme: ThemePreference, 
@@ -37,4 +38,8 @@ showWhatsNew: boolean,
 /**
  * Colours picked in Settings > Appearance > Colors (v1.2.1).
  */
-colors: CustomColors, };
+colors: CustomColors, 
+/**
+ * Interface sounds, Settings > Appearance > Sound (v1.2.1).
+ */
+sound: SoundPreferences, };

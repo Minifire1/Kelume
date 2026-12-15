@@ -11,6 +11,7 @@
     "allow-set-theme",
     "allow-set-motion",
     "allow-set-colors",
+    "allow-set-sound",
     "allow-set-ollama-url",
     "allow-ollama-status",
     "allow-conversations",

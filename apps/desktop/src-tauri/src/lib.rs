@@ -43,6 +43,7 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::set_theme,
         commands::set_motion,
         commands::set_colors,
+        commands::set_sound,
         commands::set_ollama_url,
         commands::ollama_status,
         commands::conversations,

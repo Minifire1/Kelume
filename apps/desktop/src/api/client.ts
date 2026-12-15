@@ -23,6 +23,7 @@ import type { ConsentMessage } from "./bindings/ConsentMessage";
 import type { ColorSet } from "./bindings/ColorSet";
 import type { Conversation } from "./bindings/Conversation";
 import type { CustomColors } from "./bindings/CustomColors";
+import type { SoundPreferences } from "./bindings/SoundPreferences";
 import type { KeyCheck } from "./bindings/KeyCheck";
 import type { Grant } from "./bindings/Grant";
 import type { Message } from "./bindings/Message";
@@ -73,6 +74,7 @@ export type {
   MotionPreference,
   ColorSet,
   CustomColors,
+  SoundPreferences,
   OllamaStatus,
   Preferences,
   ReplyLength,
@@ -149,6 +151,7 @@ export const api = {
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
   setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
   setColors: (colors: CustomColors) => recorded(invoke<Preferences>("set_colors", { colors })),
+  setSound: (sound: SoundPreferences) => recorded(invoke<Preferences>("set_sound", { sound })),
   setOllamaUrl: (url: string) => recorded(invoke<Preferences>("set_ollama_url", { url })),
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),
