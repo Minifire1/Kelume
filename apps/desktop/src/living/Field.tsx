@@ -9,5 +9,5 @@ export function Field() {
     if (!canvas.current) return;
     return living.attachField(canvas.current);
   }, []);
-  return <canvas ref={canvas} className="field" aria-hidden="true" />;
+  return <canvas ref={canvas} className="ambient-field" aria-hidden="true" />;
 }

@@ -377,7 +377,7 @@ button {
 }
 
 /* The Field: ambient light behind the page, drawn small and scaled up. Dark theme only. */
-.field {
+.ambient-field {
   grid-column: 2;
   grid-row: 2;
   width: 100%;
@@ -385,7 +385,7 @@ button {
   pointer-events: none;
 }
 
-:root[data-theme="light"] .field {
+:root[data-theme="light"] .ambient-field {
   display: none;
 }
 
