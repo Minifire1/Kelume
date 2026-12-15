@@ -80,8 +80,10 @@ fn restore<R: Runtime>(window: &tauri::WebviewWindow<R>, api: &Api) {
         .map(|m| (m.position().x, m.position().y, m.size().width, m.size().height))
         .collect();
     if fits_a_screen(&place, &screens) {
-        let _ = window.set_size(PhysicalSize::new(place.width, place.height));
+        // Position first: moving onto a screen with another scale factor can
+        // resize the window, and the saved size must win.
         let _ = window.set_position(PhysicalPosition::new(place.x, place.y));
+        let _ = window.set_size(PhysicalSize::new(place.width, place.height));
     } else {
         // The screen it was on is gone: keep the default size and place.
         tracing::info!(?place, "the saved window place is off every screen; opening centred");
@@ -107,7 +109,9 @@ pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
     let place = if minimized || maximized {
         match previous {
             Some(p) => WindowPlace { maximized: maximized || (minimized && p.maximized), ..p },
-            None if maximized => match normal_place(window) {
+            // Maximized all along: un-maximizing next time gives the default
+            // size, centred on the screen it is on now.
+            None if maximized => match default_place(window) {
                 Some(p) => WindowPlace { maximized: true, ..p },
                 None => return,
             },
@@ -122,6 +126,21 @@ pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
     if let Err(err) = api.save_window_place(place) {
         tracing::warn!(error = %err, "could not save the window place");
     }
+}
+
+/// The size Kelume first opens at (tauri.conf.json), in physical pixels.
+const DEFAULT_SIZE: (f64, f64) = (1200.0, 780.0);
+
+fn default_place<R: Runtime>(window: &tauri::Window<R>) -> Option<WindowPlace> {
+    let monitor = window.current_monitor().ok().flatten()?;
+    let scale = monitor.scale_factor();
+    let (mx, my) = (monitor.position().x, monitor.position().y);
+    let (mw, mh) = (monitor.size().width, monitor.size().height);
+    let width = ((DEFAULT_SIZE.0 * scale) as u32).min(mw);
+    let height = ((DEFAULT_SIZE.1 * scale) as u32).min(mh);
+    let x = mx + i32::try_from((mw - width) / 2).ok()?;
+    let y = my + i32::try_from((mh - height) / 2).ok()?;
+    Some(WindowPlace { x, y, width, height, maximized: false })
 }
 
 fn normal_place<R: Runtime>(window: &tauri::Window<R>) -> Option<WindowPlace> {
