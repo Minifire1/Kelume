@@ -1452,25 +1452,39 @@ button {
   color: var(--ink-muted);
 }
 
-/* While a reply is written, light runs down its stretch of the spine. */
+/*
+ * While a reply is written, light runs down its stretch of the spine. The
+ * band travels the whole turn, whatever its height, fading in at the top and
+ * out at the bottom, so each pass starts again without a visible jump.
+ */
 .turn[data-status="streaming"]::after {
   content: "";
   position: absolute;
   top: 0;
+  bottom: 0;
   left: -19px;
   width: 3px;
-  height: 64px;
-  background: linear-gradient(transparent, var(--accent), transparent);
-  box-shadow: 0 0 10px var(--accent-glow);
-  animation: spine-light 1.8s var(--ease-glide) infinite;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--accent), transparent) no-repeat;
+  background-size: 3px 64px;
+  filter: drop-shadow(0 0 5px var(--accent-glow));
+  animation: spine-light 2.4s var(--ease-glide) infinite;
 }
 
 @keyframes spine-light {
-  from {
-    transform: translateY(-64px);
+  0% {
+    background-position: 0 -64px;
+    opacity: 0;
   }
-  to {
-    transform: translateY(calc(100% + 100px));
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    background-position: 0 calc(100% + 64px);
+    opacity: 0;
   }
 }
 
