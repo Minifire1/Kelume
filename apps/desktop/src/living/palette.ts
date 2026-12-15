@@ -1,0 +1,22 @@
+/** Colours for the living graphics. Canvases cannot read CSS variables cheaply, so the values mirror the Ember and Ice tokens in tokens.css. */
+export type Rgb = readonly [number, number, number];
+
+export type Hue = "local" | "cloud" | "fault";
+
+export interface Palette {
+  a: Rgb;
+  b: Rgb;
+  c: Rgb;
+}
+
+export const PALETTES: Record<Hue, Palette> = {
+  local: { a: [255, 184, 130], b: [255, 140, 77], c: [255, 205, 165] },
+  cloud: { a: [175, 222, 255], b: [140, 210, 255], c: [190, 210, 255] },
+  fault: { a: [255, 150, 160], b: [255, 95, 110], c: [220, 160, 170] },
+};
+
+export const WARM_WHITE: Rgb = [255, 236, 220];
+
+export function rgba(color: Rgb, alpha: number): string {
+  return `rgba(${color[0]},${color[1]},${color[2]},${alpha})`;
+}

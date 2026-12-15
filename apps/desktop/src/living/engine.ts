@@ -1,0 +1,141 @@
+import { motionReduced } from "../shell/motion";
+import { drawField, type FieldState } from "./field";
+import { Nucleus, type ModelState } from "./nucleus";
+
+/*
+ * The living engine: one animation loop for the Field and every Nucleus.
+ * It runs at most 30 frames a second, and not at all while the window is
+ * hidden, while nothing on screen is moving, or under reduced motion (then
+ * each change draws one still frame). Everything it shows comes from state
+ * the app already knows; it adds no timers of its own.
+ */
+
+const FRAME_MS = 33;
+/** Frames of stillness (about 8 s) before the loop stops. */
+const CALM_FRAMES = 240;
+const FIELD_W = 160;
+const FIELD_H = 100;
+/** A reply with no token rate yet pulses at this many beats a second. */
+const DEFAULT_BEAT_HZ = 1.6;
+
+interface Registered {
+  host: HTMLElement;
+  core: Nucleus;
+}
+
+let seed = 7;
+function rand(): number {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+
+const nuclei = new Set<Registered>();
+let fieldCanvas: HTMLCanvasElement | null = null;
+const field: FieldState = { energy: 0.25, cloud: false, focus: { x: 0.55, y: 0.62 }, t: 0 };
+let energyTarget = 0.25;
+let beatHz = DEFAULT_BEAT_HZ;
+let rafId = 0;
+let lastFrame = 0;
+let calm = 0;
+
+function stateOf(host: HTMLElement): { state: ModelState; cloud: boolean } {
+  return { state: (host.dataset.state as ModelState | undefined) ?? "ready", cloud: host.dataset.cloud === "true" };
+}
+
+function shown(host: HTMLElement): boolean {
+  return host.isConnected && host.offsetParent !== null;
+}
+
+function drawFrame(dt: number, reduced: boolean): boolean {
+  const now = performance.now();
+  field.t += reduced ? 0 : dt;
+  const ease = reduced || dt === 0 ? 1 : Math.min(1, dt * 2.2);
+  field.energy += (energyTarget - field.energy) * ease;
+  const fieldCtx = fieldCanvas?.getContext("2d");
+  if (fieldCanvas && fieldCtx) drawField(fieldCtx, FIELD_W, FIELD_H, field);
+
+  let moving = false;
+  for (const item of nuclei) {
+    if (!shown(item.host)) continue;
+    const { state, cloud } = stateOf(item.host);
+    item.core.draw({ state, cloud, dt, reduced, beatHz, now });
+    if (Nucleus.animated(state)) moving = true;
+  }
+  return moving || Math.abs(energyTarget - field.energy) > 0.003 || energyTarget > 0.3;
+}
+
+function loop(now: number): void {
+  rafId = requestAnimationFrame(loop);
+  if (now - lastFrame < FRAME_MS) return;
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (drawFrame(dt, false)) calm = 0;
+  else if (++calm > CALM_FRAMES) stop();
+}
+
+function stop(): void {
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+  calm = 0;
+}
+
+/** Draws now and keeps drawing while something moves. Call after any change the graphics show. */
+function wake(): void {
+  if (document.hidden) return;
+  calm = 0;
+  if (motionReduced()) {
+    stop();
+    drawFrame(0, true);
+    return;
+  }
+  if (rafId === 0) {
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+    else wake();
+  });
+  // The Motion setting changes <html data-motion>: redraw as still, or start moving.
+  new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
+}
+
+export const living = {
+  /** Draws a Nucleus into `canvas` for as long as the returned function is not called. `host` carries data-state and data-cloud. */
+  attachNucleus(host: HTMLElement, canvas: HTMLCanvasElement, size: number): () => void {
+    const item: Registered = { host, core: new Nucleus(canvas, size, rand) };
+    nuclei.add(item);
+    wake();
+    return () => {
+      nuclei.delete(item);
+    };
+  },
+
+  attachField(canvas: HTMLCanvasElement): () => void {
+    canvas.width = FIELD_W;
+    canvas.height = FIELD_H;
+    fieldCanvas = canvas;
+    wake();
+    return () => {
+      if (fieldCanvas === canvas) fieldCanvas = null;
+    };
+  },
+
+  /** How energetic the model is, 0 to 1, and whether the light is cloud (Ice) or local (Ember). */
+  setField(energy: number, cloud: boolean): void {
+    energyTarget = energy;
+    field.cloud = cloud;
+    wake();
+  },
+
+  /** Tokens a second of the reply being written; the Nucleus pulses at a pace that follows it. Null forgets it. */
+  setTokenRate(tokensPerSecond: number | null): void {
+    beatHz = tokensPerSecond === null ? DEFAULT_BEAT_HZ : Math.min(3.5, Math.max(0.8, tokensPerSecond / 8));
+  },
+
+  /** Redraw after a state change. */
+  wake,
+};

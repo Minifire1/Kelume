@@ -307,6 +307,8 @@ impl Api {
                 state: OllamaState::Ready,
                 version: Some(version),
                 models: models.into_iter().map(Into::into).collect(),
+                // Only a hint for the interface: failing to ask is not an error.
+                loaded_models: ollama.loaded_models().await.unwrap_or_default(),
                 message: None,
             },
             Err(err) => {
@@ -315,7 +317,14 @@ impl Api {
                     _ => OllamaState::Error,
                 };
                 tracing::info!(?state, "Ollama is not available");
-                OllamaStatus { address, state, version: None, models: Vec::new(), message: Some(err.to_string()) }
+                OllamaStatus {
+                    address,
+                    state,
+                    version: None,
+                    models: Vec::new(),
+                    loaded_models: Vec::new(),
+                    message: Some(err.to_string()),
+                }
             }
         })
     }
@@ -854,6 +863,9 @@ mod tests {
         assert_eq!(status.state, OllamaState::Ready);
         assert_eq!(status.version.as_deref(), Some("0.0.0-mock"));
         assert_eq!(status.models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["gemma3:4b", "qwen3:8b"]);
+        assert!(status.loaded_models.is_empty(), "installed is not loaded");
+        mock.set_loaded(&["qwen3:8b"]);
+        assert_eq!(api.ollama_status().await.unwrap().loaded_models, ["qwen3:8b"]);
 
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         api.set_ollama_url(&format!("127.0.0.1:{port}")).unwrap();
@@ -861,6 +873,7 @@ mod tests {
         assert_eq!(status.state, OllamaState::Unreachable);
         assert!(status.message.unwrap().contains("Ollama is not running"));
         assert!(status.models.is_empty());
+        assert!(status.loaded_models.is_empty());
     }
 
     #[tokio::test]

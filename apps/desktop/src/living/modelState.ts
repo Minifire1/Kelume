@@ -1,0 +1,56 @@
+import type { OllamaStatus } from "../api/client";
+import type { ModelState } from "./nucleus";
+
+/** What the chat is doing right now. */
+export interface ChatActivity {
+  /** `thinking`: a reply was asked for and no text has come yet. `speaking`: text is arriving. */
+  phase: "idle" | "thinking" | "speaking";
+  /** The reply comes from a cloud model. */
+  cloud: boolean;
+}
+
+export const IDLE: ChatActivity = { phase: "idle", cloud: false };
+
+/**
+ * The state the Nucleus shows, from facts only:
+ * - Ollama answers with an error: fault.
+ * - A reply is being written: speaking once text arrives; before that
+ *   thinking, or waking when a local model is still being loaded.
+ * - Otherwise a model held in memory is ready, and none (or Ollama not
+ *   running, or not asked yet) is asleep.
+ */
+export function modelState(ollama: OllamaStatus | null, activity: ChatActivity): ModelState {
+  if (activity.phase === "speaking") return "speaking";
+  if (activity.phase === "thinking") {
+    const loaded = (ollama?.loadedModels.length ?? 0) > 0;
+    return activity.cloud || loaded ? "thinking" : "waking";
+  }
+  if (ollama?.state === "error") return "fault";
+  return ollama?.state === "ready" && ollama.loadedModels.length > 0 ? "ready" : "asleep";
+}
+
+/** How lit the Field is for a state: 0 to 1. */
+export function fieldEnergy(state: ModelState): number {
+  switch (state) {
+    case "asleep":
+      return 0.12;
+    case "waking":
+      return 0.5;
+    case "ready":
+      return 0.25;
+    case "thinking":
+      return 0.65;
+    case "speaking":
+      return 0.9;
+    case "fault":
+      return 0.2;
+  }
+}
+
+/** The state in words, for the model chip. */
+export function stateWord(state: ModelState, ollama: OllamaStatus | null): string {
+  if (!ollama) return "checking";
+  if (ollama.state === "unreachable") return "not running";
+  if (ollama.state === "error") return "not answering";
+  return ollama.models.length === 0 && state === "asleep" ? "no models" : state;
+}

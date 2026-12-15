@@ -1,9 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { App } from "./App";
-import { fakeCore, INFO } from "./test/fakeCore";
+import { fakeCore, INFO, UNREACHABLE } from "./test/fakeCore";
 
 describe("app shell", () => {
   it("opens on Chat with the three sections in the sidebar", async () => {
@@ -61,6 +61,42 @@ describe("app shell", () => {
     expect(calls).toContainEqual({ cmd: "set_theme", args: { theme: "dark" } });
     expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
     expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("shows the model's real state in the rail: ready, thinking, speaking, ready again", async () => {
+    const core = fakeCore();
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "New conversation" });
+    const nucleus = () => document.querySelector(".rail .nucleus");
+    await waitFor(() => {
+      expect(nucleus()).toHaveAttribute("data-state", "ready"); // the fake Ollama holds qwen3:8b in memory
+    });
+
+    core.script({ kind: "hold", content: [] });
+    await waitFor(() => {
+      expect(screen.getByRole("combobox")).toHaveValue("qwen3:8b");
+    });
+    await user.type(screen.getByRole("textbox", { name: "Message" }), "Hello{Enter}");
+    await waitFor(() => {
+      expect(nucleus()).toHaveAttribute("data-state", "thinking");
+    });
+    expect(screen.getByText("thinking")).toBeInTheDocument(); // in words too, in the model chip
+
+    await user.click(screen.getByRole("button", { name: "Stop generating" }));
+    await waitFor(() => {
+      expect(nucleus()).toHaveAttribute("data-state", "ready");
+    });
+  });
+
+  it("shows an asleep Nucleus when Ollama is not running", async () => {
+    fakeCore({ status: UNREACHABLE });
+    render(<App />);
+    await screen.findByRole("heading", { name: "New conversation" });
+    await waitFor(() => {
+      expect(screen.getByText("not running", { selector: ".model-chip-state" })).toBeInTheDocument();
+    });
+    expect(document.querySelector(".rail .nucleus")).toHaveAttribute("data-state", "asleep");
   });
 
   it("saves the Motion setting and applies it to the page", async () => {

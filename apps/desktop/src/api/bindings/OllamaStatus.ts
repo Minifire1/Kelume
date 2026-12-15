@@ -7,6 +7,11 @@ import type { OllamaState } from "./OllamaState";
  */
 export type OllamaStatus = { address: string, state: OllamaState, version: string | null, models: Array<ModelInfo>, 
 /**
+ * Installed models Ollama holds in memory right now (awake). Empty when
+ * none is, or when this Ollama version cannot say.
+ */
+loadedModels: Array<string>, 
+/**
  * What went wrong, written for the user, when `state` is not `ready`.
  */
 message: string | null, };

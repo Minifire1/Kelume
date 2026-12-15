@@ -68,6 +68,8 @@ button {
 }
 
 .shell-main {
+  position: relative;
+  z-index: 1;
   grid-column: 2;
   grid-row: 2;
   min-height: 0;
@@ -113,26 +115,6 @@ button {
   background:
     linear-gradient(var(--rule-strong), var(--rule-strong)) 0 100% / 100% 1px no-repeat,
     repeating-linear-gradient(90deg, var(--rule-strong) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat;
-}
-
-.orbit-mark {
-  width: 30px;
-  height: 30px;
-  fill: none;
-}
-
-.orbit-ring {
-  stroke: var(--rule-strong);
-  stroke-width: 1;
-}
-
-.orbit-arc {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
-
-.orbit-core {
-  fill: var(--accent);
 }
 
 .rail-nav {
@@ -299,6 +281,12 @@ button {
   transform: skewX(calc(var(--slant) * -1));
 }
 
+.slant-tag-cloud {
+  border-color: var(--cloud);
+  background: var(--cloud-wash);
+  color: var(--cloud);
+}
+
 .slant-tag-local {
   border-color: var(--accent);
   background: var(--accent-wash);
@@ -372,21 +360,33 @@ button {
   white-space: nowrap;
 }
 
-.model-chip-led {
-  width: 7px;
-  height: 7px;
-  background: var(--ink-muted);
-  transform: rotate(45deg);
+/* A Nucleus: its canvas is larger than the box, so the glow is not clipped. */
+.nucleus {
+  position: relative;
+  display: block;
+  flex: none;
 }
 
-.model-chip[data-state="ready"] .model-chip-led {
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent-glow);
+.nucleus > canvas {
+  position: absolute;
+  top: -45%;
+  left: -45%;
+  width: 190%;
+  height: 190%;
+  pointer-events: none;
 }
 
-.model-chip[data-state="unreachable"] .model-chip-led,
-.model-chip[data-state="error"] .model-chip-led {
-  background: var(--danger);
+/* The Field: ambient light behind the page, drawn small and scaled up. Dark theme only. */
+.field {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .field {
+  display: none;
 }
 
 .model-chip-name {
@@ -2392,10 +2392,8 @@ button {
     outline-offset: calc(var(--border-marker) * -1);
   }
 
-  .rail-filament,
-  .orbit-core {
+  .rail-filament {
     background: CanvasText;
-    fill: CanvasText;
   }
 
   .attachment {

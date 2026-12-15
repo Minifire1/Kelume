@@ -12,6 +12,9 @@ import { StartupError } from "./shell/StartupError";
 import { StatusBar } from "./shell/StatusBar";
 import { useCloudStatus } from "./shell/cloud";
 import { useOllamaStatus } from "./shell/ollama";
+import { Field } from "./living/Field";
+import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/modelState";
+import { living } from "./living/engine";
 import { useAppliedMotion } from "./shell/motion";
 import { useAppliedTheme } from "./shell/theme";
 import { TopBar } from "./shell/TopBar";
@@ -32,6 +35,8 @@ export function App() {
   const [focusHeading, setFocusHeading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [openNote, setOpenNote] = useState<OpenNote | null>(null);
+  /** What the chat is doing, for the Nucleus and the Field. */
+  const [chatActivity, setChatActivity] = useState<ChatActivity>(IDLE);
   /** A note the Notes section asked to attach to the next chat message. */
   const [incomingNote, setIncomingNote] = useState<{ note: NoteRef; seq: number } | null>(null);
 
@@ -54,6 +59,10 @@ export function App() {
   useAppliedMotion(prefs?.motion);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
+  const nucleusState = modelState(ollama.status, chatActivity);
+  useEffect(() => {
+    living.setField(fieldEnergy(nucleusState), chatActivity.cloud && chatActivity.phase !== "idle");
+  }, [nucleusState, chatActivity]);
   const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
   // No check during the welcome screen: it explains nothing about it yet.
   const update = useUpdates(boot.state === "ready" && !welcoming, prefs?.updateCheck);
@@ -160,15 +169,20 @@ export function App() {
             select(id, false);
           }}
           version={boot.state === "ready" ? boot.info.appVersion : undefined}
+          state={nucleusState}
+          cloud={chatActivity.cloud && chatActivity.phase !== "idle"}
         />
         <TopBar
           section={section}
           ollama={ollama.status}
+          state={nucleusState}
+          cloud={chatActivity.cloud && chatActivity.phase !== "idle"}
           defaultModel={prefs?.defaultModel ?? null}
           onSearch={() => {
             if (boot.state === "ready") setSearching(true);
           }}
         />
+        <Field />
         <main className="shell-main">
           {boot.state === "ready" && (
             // Always mounted once ready, hidden behind other sections, so a
@@ -183,6 +197,7 @@ export function App() {
                 setPrefs({ ...boot.prefs, defaultModel: model });
               }}
               onOpenSettings={openSettings}
+              onActivity={setChatActivity}
               onOpenNote={showNote}
               incomingNote={incomingNote}
               focusOnMount={focusHeading}

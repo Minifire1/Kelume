@@ -11,6 +11,8 @@ import {
   type OllamaStatus,
   type UiError,
 } from "../api/client";
+import { living } from "../living/engine";
+import { IDLE, type ChatActivity } from "../living/modelState";
 import { useApproval } from "../permissions/ApprovalProvider";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
@@ -38,6 +40,8 @@ interface Props {
    * reply being written keeps streaming in, with its clock and Stop button.
    */
   active?: boolean;
+  /** Tells the shell what the chat is doing, for the living graphics. */
+  onActivity?: (activity: ChatActivity) => void;
 }
 
 /** Text received so far for a reply that is still being written. */
@@ -60,6 +64,7 @@ export function ChatSection({
   incomingNote = null,
   focusOnMount,
   active = true,
+  onActivity,
 }: Props) {
   const withApproval = useApproval();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -71,6 +76,11 @@ export function ChatSection({
   const [draftChoice, setDraftChoice] = useState<ModelChoice | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  // What the newest reply in progress is doing; only read while one is.
+  const [replyPhase, setReplyPhase] = useState<"thinking" | "speaking">("thinking");
+  const [replyFromCloud, setReplyFromCloud] = useState(false);
+  /** When the last piece of text arrived, to follow the real token rate. */
+  const lastText = useRef<{ at: number; rate: number | null }>({ at: 0, rate: null });
   const [draftSending, setDraftSending] = useState(false);
   /** Replies saved as notes in this session, by message id. */
   const [savedNotes, setSavedNotes] = useState<ReadonlyMap<string, Note>>(new Map());
@@ -121,6 +131,12 @@ export function ChatSection({
         setError(toUiError(e));
       });
   }, []);
+
+  const replying = busyIds.size > 0;
+  useEffect(() => {
+    onActivity?.(replying ? { phase: replyPhase, cloud: replyFromCloud } : IDLE);
+    if (!replying) living.setTokenRate(null);
+  }, [replying, replyPhase, replyFromCloud, onActivity]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -185,6 +201,18 @@ export function ChatSection({
     });
   }, []);
 
+  /** Follows how fast text arrives (about four characters to a token) for the Nucleus's pulse. */
+  const trackTokenRate = useCallback((text: string) => {
+    const now = performance.now();
+    const last = lastText.current;
+    if (last.at > 0 && now > last.at) {
+      const instant = text.length / 4 / ((now - last.at) / 1000);
+      last.rate = last.rate === null ? instant : last.rate * 0.8 + instant * 0.2;
+      living.setTokenRate(last.rate);
+    }
+    last.at = now;
+  }, []);
+
   /**
    * Handles the events of one reply. `fromDraft` is true for a new
    * conversation; `editedId` is the message an edit replaces, which goes
@@ -205,6 +233,10 @@ export function ChatSection({
           };
           live.current.set(started.id, reply);
           setBusy(conversation.id, true);
+          setReplyPhase("thinking");
+          setReplyFromCloud(started.provider === "anthropic");
+          lastText.current = { at: 0, rate: null };
+          living.setTokenRate(null);
           setConversations((prev) => [conversation, ...prev.filter((c) => c.id !== conversation.id)]);
           const viewing = selectedRef.current === conversation.id || (fromDraft && selectedRef.current === null);
           if (viewing) {
@@ -233,11 +265,15 @@ export function ChatSection({
         }
         if (!reply) return;
         if (event.kind === "thinking") reply.thinking += event.text;
-        else reply.content += event.text;
+        else {
+          reply.content += event.text;
+          setReplyPhase("speaking");
+          trackTokenRate(event.text);
+        }
         scheduleFlush();
       };
     },
-    [scheduleFlush, setBusy],
+    [scheduleFlush, setBusy, trackTokenRate],
   );
 
   /** Shows the reply's final state, and forgets its live text. */
@@ -288,6 +324,8 @@ export function ChatSection({
     } finally {
       if (conversationId === null) setDraftSending(false);
       if (choice.provider === "anthropic") cloud.refresh();
+      // The reply loaded (or kept) the model in memory: the Nucleus reads that from Ollama.
+      else ollama.refresh();
       reloadList(query);
     }
   }

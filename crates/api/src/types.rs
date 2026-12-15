@@ -133,6 +133,9 @@ pub struct OllamaStatus {
     pub state: OllamaState,
     pub version: Option<String>,
     pub models: Vec<ModelInfo>,
+    /// Installed models Ollama holds in memory right now (awake). Empty when
+    /// none is, or when this Ollama version cannot say.
+    pub loaded_models: Vec<String>,
     /// What went wrong, written for the user, when `state` is not `ready`.
     pub message: Option<String>,
 }

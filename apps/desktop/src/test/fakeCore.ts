@@ -51,6 +51,7 @@ export function readyStatus(models: string[] = ["qwen3:8b", "llama3.2:3b"]): Oll
     state: "ready",
     version: "0.13.0",
     models: models.map((name) => ({ name, sizeBytes: 5_200_000_000, parameterSize: "8.2B", quantization: "Q4_K_M" })),
+    loadedModels: models.slice(0, 1),
     message: null,
   };
 }
@@ -60,6 +61,7 @@ export const UNREACHABLE: OllamaStatus = {
   state: "unreachable",
   version: null,
   models: [],
+  loadedModels: [],
   message: "Ollama is not running at http://127.0.0.1:11434. Start Ollama (it runs in the Windows tray).",
 };
 

@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import { NucleusView } from "../living/Nucleus";
+import type { ModelState } from "../living/nucleus";
 import { SECTIONS, type SectionId } from "./sections";
 
 interface Props {
@@ -7,6 +9,9 @@ interface Props {
   onSelect: (id: SectionId) => void;
   /** The running version, shown vertically at the foot of the rail. */
   version: string | undefined;
+  /** What the model is doing, shown by the Nucleus. */
+  state: ModelState;
+  cloud: boolean;
 }
 
 const ICONS: Record<SectionId, ReactNode> = {
@@ -30,7 +35,7 @@ const ICONS: Record<SectionId, ReactNode> = {
  * ruler, the sections, and Settings at the foot. A slanted light (the
  * "filament") glides to the current section.
  */
-export function Rail({ current, onSelect, version }: Props) {
+export function Rail({ current, onSelect, version, state, cloud }: Props) {
   const items = useRef(new Map<SectionId, HTMLButtonElement>());
   const [filamentTop, setFilamentTop] = useState<number | null>(null);
 
@@ -80,7 +85,7 @@ export function Rail({ current, onSelect, version }: Props) {
     <aside className="rail">
       {filamentTop !== null && <span className="rail-filament" style={{ top: filamentTop }} aria-hidden="true" />}
       <div className="rail-mark" aria-hidden="true">
-        <OrbitMark />
+        <NucleusView state={state} cloud={cloud} size={30} />
       </div>
       <nav aria-label="Sections" className="rail-nav">
         <ul className="rail-list">
@@ -97,18 +102,5 @@ export function Rail({ current, onSelect, version }: Props) {
         </ul>
       </nav>
     </aside>
-  );
-}
-
-/** Static OMNIA mark: three arcs around a diamond. The living Nucleus replaces it in block 3. */
-function OrbitMark() {
-  return (
-    <svg className="orbit-mark" viewBox="0 0 40 40">
-      <circle cx="20" cy="20" r="17" className="orbit-ring" />
-      <path d="M20 3a17 17 0 0 1 14.7 8.5" className="orbit-arc" />
-      <path d="M34.7 28.5A17 17 0 0 1 20 37" className="orbit-arc" />
-      <path d="M5.3 28.5A17 17 0 0 1 5.3 11.5" className="orbit-arc" />
-      <path d="M20 13l7 7-7 7-7-7z" className="orbit-core" />
-    </svg>
   );
 }
