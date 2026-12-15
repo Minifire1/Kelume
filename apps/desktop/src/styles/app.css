@@ -2120,8 +2120,27 @@ button {
   border-top-color: var(--danger);
 }
 
-.approval::backdrop {
-  background: rgb(20 19 17 / 45%);
+.approval::backdrop,
+.palette::backdrop {
+  background: rgb(9 8 7 / 78%);
+}
+
+/* Dialogs sit on a faint glow and a dim backdrop so the living screen behind
+   never competes with what is being asked. Colour only; nothing animates. */
+.approval,
+.palette {
+  box-shadow: 0 0 0 1px rgb(255 140 77 / 8%), 0 24px 64px rgb(0 0 0 / 55%);
+}
+
+.approval[data-tier="critical"] {
+  box-shadow: 0 0 0 1px rgb(255 95 110 / 14%), 0 24px 64px rgb(0 0 0 / 55%);
+}
+
+.approval-tier {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) solid currentcolor;
+  transform: skewX(var(--slant));
 }
 
 .approval > * + * {
@@ -2281,19 +2300,6 @@ button {
 .notes-list {
   flex: 1;
   border-right: 0;
-}
-
-.search-trigger {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  color: var(--ink-muted);
-  text-align: left;
-  cursor: pointer;
-}
-
-.search-trigger:hover {
-  color: var(--ink-strong);
 }
 
 .new-conversation.quiet {
@@ -2787,10 +2793,6 @@ button {
 .palette[open] {
   display: flex;
   flex-direction: column;
-}
-
-.palette::backdrop {
-  background: rgb(20 19 17 / 45%);
 }
 
 .palette-field {

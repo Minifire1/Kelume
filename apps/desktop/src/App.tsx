@@ -238,9 +238,6 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               key="notes"
               focusOnMount={focusHeading}
               open={openNote}
-              onSearch={() => {
-                setSearching(true);
-              }}
               onAttachToChat={attachToChat}
             />
           ) : (
