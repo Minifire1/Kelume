@@ -36,6 +36,8 @@ export interface DrawContext {
   /** Beats per second while a reply is written (follows the real token rate). */
   beatHz: number;
   now: number;
+  /** 1 while the engine runs, easing to 0 as it winds down to rest, so the motion slows instead of freezing. */
+  rest: number;
 }
 
 /**
@@ -88,7 +90,7 @@ export class Nucleus {
     return state === "waking" || state === "thinking" || state === "speaking";
   }
 
-  draw({ state, cloud, dt, reduced, beatHz, now }: DrawContext): void {
+  draw({ state, cloud, dt, reduced, beatHz, now, rest }: DrawContext): void {
     const g = this.g;
     if (!g) return;
     const hue: Hue = cloud ? "cloud" : state === "fault" ? "fault" : "local";
@@ -100,7 +102,7 @@ export class Nucleus {
     // The first frame, and a still frame, start at the state's own values instead of easing toward them.
     const snap = dt === 0 || this.fresh ? 1 : 0;
     this.fresh = false;
-    this.speed += (SPEED[state] - this.speed) * Math.min(1, dt * 3 + snap);
+    this.speed += (SPEED[state] * rest - this.speed) * Math.min(1, dt * 3 + snap);
     this.t += dt * this.speed * (reduced ? 0 : 1);
     const t = this.t;
     // At dt 0 (a still frame) the glow snaps to its target instead of easing.

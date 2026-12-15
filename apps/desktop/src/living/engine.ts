@@ -14,8 +14,9 @@ import { drawThreads, makeStrands } from "./threadsDraw";
  * adds no timers of its own.
  */
 
-/** Seconds of stillness before the loop stops. */
+/** Seconds of stillness before the motion winds down, and how fast it slows to rest. */
 const CALM_SECONDS = 8;
+const REST_RATE = 2.2;
 const FIELD_W = 160;
 const FIELD_H = 100;
 /** A reply with no token rate yet pulses at this many beats a second. */
@@ -46,6 +47,9 @@ let rafId = 0;
 let lastFrame = 0;
 let calm = 0;
 let frameNo = 0;
+/** 1 = full motion, 0 = at rest. Eases down once everything is calm, and back up on the next change, so nothing freezes or starts with a jump. */
+let rest = 1;
+let windingDown = false;
 
 function stateOf(host: HTMLElement): { state: ModelState; cloud: boolean } {
   return { state: (host.dataset.state as ModelState | undefined) ?? "ready", cloud: host.dataset.cloud === "true" };
@@ -57,13 +61,14 @@ function shown(host: HTMLElement): boolean {
 
 function drawFrame(dt: number, reduced: boolean): boolean {
   const now = performance.now();
-  field.t += reduced ? 0 : dt;
+  if (dt > 0) rest += ((windingDown ? 0 : 1) - rest) * (1 - Math.exp(-dt * (windingDown ? REST_RATE : REST_RATE * 1.5)));
+  field.t += reduced ? 0 : dt * rest;
   // Frame-rate independent easing, and phases that grow by speed times time: changing the energy changes how fast they run, never where they are.
   const ease = reduced || dt === 0 ? 1 : 1 - Math.exp(-dt * 2.2);
   field.energy += (energyTarget - field.energy) * ease;
   if (!reduced) {
-    field.drift += dt * (0.05 + field.energy * 0.25);
-    field.flow += dt * (0.06 + field.energy * 0.12);
+    field.drift += dt * rest * (0.05 + field.energy * 0.25);
+    field.flow += dt * rest * (0.06 + field.energy * 0.12);
   }
   const fieldCtx = fieldCanvas?.getContext("2d");
   if (fieldCanvas && fieldCtx) drawField(fieldCtx, FIELD_W, FIELD_H, field);
@@ -81,7 +86,7 @@ function drawFrame(dt: number, reduced: boolean): boolean {
   for (const item of nuclei) {
     if (!shown(item.host)) continue;
     const { state, cloud } = stateOf(item.host);
-    item.core.draw({ state, cloud, dt, reduced, beatHz, now });
+    item.core.draw({ state, cloud, dt, reduced, beatHz, now, rest });
     if (Nucleus.animated(state)) moving = true;
   }
   return moving || Math.abs(energyTarget - field.energy) > 0.003 || energyTarget > 0.3;
@@ -92,8 +97,14 @@ function loop(now: number): void {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
   lastFrame = now;
   frameNo++;
-  if (drawFrame(dt, false)) calm = 0;
-  else if ((calm += dt) > CALM_SECONDS) stop();
+  if (drawFrame(dt, false)) {
+    calm = 0;
+    windingDown = false;
+  } else if ((calm += dt) > CALM_SECONDS) {
+    windingDown = true;
+    // Rest reached: nothing is visibly moving any more, so the loop can stop without a freeze.
+    if (rest < 0.02) stop();
+  }
 }
 
 function stop(): void {
@@ -106,6 +117,7 @@ function stop(): void {
 function wake(): void {
   if (document.hidden) return;
   calm = 0;
+  windingDown = false;
   if (motionReduced()) {
     stop();
     drawFrame(0, true);
