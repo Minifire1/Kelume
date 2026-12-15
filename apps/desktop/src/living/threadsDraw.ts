@@ -70,9 +70,14 @@ export function drawThreads(g: CanvasRenderingContext2D, W: number, H: number, s
     // Light pulses travel along a strand only while the model is thinking or speaking.
     if (f.energy > 0.5) {
       for (const phase of st.pulses) {
-        const u = (f.t * (0.06 + f.energy * 0.12) + phase) % 1;
-        const p = pts[Math.floor(u * STEPS)];
-        if (!p) continue;
+        // Between two points of the strand, so the pulse glides instead of hopping point to point.
+        const at = (((f.flow + phase) % 1) + 1) % 1 * STEPS;
+        const i = Math.min(STEPS - 1, Math.floor(at));
+        const a = pts[i];
+        const b = pts[i + 1];
+        if (!a || !b) continue;
+        const k = at - i;
+        const p: [number, number] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
         const r = 2.5 + f.energy * 2.5;
         const glow = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
         glow.addColorStop(0, rgba(col, 0.55 * f.energy));
