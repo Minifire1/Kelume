@@ -14,6 +14,16 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.2.2",
+    summary: "Smoother lights, sounds that vary a little, a notice when a reply is ready, and the right model name.",
+    notes: `- **A smoother spine.** The light that runs down a reply while it is written now travels the whole message and fades in and out, instead of jumping back to the top.
+- **Lights that keep going.** While a model is loaded, its light keeps a slow idle movement instead of coming to rest. It still stops under Reduced motion and while Kelume is hidden.
+- **Sounds that vary.** Each sound changes a little every time (pitch, brightness, timing), so they never sound identical.
+- **Reply notice.** When a reply finishes while you are on Home, Notes or Settings, a small notice appears in the corner; select it to open the chat.
+- **The right model name.** The top bar now shows the model that is writing the reply, or the one that is loaded, instead of the first installed one.
+- **Advanced.** The idle movement, sound variation and reply notice can each be switched off in **Settings › Appearance › Advanced** (folded away by default).`,
+  },
+  {
     version: "1.2.1",
     summary: "OMNIA is now Kelume, with your own colours, interface sounds, text size, zoom and a window that remembers.",
     notes: `- **A new name: Kelume.** Everything you saved comes with you. The first start moves your data folder and saved API key over to the new name. Installing this version replaces OMNIA, so you won't get two apps.

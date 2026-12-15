@@ -1828,7 +1828,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-ai"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "blake3",
  "kelume-ai",
@@ -1844,7 +1844,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-api"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "blake3",
  "chrono",
@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-app"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "kelume-ai",
  "kelume-api",
@@ -1882,7 +1882,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-chat"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "chrono",
  "kelume-ai",
@@ -1897,7 +1897,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-kernel"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "dirs",
  "regex",
@@ -1912,7 +1912,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-knowledge"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "kelume-security",
  "kelume-store",
@@ -1923,7 +1923,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-security"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "blake3",
  "kelume-store",
@@ -1935,7 +1935,7 @@ dependencies = [
 
 [[package]]
 name = "kelume-store"
-version = "1.2.1"
+version = "1.2.2"
 dependencies = [
  "rusqlite",
  "tempfile",

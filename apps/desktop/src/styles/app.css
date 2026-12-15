@@ -3426,3 +3426,85 @@ button {
   font-family: var(--font-mono);
   color: var(--ink-strong);
 }
+
+/* ---- Advanced behaviours (v1.2.2): folded by default ---- */
+
+.advanced-settings {
+  margin-top: var(--space-4);
+}
+
+.advanced-settings summary {
+  cursor: pointer;
+  color: var(--ink-body);
+}
+
+.advanced-list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.advanced-list .check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+/* ---- Reply notice (v1.2.2) ---- */
+
+.reply-notice {
+  position: fixed;
+  right: var(--space-5);
+  bottom: calc(var(--statusbar-height) + var(--space-4));
+  z-index: 20;
+  display: flex;
+  align-items: stretch;
+  max-width: 340px;
+  border: var(--border-hairline) solid var(--rule-strong);
+  border-left: var(--border-marker) solid var(--accent);
+  background: var(--surface-raised);
+  animation: notice-in var(--duration-snap) var(--ease-settle);
+}
+
+.reply-notice-open {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+.reply-notice-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-notice-close {
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+:root[data-motion="reduced"] .reply-notice {
+  animation: none;
+}

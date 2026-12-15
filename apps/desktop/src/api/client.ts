@@ -23,6 +23,7 @@ import type { ConsentMessage } from "./bindings/ConsentMessage";
 import type { ColorSet } from "./bindings/ColorSet";
 import type { Conversation } from "./bindings/Conversation";
 import type { CustomColors } from "./bindings/CustomColors";
+import type { Behaviours } from "./bindings/Behaviours";
 import type { SoundPreferences } from "./bindings/SoundPreferences";
 import type { TextSize } from "./bindings/TextSize";
 import type { KeyCheck } from "./bindings/KeyCheck";
@@ -75,6 +76,7 @@ export type {
   MotionPreference,
   ColorSet,
   CustomColors,
+  Behaviours,
   SoundPreferences,
   TextSize,
   OllamaStatus,
@@ -153,6 +155,7 @@ export const api = {
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
   setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
   setColors: (colors: CustomColors) => recorded(invoke<Preferences>("set_colors", { colors })),
+  setBehaviours: (behaviours: Behaviours) => recorded(invoke<Preferences>("set_behaviours", { behaviours })),
   setSound: (sound: SoundPreferences) => recorded(invoke<Preferences>("set_sound", { sound })),
   setTextSize: (size: TextSize) => recorded(invoke<Preferences>("set_text_size", { size })),
   /** Saves the zoom (percent) and applies it to the window. View state: not in the audit log. */

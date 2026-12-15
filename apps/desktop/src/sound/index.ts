@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { SoundPreferences } from "../api/client";
-import { SOUNDS, SoundEngine, type SoundName } from "./engine";
+import { randomVariation, SOUNDS, SoundEngine, type SoundName } from "./engine";
 
 export { SOUNDS, type SoundName };
 
@@ -34,6 +34,12 @@ const BURST = 3;
 const BURST_MS = 150;
 
 let settings: SoundPreferences = { enabled: false, volume: 0 };
+/** Settings > Appearance > Advanced: each play differs a little (v1.2.2). */
+let varied = true;
+
+export function configureSoundVariation(on: boolean): void {
+  varied = on;
+}
 let engine: SoundEngine | null = null;
 const lastPlayed = new Map<SoundName, number>();
 let recent: number[] = [];
@@ -69,7 +75,7 @@ export function playSound(name: SoundName): void {
       engine = new SoundEngine();
       engine.setVolume(settings.volume / 100);
     }
-    engine.play(name);
+    engine.play(name, varied ? randomVariation() : undefined);
   } catch {
     // No audio device, or Web Audio unavailable: sounds are a nicety, stay quiet.
   }

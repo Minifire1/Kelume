@@ -9,6 +9,7 @@ import { SearchPalette } from "./notes/SearchPalette";
 import { SettingsSection } from "./sections/SettingsSection";
 import { SECTIONS, type SectionId } from "./shell/sections";
 import { Rail } from "./shell/Rail";
+import { ReplyNotice } from "./shell/ReplyNotice";
 import { StartupError } from "./shell/StartupError";
 import { StatusBar } from "./shell/StatusBar";
 import { useCloudStatus } from "./shell/cloud";
@@ -18,7 +19,7 @@ import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/model
 import { living } from "./living/engine";
 import { useAppliedColors } from "./shell/colors";
 import { useAppliedMotion } from "./shell/motion";
-import { useInterfaceSounds, useSoundWhen } from "./sound";
+import { configureSoundVariation, useInterfaceSounds, useSoundWhen } from "./sound";
 import { useAppliedTheme } from "./shell/theme";
 import { useAppliedTextSize, useZoomKeys } from "./shell/view";
 import { TopBar } from "./shell/TopBar";
@@ -70,9 +71,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   useAppliedColors(prefs?.colors);
   useInterfaceSounds(prefs?.sound);
   useAppliedTextSize(prefs?.textSize);
+  useEffect(() => {
+    configureSoundVariation(prefs?.behaviours.soundVariation ?? true);
+  }, [prefs?.behaviours.soundVariation]);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
   const nucleusState = modelState(ollama.status, chatActivity);
+  const idleOn = (prefs?.behaviours.idleAnimation ?? true) && (nucleusState === "ready" || nucleusState === "waking");
+  useEffect(() => {
+    living.setIdle(idleOn);
+  }, [idleOn]);
   useEffect(() => {
     living.setField(fieldEnergy(nucleusState), chatActivity.cloud && chatActivity.phase !== "idle");
   }, [nucleusState, chatActivity]);
@@ -118,7 +126,22 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     if (section === "home") refreshOllama();
   }, [section, refreshOllama]);
 
+  /** The chat of a reply that finished while Chat was away (v1.2.2). */
+  const [notice, setNotice] = useState<{ id: string; title: string } | null>(null);
+  const replyNoticeOn = prefs?.behaviours.replyNotice ?? true;
+  const onReplyFinishedAway = useCallback(
+    (id: string, title: string) => {
+      if (replyNoticeOn) setNotice({ id, title });
+    },
+    [replyNoticeOn],
+  );
+  const dismissNotice = useCallback(() => {
+    setNotice(null);
+  }, []);
+
   const select = useCallback((id: SectionId, fromKeyboard: boolean) => {
+    // Arriving in Chat is what the reply notice was for.
+    if (id === "chat") setNotice(null);
     setSection(id);
     setFocusHeading(fromKeyboard);
   }, []);
@@ -223,6 +246,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           state={nucleusState}
           cloud={chatActivity.cloud && chatActivity.phase !== "idle"}
           defaultModel={prefs?.defaultModel ?? null}
+          activeModel={chatActivity.phase === "idle" ? null : (chatActivity.model ?? null)}
           onSearch={() => {
             if (boot.state === "ready") setSearching(true);
           }}
@@ -243,6 +267,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               }}
               onOpenSettings={openSettings}
               onActivity={setChatActivity}
+              onReplyFinishedAway={onReplyFinishedAway}
               onOpenNote={showNote}
               incomingNote={incomingNote}
               openRequest={chatRequest}
@@ -309,6 +334,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
             current={boot.info.appVersion}
             since={whatsNewOpen ? null : boot.prefs.lastSeenVersion}
             onClose={closeWhatsNew}
+          />
+        )}
+        {notice && section !== "chat" && (
+          <ReplyNotice
+            title={notice.title}
+            onOpen={() => {
+              openChat(notice.id);
+              setNotice(null);
+            }}
+            onDismiss={dismissNotice}
           />
         )}
         <StatusBar
