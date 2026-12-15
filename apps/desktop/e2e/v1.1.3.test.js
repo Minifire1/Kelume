@@ -1,7 +1,7 @@
 // End-to-end checks of v1.1.3 against the built app and the fake Ollama:
 // tables, checklists and highlighted code in replies, the Local badge,
 // titles that follow the topic, and searching other chats on request.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -25,7 +25,7 @@ after(async () => {
 });
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }

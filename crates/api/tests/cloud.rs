@@ -2,10 +2,10 @@
 //! the consent screen, "Try with Claude", usage and the audit trail. The
 //! fake Anthropic API records every byte it receives.
 
-use omnia_ai::MemoryStore;
-use omnia_ai::testing::{ChatScript, MockAnthropic, MockOllama};
-use omnia_api::{Api, ApiError, ApprovalAnswer, AuditFilter, CloudConfig, CloudConsent, ErrorCode, Scope, Tier};
-use omnia_kernel::{DataDir, Url};
+use kelume_ai::MemoryStore;
+use kelume_ai::testing::{ChatScript, MockAnthropic, MockOllama};
+use kelume_api::{Api, ApiError, ApprovalAnswer, AuditFilter, CloudConfig, CloudConsent, ErrorCode, Scope, Tier};
+use kelume_kernel::{DataDir, Url};
 
 const MODEL: &str = "claude-sonnet-5-5";
 const KEY: &str = MockAnthropic::KEY;
@@ -55,7 +55,7 @@ fn set_cap(api: &Api, cents: u32) {
     }
 }
 
-fn approval(err: ApiError) -> omnia_api::ApprovalRequest {
+fn approval(err: ApiError) -> kelume_api::ApprovalRequest {
     assert_eq!(err.code, ErrorCode::ApprovalRequired, "{err:?}");
     *err.approval.unwrap()
 }

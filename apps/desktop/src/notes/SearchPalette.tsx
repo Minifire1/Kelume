@@ -22,7 +22,7 @@ const RECENT_NOTES = 8;
 const SEARCH_DELAY_MS = 120;
 
 /**
- * Ctrl+K: full-text search over every note, from anywhere in OMNIA. Every
+ * Ctrl+K: full-text search over every note, from anywhere in Kelume. Every
  * word typed must appear (as a word or the start of one); titles count more
  * than text. Arrow keys move, Enter opens, Escape closes.
  */

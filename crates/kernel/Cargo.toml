@@ -1,5 +1,5 @@
 [package]
-name = "omnia-kernel"
+name = "kelume-kernel"
 description = "Foundation layer: data folder, logging and the single outbound HTTP client. Knows no domain types."
 version.workspace = true
 edition.workspace = true

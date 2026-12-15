@@ -1,14 +1,14 @@
-//! The Tauri shell for OMNIA.
+//! The Tauri shell for Kelume.
 //!
 //! Startup order: resolve the data folder, start logging, open the core.
 //! If the core cannot open (for example the database comes from a newer
-//! OMNIA), the window still opens and every command returns that error,
+//! Kelume), the window still opens and every command returns that error,
 //! so the UI can explain it instead of the app vanishing.
 
 mod commands;
 
-use omnia_api::{Api, ApiError, CloudConfig};
-use omnia_kernel::{DataDir, LogGuard, Redactor, init_logging};
+use kelume_api::{Api, ApiError, CloudConfig};
+use kelume_kernel::{DataDir, LogGuard, Redactor, init_logging};
 
 /// What the commands run against: the open core, or the reason it failed.
 pub enum Core {
@@ -115,7 +115,7 @@ pub fn run() {
             Ok(())
         })
         .run(context())
-        .expect("error while running OMNIA");
+        .expect("error while running Kelume");
 }
 
 fn context() -> tauri::Context {
@@ -129,7 +129,7 @@ fn context() -> tauri::Context {
 /// Opens the WebView2 DevTools port for the end-to-end suite (test builds only).
 #[cfg(feature = "e2e-devtools")]
 fn enable_devtools_port(context: &mut tauri::Context) {
-    let Some(port) = std::env::var("OMNIA_E2E_DEVTOOLS_PORT").ok().and_then(|p| p.parse::<u16>().ok()) else {
+    let Some(port) = std::env::var("KELUME_E2E_DEVTOOLS_PORT").ok().and_then(|p| p.parse::<u16>().ok()) else {
         return;
     };
     tracing::warn!(port, "test build: WebView2 DevTools port enabled");
@@ -148,15 +148,15 @@ fn cloud_config() -> CloudConfig {
     let mut config = CloudConfig::default();
     #[cfg(feature = "e2e-devtools")]
     {
-        let env_url = |name: &str| std::env::var(name).ok().and_then(|u| omnia_kernel::Url::parse(&u).ok());
-        if let Some(url) = env_url("OMNIA_E2E_ANTHROPIC_URL") {
+        let env_url = |name: &str| std::env::var(name).ok().and_then(|u| kelume_kernel::Url::parse(&u).ok());
+        if let Some(url) = env_url("KELUME_E2E_ANTHROPIC_URL") {
             tracing::warn!(%url, "test build: cloud requests go to a fake API");
             config = CloudConfig::in_memory(url);
         }
         // A test build never asks the real GitHub: without a fake, the
         // update check goes to a closed port on this PC and fails.
-        let releases = env_url("OMNIA_E2E_RELEASES_URL")
-            .unwrap_or_else(|| omnia_kernel::Url::parse("http://127.0.0.1:9").expect("valid"));
+        let releases = env_url("KELUME_E2E_RELEASES_URL")
+            .unwrap_or_else(|| kelume_kernel::Url::parse("http://127.0.0.1:9").expect("valid"));
         tracing::warn!(url = %releases, "test build: the update check goes to a fake GitHub");
         config = config.with_releases(releases);
     }
@@ -175,10 +175,13 @@ fn start_core() -> (Core, Option<LogGuard>) {
     let guard = match init_logging(&data_dir.logs_dir(), Redactor::default()) {
         Ok(guard) => Some(guard),
         Err(err) => {
-            eprintln!("OMNIA: logging disabled: {err}");
+            eprintln!("Kelume: logging disabled: {err}");
             None
         }
     };
     tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.root().display(), "starting");
+    if let Some(old) = data_dir.moved_from() {
+        tracing::info!(from = %old.display(), "moved the data folder over from the old OMNIA name");
+    }
     (Core::open(data_dir), guard)
 }

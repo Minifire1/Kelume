@@ -1,14 +1,14 @@
-// Launches OMNIA and attaches Playwright to its WebView2 window over the
+// Launches Kelume and attaches Playwright to its WebView2 window over the
 // Chrome DevTools Protocol. Windows only. The executable must be a test build
 // (cargo feature `e2e-devtools`), which opens the DevTools port named in
-// OMNIA_E2E_DEVTOOLS_PORT; the shipped app never does.
+// KELUME_E2E_DEVTOOLS_PORT; the shipped app never does.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 
 import { chromium } from "playwright-core";
 
-export const EXE = process.env.OMNIA_E2E_EXE ?? "";
+export const EXE = process.env.KELUME_E2E_EXE ?? "";
 
 async function freePort() {
   return new Promise((resolve, reject) => {
@@ -24,10 +24,10 @@ async function freePort() {
 }
 
 /** WebView2 keeps its browser processes per app identifier. */
-const WEBVIEW_DATA_MARKER = "dev.omnia.workspace";
+const WEBVIEW_DATA_MARKER = "app.kelume.desktop";
 
-/** How many WebView2 processes still belong to OMNIA (they lock its profile). */
-function omniaWebviewProcesses() {
+/** How many WebView2 processes still belong to Kelume (they lock its profile). */
+function kelumeWebviewProcesses() {
   const script =
     "@(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'msedgewebview2.exe' -and " +
     `$_.CommandLine -like '*${WEBVIEW_DATA_MARKER}*' }).Count`;
@@ -54,20 +54,20 @@ async function waitFor(check, timeoutMs, what) {
 }
 
 /**
- * Starts OMNIA. `dataDir` sets OMNIA_DATA_DIR; pass null to use the real
+ * Starts Kelume. `dataDir` sets KELUME_DATA_DIR; pass null to use the real
  * default location. `extraEnv` adds variables, such as the fake Anthropic
  * API's address. Returns the page plus the time until the first screen
  * showed. On a new data folder that is the welcome page: it is passed with
- * "Start using OMNIA" unless `keepWelcome` is set. Since v1.2 the app opens
+ * "Start using Kelume" unless `keepWelcome` is set. Since v1.2 the app opens
  * on Home; the suites written before that start in Chat, so unless
  * `landOnHome` is set the harness opens Chat once the shell is up.
  */
 export async function launch(dataDir, extraEnv = {}, { keepWelcome = false, landOnHome = false } = {}) {
-  if (!EXE) throw new Error("set OMNIA_E2E_EXE to the omnia.exe to test");
+  if (!EXE) throw new Error("set KELUME_E2E_EXE to the kelume.exe to test");
   const port = await freePort();
-  const env = { ...process.env, ...extraEnv, OMNIA_E2E_DEVTOOLS_PORT: String(port) };
-  if (dataDir === null) delete env.OMNIA_DATA_DIR;
-  else env.OMNIA_DATA_DIR = dataDir;
+  const env = { ...process.env, ...extraEnv, KELUME_E2E_DEVTOOLS_PORT: String(port) };
+  if (dataDir === null) delete env.KELUME_DATA_DIR;
+  else env.KELUME_DATA_DIR = dataDir;
 
   const startedAt = performance.now();
   const child = spawn(EXE, [], { env, stdio: ["ignore", "ignore", "pipe"] });
@@ -100,7 +100,7 @@ export async function launch(dataDir, extraEnv = {}, { keepWelcome = false, land
       }
     }
     await exited;
-    await waitFor(() => omniaWebviewProcesses() === 0, 15_000, "WebView2 processes to exit");
+    await waitFor(() => kelumeWebviewProcesses() === 0, 15_000, "WebView2 processes to exit");
   }
 
   try {
@@ -108,7 +108,7 @@ export async function launch(dataDir, extraEnv = {}, { keepWelcome = false, land
     await waitFor(
       async () => {
         if (exitCode !== undefined) {
-          throw new AppExited(`omnia.exe exited early with code ${exitCode}. stderr:\n${stderr.trim() || "(empty)"}`);
+          throw new AppExited(`kelume.exe exited early with code ${exitCode}. stderr:\n${stderr.trim() || "(empty)"}`);
         }
         return (await fetch(`${endpoint}/json/version`)).ok;
       },
@@ -119,13 +119,13 @@ export async function launch(dataDir, extraEnv = {}, { keepWelcome = false, land
     const page = await waitFor(
       () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes("tauri.localhost")),
       15_000,
-      "the OMNIA page",
+      "the Kelume page",
     );
     await page.waitForSelector("nav[aria-label='Sections'], main.welcome, main.fatal", { timeout: 15_000 });
     const startupMs = performance.now() - startedAt;
     const welcomed = (await page.locator("main.welcome").count()) > 0;
     if (!keepWelcome && welcomed) {
-      await page.getByRole("button", { name: "Start using OMNIA" }).click();
+      await page.getByRole("button", { name: "Start using Kelume" }).click();
       await page.waitForSelector("nav[aria-label='Sections']", { timeout: 15_000 });
     } else if (!welcomed && !landOnHome && (await page.locator("main.fatal").count()) === 0) {
       await page.waitForSelector("#home-heading", { timeout: 15_000 });

@@ -2,10 +2,10 @@
 //! and the reply length, for local models and with Claude, where each of
 //! them goes through the same consent screen and monthly cap as a send.
 
-use omnia_ai::MemoryStore;
-use omnia_ai::testing::{ChatScript, CloudScript, MockAnthropic, MockOllama};
-use omnia_api::{Api, ApiError, ApprovalAnswer, CloudConfig, CloudConsent, ErrorCode, ReplyLength, Scope};
-use omnia_kernel::DataDir;
+use kelume_ai::MemoryStore;
+use kelume_ai::testing::{ChatScript, CloudScript, MockAnthropic, MockOllama};
+use kelume_api::{Api, ApiError, ApprovalAnswer, CloudConfig, CloudConsent, ErrorCode, ReplyLength, Scope};
+use kelume_kernel::DataDir;
 
 const MODEL: &str = "claude-sonnet-5-5";
 
@@ -68,12 +68,12 @@ async fn the_reply_length_is_a_recorded_setting_and_shapes_the_consent_screen() 
 
     assert_eq!(f.api.set_reply_length(ReplyLength::Short).unwrap().reply_length, ReplyLength::Short);
     let (_, short) = consent(ask().await.unwrap_err());
-    assert_eq!(short.instruction.as_deref(), omnia_ai::ReplyLength::Short.instruction());
+    assert_eq!(short.instruction.as_deref(), kelume_ai::ReplyLength::Short.instruction());
     assert_eq!(short.max_output_tokens, 8_000);
     assert!(short.body.contains("\"system\""), "the instruction is part of the bytes shown");
     assert!(short.cost_high_nano_usd < normal.cost_high_nano_usd, "a shorter limit lowers the worst case");
 
-    let rows = f.api.audit_log(omnia_api::AuditFilter::default()).unwrap().entries;
+    let rows = f.api.audit_log(kelume_api::AuditFilter::default()).unwrap().entries;
     assert!(rows.iter().any(|e| e.action == "settings.write" && e.resource == "chat.reply_length"));
 }
 
@@ -87,7 +87,7 @@ async fn continuing_a_cut_off_cloud_reply_asks_first_and_adds_to_the_same_reply(
     let (id, shown) = consent(f.api.continue_reply(&conversation, &[], |_| {}).await.unwrap_err());
     assert_eq!(f.cloud.message_requests().len(), 1, "asking sends nothing");
     let last = shown.messages.last().unwrap();
-    assert_eq!((last.id.as_deref(), last.text.as_str()), (None, omnia_chat::CONTINUE_PROMPT));
+    assert_eq!((last.id.as_deref(), last.text.as_str()), (None, kelume_chat::CONTINUE_PROMPT));
     assert_eq!(shown.messages[1].text, "Tides come from ");
 
     f.allow(&id);
@@ -153,7 +153,7 @@ async fn local_actions_need_no_consent() {
 
     let mine = f.api.messages(&conversation).unwrap()[0].id.clone();
     let edited = f.api.edit_message(&conversation, &mine, "Short story", &[], |_| {}).await.unwrap();
-    assert_eq!(edited.status, omnia_api::MessageStatus::Complete);
+    assert_eq!(edited.status, kelume_api::MessageStatus::Complete);
     let reply_id = edited.id.clone();
     let err = f.api.edit_message(&conversation, &reply_id, "Not mine", &[], |_| {}).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidInput, "a reply cannot be edited");

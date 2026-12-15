@@ -7,7 +7,7 @@ V1 is a Windows desktop app that does three things well: chat with a local Ollam
 cloud provider, keep local Markdown notes with full-text search, and enforce a basic permission
 model so nothing leaves the PC without a per-request approval that shows exactly what will be sent.
 
-It proves the three ideas the rest of OMNIA depends on: **local-first AI**, **explicit consent
+It proves the three ideas the rest of Kelume depends on: **local-first AI**, **explicit consent
 before data leaves the PC**, and **permissions enforced in the Rust core rather than the UI**.
 
 ## In V1
@@ -76,6 +76,6 @@ A milestone is done only when all of these hold on its merge commit:
 | Where the API key lives | Windows Credential Manager |
 | Code signing | Unsigned for V1; SmartScreen will warn |
 | Encryption at rest | Not in V1 |
-| Linking an existing notes folder | Not in V1; OMNIA's data folder only |
+| Linking an existing notes folder | Not in V1; Kelume's data folder only |
 | Spending cap | Yes, one monthly cap |
 | Target date | None yet |

@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "OMNIA",
-  "mainBinaryName": "omnia",
+  "productName": "Kelume",
+  "mainBinaryName": "kelume",
   "version": "../package.json",
-  "identifier": "dev.omnia.workspace",
+  "identifier": "app.kelume.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "OMNIA",
+        "title": "Kelume",
         "width": 1200,
         "height": 780,
         "minWidth": 880,
@@ -54,11 +54,15 @@
     "active": true,
     "targets": ["msi"],
     "category": "Productivity",
+    "publisher": "Kelume",
     "shortDescription": "A local-first AI workspace",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "wix": { "language": "en-US" }
+      "wix": {
+        "language": "en-US",
+        "upgradeCode": "0614106e-e288-5a38-b1ef-0d6608006348"
+      }
     }
   }
 }

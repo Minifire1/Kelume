@@ -2,9 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use omnia_knowledge::{NEW_RESOURCE, NotesError, TRASH_RESOURCE, export_text, file_stem, folder_dir_name};
-use omnia_security::{Action, Request, Subject as Actor, iso_utc};
-use omnia_store::{FolderRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow};
+use kelume_knowledge::{NEW_RESOURCE, NotesError, TRASH_RESOURCE, export_text, file_stem, folder_dir_name};
+use kelume_security::{Action, Request, Subject as Actor, iso_utc};
+use kelume_store::{FolderRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -217,12 +217,12 @@ impl From<NotesError> for ApiError {
 }
 
 fn io_error(err: std::io::Error) -> ApiError {
-    omnia_security::SecurityError::from(err).into()
+    kelume_security::SecurityError::from(err).into()
 }
 
 impl Api {
     /// `note.write` for the user: ordinary, so it is allowed and recorded.
-    fn note_write(&self, resource: &str) -> Result<omnia_security::Permit, ApiError> {
+    fn note_write(&self, resource: &str) -> Result<kelume_security::Permit, ApiError> {
         Ok(self.security.authorize(Request::new(Actor::User, Action::NoteWrite, resource))?)
     }
 
@@ -369,7 +369,7 @@ impl Api {
     pub fn export_note(&self, note_id: &str) -> Result<NotesExport, ApiError> {
         let note = self.notes.note(note_id)?;
         self.security.authorize(Request::new(Actor::User, Action::DataExport, NOTES_EXPORT_RESOURCE).summary(
-            format!("Save the note \u{201c}{}\u{201d} as a Markdown file in OMNIA's data folder.", note.title),
+            format!("Save the note \u{201c}{}\u{201d} as a Markdown file in Kelume's data folder.", note.title),
         ))?;
         let dir = self.data_dir.exports_dir();
         std::fs::create_dir_all(&dir).map_err(io_error)?;
@@ -385,10 +385,10 @@ impl Api {
     pub fn export_notes(&self, folder_id: Option<&str>) -> Result<NotesExport, ApiError> {
         let summary = match folder_id {
             Some(id) => format!(
-                "Save the folder \u{201c}{}\u{201d} and every note in it as Markdown files in OMNIA's data folder.",
+                "Save the folder \u{201c}{}\u{201d} and every note in it as Markdown files in Kelume's data folder.",
                 self.notes.folder(id)?.name
             ),
-            None => "Save every note as a Markdown file in a new folder in OMNIA's data folder.".to_owned(),
+            None => "Save every note as a Markdown file in a new folder in Kelume's data folder.".to_owned(),
         };
         self.security
             .authorize(Request::new(Actor::User, Action::DataExport, NOTES_EXPORT_RESOURCE).summary(summary))?;

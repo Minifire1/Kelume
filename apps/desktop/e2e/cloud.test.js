@@ -2,7 +2,7 @@
 // with the fake Ollama server and the fake Anthropic API in
 // mock-anthropic.js, which records every byte it receives. A real request to
 // Anthropic is checked by hand: see docs/verification/m3.md.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -31,7 +31,7 @@ after(async () => {
 });
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -44,7 +44,7 @@ async function send(page, text) {
   await page.keyboard.press("Enter");
 }
 
-/** Points OMNIA at the fake Ollama, saves the test key and sets a $5 cap. */
+/** Points Kelume at the fake Ollama, saves the test key and sets a $5 cap. */
 async function setUp(page) {
   await page.getByRole("button", { name: /Settings/ }).click();
   await page.getByRole("textbox", { name: "Ollama address" }).fill(ollama.url);
@@ -72,7 +72,7 @@ describe("M3 cloud models", () => {
   it("escalates a failed local reply to Claude only as approved, byte for byte, and records it", async () => {
     const dataDir = freshDataDir();
     const planted = "PLANTED-PRIVATE-NOTE-41c7";
-    const app = await launch(dataDir, { OMNIA_E2E_ANTHROPIC_URL: anthropic.url });
+    const app = await launch(dataDir, { KELUME_E2E_ANTHROPIC_URL: anthropic.url });
     try {
       const { page } = app;
       await setUp(page);
@@ -134,7 +134,7 @@ describe("M3 cloud models", () => {
 
     // The trail: every proposal, edit, approval and denial; one usage row;
     // the key nowhere in the logs or the database.
-    const db = new DatabaseSync(join(dataDir, "omnia.db"), { readOnly: true });
+    const db = new DatabaseSync(join(dataDir, "kelume.db"), { readOnly: true });
     try {
       const trail = db
         .prepare("SELECT decision, reason FROM audit_log WHERE action = 'provider.send' AND resource = 'anthropic' ORDER BY seq")
@@ -158,7 +158,7 @@ describe("M3 cloud models", () => {
     } finally {
       db.close();
     }
-    const database = readFileSync(join(dataDir, "omnia.db"));
+    const database = readFileSync(join(dataDir, "kelume.db"));
     assert.ok(!database.includes(TEST_KEY), "the key is not in the database");
     for (const file of readdirSync(join(dataDir, "logs"))) {
       const text = readFileSync(join(dataDir, "logs", file), "utf8");
@@ -169,7 +169,7 @@ describe("M3 cloud models", () => {
 
   it("blocks cloud requests over the cap while local chat keeps working", async () => {
     const dataDir = freshDataDir();
-    const app = await launch(dataDir, { OMNIA_E2E_ANTHROPIC_URL: anthropic.url });
+    const app = await launch(dataDir, { KELUME_E2E_ANTHROPIC_URL: anthropic.url });
     try {
       const { page } = app;
       await setUp(page);

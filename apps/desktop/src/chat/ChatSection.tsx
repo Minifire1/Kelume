@@ -639,7 +639,7 @@ export function ChatSection({
             )}
             {blockedReason === null && choice?.provider === "anthropic" && (
               <p className="hint">
-                Replies come from {cloudLabel}, at Anthropic, outside this PC. Before each message OMNIA shows exactly
+                Replies come from {cloudLabel}, at Anthropic, outside this PC. Before each message Kelume shows exactly
                 what would be sent and what it may cost, and sends nothing until you allow it.
               </p>
             )}

@@ -3,7 +3,7 @@
 // (against the fake Ollama), a reply saved as a note, the full export ZIP,
 // diagnostics, and an axe accessibility scan of every main screen in both
 // themes inside the real WebView2.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -27,7 +27,7 @@ const created = [];
 let ollama;
 
 function tempDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return dir;
 }
@@ -121,9 +121,9 @@ describe("M5 integration", () => {
     let app = await launch(dataDir, {}, { keepWelcome: true });
     try {
       const { page } = app;
-      await page.getByRole("heading", { level: 1, name: "Welcome to OMNIA" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: "Welcome to Kelume" }).waitFor();
       await axe(page, "welcome");
-      await page.getByRole("button", { name: "Start using OMNIA" }).click();
+      await page.getByRole("button", { name: "Start using Kelume" }).click();
       await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
     } finally {
       await app.close();
@@ -169,7 +169,7 @@ describe("M5 integration", () => {
       await app.close();
     }
 
-    const db = new DatabaseSync(join(dataDir, "omnia.db"), { readOnly: true });
+    const db = new DatabaseSync(join(dataDir, "kelume.db"), { readOnly: true });
     try {
       const notes = db.prepare("SELECT title, body FROM notes ORDER BY num").all();
       assert.deepEqual(
@@ -204,13 +204,13 @@ describe("M5 integration", () => {
       const zip = await savedPath(page, "Export");
       assert.ok(zip.startsWith(join(dataDir, "exports")), zip);
       const out = unzip(zip);
-      for (const name of ["README.txt", "manifest.json", "omnia.db", "audit-log.csv"]) {
+      for (const name of ["README.txt", "manifest.json", "kelume.db", "audit-log.csv"]) {
         assert.ok(existsSync(join(out, name)), `${name} missing from the export: ${readdirSync(out).join(", ")}`);
       }
       assert.match(readFileSync(join(out, "notes", "Export me.md"), "utf8"), new RegExp(planted));
       const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
       assert.equal(manifest.format, "omnia-export-v1");
-      const copy = new DatabaseSync(join(out, "omnia.db"), { readOnly: true });
+      const copy = new DatabaseSync(join(out, "kelume.db"), { readOnly: true });
       try {
         assert.equal(copy.prepare("SELECT count(*) AS n FROM notes").get().n, 1);
       } finally {

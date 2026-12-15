@@ -1,7 +1,7 @@
 //! Thin Tauri wrappers: each command forwards to one `Api` method.
 //! Keep logic out of here so it stays testable without a webview.
 
-use omnia_api::{
+use kelume_api::{
     ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, ChatEvent, CloudStatus,
     CloudUsage, Conversation, CustomColors, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message,
     MotionPreference, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences,

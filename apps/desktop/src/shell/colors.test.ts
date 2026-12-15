@@ -29,7 +29,7 @@ describe("custom colours", () => {
     applyColors(noCustomColors(), "dark");
   });
 
-  it("knows OMNIA's own colours as tokens.css has them", () => {
+  it("knows Kelume's own colours as tokens.css has them", () => {
     const dark = block(':root[data-theme="dark"]');
     const light = block(':root[data-theme="light"]');
     for (const [mode, css] of [

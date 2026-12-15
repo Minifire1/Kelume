@@ -14,7 +14,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use omnia_kernel::{Egress, Url};
+use kelume_kernel::{Egress, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -50,7 +50,7 @@ pub struct Prices {
     pub cache_read: i64,
 }
 
-/// A Claude model OMNIA offers, with its prices.
+/// A Claude model Kelume offers, with its prices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CloudModel {
     pub id: &'static str,
@@ -126,7 +126,7 @@ pub struct PreparedRequest {
     pub body: String,
     /// BLAKE3 of `body`, hex.
     pub hash: String,
-    /// OMNIA's own estimate of the prompt's size. The exact count would
+    /// Kelume's own estimate of the prompt's size. The exact count would
     /// need the text to be sent to Anthropic first, which consent forbids.
     pub estimated_input_tokens: u64,
     /// The `max_tokens` the body asks for.
@@ -335,7 +335,7 @@ async fn status_error(mut response: reqwest::Response) -> AiError {
     let detail = serde_json::from_slice::<ErrorBody>(&body).ok().map(|b| b.error);
     if status.is_redirection() {
         return AiError::CloudError {
-            message: format!("the API redirected the request (HTTP {status}), which OMNIA never follows"),
+            message: format!("the API redirected the request (HTTP {status}), which Kelume never follows"),
         };
     }
     classify(

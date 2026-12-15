@@ -1,7 +1,7 @@
 // End-to-end checks of the M2 acceptance criteria against the built app:
 // approvals, standing permissions and revoking them, the audit log viewer
 // and export, and tamper detection on the next start.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -17,7 +17,7 @@ const created = [];
 let ollama;
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -133,7 +133,7 @@ describe("M2 permissions and audit", () => {
     assert.match(csv, /permission\.grant/);
     assert.ok(!csv.includes(planted), "the export contains conversation text");
 
-    const db = new DatabaseSync(join(dataDir, "omnia.db"), { readOnly: true });
+    const db = new DatabaseSync(join(dataDir, "kelume.db"), { readOnly: true });
     try {
       const rows = db.prepare("SELECT action, decision, reason FROM audit_log ORDER BY seq").all();
       const deletes = rows.filter((r) => r.action === "conversation.delete").map((r) => `${r.decision}: ${r.reason}`);
@@ -192,8 +192,8 @@ describe("M2 permissions and audit", () => {
       await app.close();
     }
 
-    // Someone edits the database with another tool while OMNIA is closed.
-    const db = new DatabaseSync(join(dataDir, "omnia.db"));
+    // Someone edits the database with another tool while Kelume is closed.
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
     db.exec("DROP TRIGGER audit_log_no_update; UPDATE audit_log SET decision = 'deny' WHERE seq = 1;");
     db.close();
 

@@ -1,5 +1,5 @@
 [package]
-name = "omnia-store"
+name = "kelume-store"
 description = "Platform layer: the only owner of the SQLite database, its migrations and its connection."
 version.workspace = true
 edition.workspace = true

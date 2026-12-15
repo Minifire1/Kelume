@@ -113,7 +113,7 @@ export function AuditLog({ chain, onChainChecked }: Props) {
       <h2 className="group-title">Audit log</h2>
       <p className="hint">
         Every permission decision, newest first. Entries hold names and ids only, never message text. Each entry carries
-        a hash of the one before it, so changes made outside OMNIA are detected.
+        a hash of the one before it, so changes made outside Kelume are detected.
       </p>
 
       <div className="audit-chain mono" data-intact={chain.intact} role={chain.intact ? undefined : "alert"}>

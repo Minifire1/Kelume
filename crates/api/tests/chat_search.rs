@@ -2,10 +2,10 @@
 //! they ask, locally and under cloud consent, and titles that follow the
 //! topic.
 
-use omnia_ai::MemoryStore;
-use omnia_ai::testing::{ChatScript, MockAnthropic, MockOllama};
-use omnia_api::{Api, ApiError, ApprovalAnswer, AttachmentKind, AuditFilter, CloudConfig, ErrorCode, Scope};
-use omnia_kernel::DataDir;
+use kelume_ai::MemoryStore;
+use kelume_ai::testing::{ChatScript, MockAnthropic, MockOllama};
+use kelume_api::{Api, ApiError, ApprovalAnswer, AttachmentKind, AuditFilter, CloudConfig, ErrorCode, Scope};
+use kelume_kernel::DataDir;
 
 const MODEL: &str = "claude-sonnet-5-5";
 

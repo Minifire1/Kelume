@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use omnia_security::{
+use kelume_security::{
     Action, Answer, ChainProblem, ONCE_TTL_MS, REQUEST_TTL_MS, Request, Scope, Security, SecurityError, Subject, Tier,
 };
-use omnia_store::{AuditQuery, Store};
+use kelume_store::{AuditQuery, Store};
 
 struct Fixture {
     store: Arc<Store>,
@@ -27,7 +27,7 @@ impl Fixture {
     fn advance(&self, ms: i64) {
         self.now.fetch_add(ms, Ordering::SeqCst);
     }
-    fn rows(&self) -> Vec<omnia_store::AuditRow> {
+    fn rows(&self) -> Vec<kelume_store::AuditRow> {
         let mut rows = self.store.audit_rows(&AuditQuery { limit: 1000, ..Default::default() }).unwrap();
         rows.reverse();
         rows
@@ -37,7 +37,7 @@ impl Fixture {
         (r.action, r.resource, r.decision, r.reason)
     }
     /// Asks, expecting an approval request back.
-    fn ask(&self, request: Request) -> omnia_security::ApprovalRequest {
+    fn ask(&self, request: Request) -> kelume_security::ApprovalRequest {
         match self.security.authorize(request) {
             Err(SecurityError::NeedsApproval(r)) => *r,
             other => panic!("expected an approval request, got {other:?}"),
@@ -173,7 +173,7 @@ fn a_standing_grant_never_covers_a_critical_action() {
     // Even a grant written straight into the database (not through answer())
     // does not let a critical action through.
     f.store
-        .insert_grant(&omnia_store::GrantRow {
+        .insert_grant(&kelume_store::GrantRow {
             id: "forged".into(),
             subject: "user".into(),
             action: "provider.send".into(),
@@ -193,7 +193,7 @@ fn expired_grants_and_requests_do_not_count() {
     let f = fixture();
     let now = f.security.now_ms();
     f.store
-        .insert_grant(&omnia_store::GrantRow {
+        .insert_grant(&kelume_store::GrantRow {
             id: "short".into(),
             subject: "user".into(),
             action: "data.export".into(),
@@ -231,10 +231,10 @@ fn summaries_never_reach_the_audit_log() {
     f.security.authorize(delete("c1")).unwrap();
     let mut csv = Vec::new();
     let permit = {
-        let r = f.ask(Request::new(Subject::User, Action::DataExport, omnia_security::AUDIT_LOG_RESOURCE));
+        let r = f.ask(Request::new(Subject::User, Action::DataExport, kelume_security::AUDIT_LOG_RESOURCE));
         f.security.answer(&r.id, Answer::Allow(Scope::Once)).unwrap();
         f.security
-            .authorize(Request::new(Subject::User, Action::DataExport, omnia_security::AUDIT_LOG_RESOURCE))
+            .authorize(Request::new(Subject::User, Action::DataExport, kelume_security::AUDIT_LOG_RESOURCE))
             .unwrap()
     };
     let rows = f.security.export_audit_csv(&permit, &mut csv).unwrap();

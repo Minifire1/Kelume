@@ -1,5 +1,5 @@
 // A fake Anthropic Messages API for the end-to-end suite. The test build of
-// OMNIA is pointed at it with OMNIA_E2E_ANTHROPIC_URL (a localhost address;
+// Kelume is pointed at it with KELUME_E2E_ANTHROPIC_URL (a localhost address;
 // the shipped app only ever talks to api.anthropic.com). It records every
 // request byte for byte, so a test can compare what was sent with what the
 // consent screen showed.

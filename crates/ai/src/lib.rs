@@ -1,7 +1,7 @@
 //! Engine layer: talks to model providers.
 //!
 //! Two providers: the local Ollama server (M1) and Anthropic's API (M3).
-//! Every request goes through the kernel's [`omnia_kernel::Egress`] client,
+//! Every request goes through the kernel's [`kelume_kernel::Egress`] client,
 //! which only reaches this PC and api.anthropic.com. This crate never stores
 //! anything but the API key (in Windows Credential Manager) and never logs
 //! prompt or reply text.

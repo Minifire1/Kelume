@@ -3,8 +3,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use omnia_api::{Api, AuditFilter, CloudConfig, RELEASES_REPO};
-use omnia_kernel::{DataDir, Url};
+use kelume_api::{Api, AuditFilter, CloudConfig, RELEASES_REPO};
+use kelume_kernel::{DataDir, Url};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -84,7 +84,7 @@ async fn tells_when_a_newer_release_is_out() {
     assert_eq!(sent.len(), 1);
     let head = sent[0].to_ascii_lowercase();
     assert!(head.starts_with(&format!("get /repos/{}/releases/latest ", RELEASES_REPO.to_ascii_lowercase())), "{head}");
-    assert!(head.contains("\r\nuser-agent: omnia\r\n"), "{head}");
+    assert!(head.contains("\r\nuser-agent: kelume\r\n"), "{head}");
     assert!(!head.contains("authorization") && !head.contains("cookie") && !head.contains("1.1.4"), "{head}");
 
     // Within the recheck window the automatic check reuses the answer;
@@ -181,7 +181,7 @@ async fn upgrading_from_before_1_1_4_shows_whats_new() {
     // 1.1.3 closed the welcome screen but never recorded a version.
     let dir = DataDir::at(tmp.path());
     dir.ensure().unwrap();
-    let store = omnia_store::Store::open(&dir.database_path()).unwrap();
+    let store = kelume_store::Store::open(&dir.database_path()).unwrap();
     store.set_setting("app.welcome_done", "1").unwrap();
     drop(store);
     let prefs = open(tmp.path(), "1.1.4", &github).preferences().unwrap();

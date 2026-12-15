@@ -1,5 +1,5 @@
 [package]
-name = "omnia-ai"
+name = "kelume-ai"
 description = "Engine layer: model providers. The local Ollama server (M1) and Anthropic's API (M3)."
 version.workspace = true
 edition.workspace = true
@@ -13,7 +13,7 @@ test-support = ["tokio/net", "tokio/io-util", "tokio/rt"]
 [dependencies]
 # Digest of an approved cloud payload; the same hash the audit chain uses.
 blake3.workspace = true
-omnia-kernel.workspace = true
+kelume-kernel.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -26,7 +26,7 @@ tracing.workspace = true
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
 
 [dev-dependencies]
-omnia-ai = { workspace = true, features = ["test-support"] }
+kelume-ai = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

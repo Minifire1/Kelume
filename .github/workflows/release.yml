@@ -34,7 +34,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build the .msi installer
-        run: pnpm --filter @omnia/desktop tauri build --ci
+        run: pnpm --filter @kelume/desktop tauri build --ci
 
       - name: Attach the installer and its checksum to the release
         shell: pwsh

@@ -1,11 +1,11 @@
 {
-  "name": "omnia-monorepo",
+  "name": "kelume-monorepo",
   "private": true,
   "packageManager": "pnpm@10.33.0",
   "engines": { "node": ">=22.13" },
   "scripts": {
-    "dev": "pnpm --filter @omnia/desktop tauri dev",
-    "build": "pnpm --filter @omnia/desktop tauri build",
-    "check": "pnpm --filter @omnia/desktop check"
+    "dev": "pnpm --filter @kelume/desktop tauri dev",
+    "build": "pnpm --filter @kelume/desktop tauri build",
+    "check": "pnpm --filter @kelume/desktop check"
   }
 }

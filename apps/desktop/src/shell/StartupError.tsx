@@ -1,8 +1,8 @@
 import type { UiError } from "../api/client";
 
 const TITLES: Partial<Record<UiError["code"], string>> = {
-  schema_too_new: "This data was saved by a newer OMNIA",
-  data_folder: "OMNIA can't use its data folder",
+  schema_too_new: "This data was saved by a newer Kelume",
+  data_folder: "Kelume can't use its data folder",
 };
 
 export function StartupError({ error }: { error: UiError }) {
@@ -10,7 +10,7 @@ export function StartupError({ error }: { error: UiError }) {
     <main className="fatal" aria-labelledby="fatal-heading">
       <span className="label">Startup stopped</span>
       <h1 id="fatal-heading" className="section-heading">
-        {TITLES[error.code] ?? "OMNIA couldn't start"}
+        {TITLES[error.code] ?? "Kelume couldn't start"}
       </h1>
       <p className="fatal-message" role="alert">
         {error.message}

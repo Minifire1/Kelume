@@ -24,7 +24,7 @@ describe("welcome", () => {
     const user = userEvent.setup();
     render(<App initialSection="chat" />);
 
-    const heading = await screen.findByRole("heading", { level: 1, name: "Welcome to OMNIA" });
+    const heading = await screen.findByRole("heading", { level: 1, name: "Welcome to Kelume" });
     expect(heading).toHaveFocus();
     expect(screen.queryByRole("navigation", { name: "Sections" })).not.toBeInTheDocument();
     expect(await screen.findByText(/Ollama is not running/)).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("welcome", () => {
       expect(document.documentElement.dataset.theme).toBe("dark");
     });
 
-    await user.click(screen.getByRole("button", { name: "Start using OMNIA" }));
+    await user.click(screen.getByRole("button", { name: "Start using Kelume" }));
     expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toHaveFocus();
     expect(core.calls.filter((c) => c.cmd === "finish_welcome")).toHaveLength(1);
     expect(core.audit().some((e) => e.resource === "app.welcome_done")).toBe(true);

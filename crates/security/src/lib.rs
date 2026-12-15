@@ -17,7 +17,7 @@ pub mod policy;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use omnia_store::{AuditQuery, AuditRow, GrantRow, NewAuditRow, Store, StoreError};
+use kelume_store::{AuditQuery, AuditRow, GrantRow, NewAuditRow, Store, StoreError};
 
 pub use chain::{ChainProblem, ChainStatus, iso_utc};
 pub use policy::{Action, Rule, Scope, Subject, Tier};
@@ -369,7 +369,7 @@ impl Security {
         Ok(self.store.audit_actions()?)
     }
 
-    /// The result of the last chain check (made when OMNIA started, or by
+    /// The result of the last chain check (made when Kelume started, or by
     /// [`Self::verify_chain`]).
     pub fn chain_status(&self) -> ChainStatus {
         lock(&self.chain).clone()
@@ -475,7 +475,7 @@ impl Security {
 
 /// The resource name for exporting the audit log.
 pub const AUDIT_LOG_RESOURCE: &str = "audit_log";
-/// The resource of a full export of everything OMNIA holds (M5).
+/// The resource of a full export of everything Kelume holds (M5).
 pub const ALL_DATA_RESOURCE: &str = "all";
 /// The resource of a diagnostic report with the log files (M5).
 pub const DIAGNOSTICS_RESOURCE: &str = "diagnostics";

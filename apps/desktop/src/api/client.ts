@@ -126,7 +126,7 @@ export function toUiError(error: unknown): UiError {
 }
 
 /** Fired after any command that can add an audit row, so open views refresh. */
-export const AUDIT_CHANGED = "omnia:audit-changed";
+export const AUDIT_CHANGED = "kelume:audit-changed";
 
 /** Runs a command that may record a decision, then tells open views. */
 async function recorded<T>(run: Promise<T>): Promise<T> {
@@ -159,7 +159,7 @@ export const api = {
   /** Turns the automatic update check on or off; Check now works either way. */
   setUpdateCheck: (enabled: boolean) => recorded(invoke<Preferences>("set_update_check", { enabled })),
   /**
-   * Whether a newer OMNIA is out. Without `force` it sends nothing while the
+   * Whether a newer Kelume is out. Without `force` it sends nothing while the
    * check is off and reuses a recent answer; with it, GitHub is always asked.
    * A failed check resolves with `error` set.
    */

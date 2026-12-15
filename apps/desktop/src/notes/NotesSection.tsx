@@ -253,7 +253,7 @@ export function NotesSection({ focusOnMount, open, onAttachToChat }: Props) {
                 {notes === null
                   ? "Opening notes…"
                   : notes.length === 0
-                    ? "No notes yet. A note is Markdown text kept in OMNIA's data folder, with its history and full-text search."
+                    ? "No notes yet. A note is Markdown text kept in Kelume's data folder, with its history and full-text search."
                     : "Pick a note on the left, or find one by its words with Ctrl K."}
               </p>
               {notes !== null && (

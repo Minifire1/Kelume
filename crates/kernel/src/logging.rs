@@ -12,9 +12,9 @@ use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::EnvFilter;
 
-/// Environment variable with a `tracing` filter, e.g. `OMNIA_LOG=debug`.
-const LOG_FILTER_ENV: &str = "OMNIA_LOG";
-const LOG_FILE_PREFIX: &str = "omnia";
+/// Environment variable with a `tracing` filter, e.g. `KELUME_LOG=debug`.
+const LOG_FILTER_ENV: &str = "KELUME_LOG";
+const LOG_FILE_PREFIX: &str = "kelume";
 const LOG_FILE_SUFFIX: &str = "log";
 /// Daily files; a week of history is enough to diagnose a problem.
 const MAX_LOG_FILES: usize = 7;

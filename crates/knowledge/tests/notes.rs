@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use omnia_knowledge::{NEW_RESOURCE, Notes, NotesError, TRASH_RESOURCE, UNTITLED, VERSION_WINDOW_MS};
-use omnia_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
-use omnia_store::Store;
+use kelume_knowledge::{NEW_RESOURCE, Notes, NotesError, TRASH_RESOURCE, UNTITLED, VERSION_WINDOW_MS};
+use kelume_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
+use kelume_store::Store;
 
 struct Fixture {
     notes: Notes,
@@ -41,11 +41,11 @@ impl Fixture {
         self.permit(Action::NoteWrite, resource)
     }
 
-    fn create(&self, folder: Option<&str>, title: &str, body: &str) -> omnia_store::NoteRow {
+    fn create(&self, folder: Option<&str>, title: &str, body: &str) -> kelume_store::NoteRow {
         self.notes.create(&self.w(NEW_RESOURCE), folder, title, body).unwrap()
     }
 
-    fn save(&self, id: &str, base: i64, title: &str, body: &str) -> Result<omnia_store::NoteRow, NotesError> {
+    fn save(&self, id: &str, base: i64, title: &str, body: &str) -> Result<kelume_store::NoteRow, NotesError> {
         self.notes.save(&self.w(id), id, base, title, body)
     }
 }
@@ -66,7 +66,7 @@ fn a_note_is_created_saved_and_protected_from_stale_saves() {
         other => panic!("{other}"),
     }
     assert!(matches!(f.save(&note.id, 2, &"t".repeat(201), "").unwrap_err(), NotesError::TitleTooLong));
-    let huge = "x".repeat(omnia_knowledge::MAX_BODY_BYTES + 1);
+    let huge = "x".repeat(kelume_knowledge::MAX_BODY_BYTES + 1);
     assert!(matches!(f.save(&note.id, 2, "Ideas", &huge).unwrap_err(), NotesError::BodyTooLong { .. }));
     assert!(matches!(f.save("missing", 1, "x", "y").unwrap_err(), NotesError::NotFound));
 }
@@ -185,7 +185,7 @@ fn folders_nest_and_export_keeps_their_paths() {
     assert_eq!(back.folder_id, None, "its folder is gone, so it comes back outside any folder");
 
     let mut parent = work.id.clone();
-    for depth in 2..=omnia_knowledge::MAX_FOLDER_DEPTH {
+    for depth in 2..=kelume_knowledge::MAX_FOLDER_DEPTH {
         parent = f.notes.create_folder(&new(), Some(&parent), &format!("L{depth}")).unwrap().id;
     }
     assert!(matches!(f.notes.create_folder(&new(), Some(&parent), "Too deep").unwrap_err(), NotesError::FolderTooDeep));

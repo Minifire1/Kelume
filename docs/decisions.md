@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Accepted on 8 December 2026. This is the repository copy of OMNIA's architecture decision
+Accepted on 8 December 2026. This is the repository copy of Kelume's architecture decision
 record: what was chosen, why, and when to revisit it. [architecture.md](architecture.md) maps these
 decisions onto the code. Add a new entry here rather than rewriting an old one when a decision
 changes.
@@ -8,7 +8,7 @@ changes.
 Several entries describe parts V1 does not build (the "In V1" column says which). They are kept so
 that what V1 does build does not close those paths off; each is marked **not in V1**.
 
-OMNIA is one Rust process with embedded engines. SQLite holds every fact, and every search index is
+Kelume is one Rust process with embedded engines. SQLite holds every fact, and every search index is
 a rebuildable projection of it.
 
 **Selection rule used throughout:** prefer the option that adds no new process, no storage format
@@ -70,7 +70,7 @@ external files (not in V1) stay plain files edited in place.
 
 **Not in V1** (V1 runs no third-party code).
 
-Any code OMNIA did not ship runs as a child process with no file, registry or network access by
+Any code Kelume did not ship runs as a child process with no file, registry or network access by
 default. Each grant is explicit. The Job Object caps memory, CPU, process count and time, and kills
 the whole tree on cancel. Files reach the sandbox through a staging folder; outputs come back only
 after approval.
@@ -111,7 +111,7 @@ organizations ship. V1 covers the personal case only.
 
 **Not in V1:** the tray mode and the portable edition below; V1 has no background work.
 
-Background work runs in OMNIA's own headless mode: the same executable in the tray, started by a
+Background work runs in Kelume's own headless mode: the same executable in the tray, started by a
 per-user autostart entry with no admin rights. A single-instance lock keeps one writer to SQLite.
 Every background scenario in the spec happens while the user is signed in, so a service adds
 nothing yet.

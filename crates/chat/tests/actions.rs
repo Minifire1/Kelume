@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use omnia_ai::testing::{ChatScript, MockOllama};
-use omnia_ai::{Ollama, ReplyLength};
-use omnia_chat::{CONTINUE_PROMPT, Chat, ChatError, REPLY_LENGTH_KEY, Route, Update};
-use omnia_kernel::Egress;
-use omnia_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
-use omnia_store::{AttachmentRow, MessageRole, MessageStatus, Store};
+use kelume_ai::testing::{ChatScript, MockOllama};
+use kelume_ai::{Ollama, ReplyLength};
+use kelume_chat::{CONTINUE_PROMPT, Chat, ChatError, REPLY_LENGTH_KEY, Route, Update};
+use kelume_kernel::Egress;
+use kelume_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
+use kelume_store::{AttachmentRow, MessageRole, MessageStatus, Store};
 
 struct Fixture {
     mock: MockOllama,
@@ -23,7 +23,7 @@ async fn fixture() -> Fixture {
 
 fn permit() -> Permit {
     let security = Security::open(Arc::new(Store::open_in_memory().unwrap())).unwrap();
-    let request = || Request::new(Subject::User, Action::ProviderSend, omnia_chat::OLLAMA_PROVIDER);
+    let request = || Request::new(Subject::User, Action::ProviderSend, kelume_chat::OLLAMA_PROVIDER);
     match security.authorize(request()) {
         Ok(permit) => permit,
         Err(SecurityError::NeedsApproval(r)) => {
@@ -36,7 +36,7 @@ fn permit() -> Permit {
 
 fn local() -> Route {
     Route {
-        provider: omnia_chat::OLLAMA_PROVIDER.into(),
+        provider: kelume_chat::OLLAMA_PROVIDER.into(),
         model: "qwen3:8b".into(),
         reason: "Local: qwen3:8b, chosen for this conversation".into(),
         cloud: false,
@@ -82,7 +82,7 @@ async fn editing_a_message_replaces_it_and_everything_after_it() {
     let reply = f
         .chat
         .edit_with(
-            omnia_chat::Backend::Local(&f.ollama()),
+            kelume_chat::Backend::Local(&f.ollama()),
             &permit(),
             &id,
             &first.id,
@@ -113,10 +113,10 @@ async fn an_edited_message_keeps_its_attached_notes() {
         revision: 3,
         body: "Ship on Friday.".into(),
     };
-    let outgoing = omnia_chat::Outgoing { text: "Summarize", attachments: vec![note.clone()] };
+    let outgoing = kelume_chat::Outgoing { text: "Summarize", attachments: vec![note.clone()] };
     let reply = f
         .chat
-        .send_with(omnia_chat::Backend::Local(&f.ollama()), &permit(), None, &local(), outgoing, &mut |_| {})
+        .send_with(kelume_chat::Backend::Local(&f.ollama()), &permit(), None, &local(), outgoing, &mut |_| {})
         .await
         .unwrap();
     let id = reply.conversation_id;
@@ -124,7 +124,7 @@ async fn an_edited_message_keeps_its_attached_notes() {
 
     f.chat
         .edit_with(
-            omnia_chat::Backend::Local(&f.ollama()),
+            kelume_chat::Backend::Local(&f.ollama()),
             &permit(),
             &id,
             &mine.id,
@@ -153,7 +153,7 @@ async fn only_the_users_own_messages_can_be_edited_and_nothing_changes_when_refu
         let chat = &f.chat;
         let id = id.clone();
         async move {
-            chat.edit_with(omnia_chat::Backend::Local(&ollama), &permit(), &id, &message, &local(), text, &mut |_| {})
+            chat.edit_with(kelume_chat::Backend::Local(&ollama), &permit(), &id, &message, &local(), text, &mut |_| {})
                 .await
         }
     };
@@ -193,7 +193,7 @@ async fn a_reply_that_reaches_its_limit_is_marked_and_can_be_continued() {
     let mut updates = Vec::new();
     let continued = f
         .chat
-        .continue_with(omnia_chat::Backend::Local(&f.ollama()), &permit(), &id, &local(), &mut |u| updates.push(u))
+        .continue_with(kelume_chat::Backend::Local(&f.ollama()), &permit(), &id, &local(), &mut |u| updates.push(u))
         .await
         .unwrap();
 
@@ -216,7 +216,7 @@ async fn a_reply_that_reaches_its_limit_is_marked_and_can_be_continued() {
     assert_eq!(updates[1], Update::Content(" inertia, ".into()));
 
     let again =
-        f.chat.continue_with(omnia_chat::Backend::Local(&f.ollama()), &permit(), &id, &local(), &mut |_| {}).await;
+        f.chat.continue_with(kelume_chat::Backend::Local(&f.ollama()), &permit(), &id, &local(), &mut |_| {}).await;
     assert!(matches!(again, Err(ChatError::NothingToContinue)), "a finished reply cannot be continued");
 }
 

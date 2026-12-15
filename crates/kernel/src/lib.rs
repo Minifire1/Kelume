@@ -1,4 +1,4 @@
-//! Foundation layer of the OMNIA core.
+//! Foundation layer of the Kelume core.
 //!
 //! The kernel owns process-wide concerns that every other crate relies on:
 //! where data lives on disk, how the app logs and the one HTTP client that

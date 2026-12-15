@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use omnia_store::{LATEST_SCHEMA_VERSION, Store, StoreError};
+use kelume_store::{LATEST_SCHEMA_VERSION, Store, StoreError};
 use rusqlite::Connection;
 
 fn file_bytes(path: &Path) -> Vec<u8> {
@@ -12,7 +12,7 @@ fn file_bytes(path: &Path) -> Vec<u8> {
 #[test]
 fn creates_the_file_and_reuses_it_on_the_next_run() {
     let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join("omnia.db");
+    let path = tmp.path().join("kelume.db");
 
     {
         let store = Store::open(&path).unwrap();
@@ -28,7 +28,7 @@ fn creates_the_file_and_reuses_it_on_the_next_run() {
 #[test]
 fn leaves_a_newer_database_untouched() {
     let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join("omnia.db");
+    let path = tmp.path().join("kelume.db");
     {
         let conn = Connection::open(&path).unwrap();
         conn.execute_batch("CREATE TABLE future (x INTEGER); INSERT INTO future VALUES (42);").unwrap();
@@ -42,5 +42,5 @@ fn leaves_a_newer_database_untouched() {
         "{err}"
     );
     assert_eq!(file_bytes(&path), before, "the database file was modified");
-    assert!(!tmp.path().join("omnia.db-wal").exists(), "a WAL file was created");
+    assert!(!tmp.path().join("kelume.db-wal").exists(), "a WAL file was created");
 }

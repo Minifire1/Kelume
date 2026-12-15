@@ -9,7 +9,7 @@
 
 use std::io::Write;
 
-use omnia_store::{AuditRow, GENESIS_HASH, NewAuditRow, Store, StoreError};
+use kelume_store::{AuditRow, GENESIS_HASH, NewAuditRow, Store, StoreError};
 
 /// Bumped if the hashed encoding ever changes; part of every hash.
 const FORMAT: &[u8] = b"omnia-audit-v1";
@@ -62,7 +62,7 @@ pub enum ChainProblem {
     Edited { seq: i64 },
     /// One or more rows after this one were removed (or replaced).
     Missing { after_seq: i64 },
-    /// The end of the log does not match the last row OMNIA wrote: rows were
+    /// The end of the log does not match the last row Kelume wrote: rows were
     /// cut off the end, or the record of the last row was changed.
     EndChanged { last_seq: i64 },
 }

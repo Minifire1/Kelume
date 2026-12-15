@@ -171,8 +171,8 @@ export function SettingsSection({
           <dd>{info.logsDir}</dd>
         </dl>
         <p className="hint">
-          Everything OMNIA stores is in the data folder, except the Anthropic API key, which is kept in Windows
-          Credential Manager. OMNIA connects only to services on this PC, to
+          Everything Kelume stores is in the data folder, except the Anthropic API key, which is kept in Windows
+          Credential Manager. Kelume connects only to services on this PC, to
           api.anthropic.com when you allow a request, and to api.github.com to check for a new version (see Updates).
         </p>
       </div>

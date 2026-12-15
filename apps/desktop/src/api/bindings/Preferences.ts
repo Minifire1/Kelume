@@ -10,7 +10,7 @@ export type Preferences = { theme: ThemePreference,
  */
 motion: MotionPreference, 
 /**
- * Where OMNIA looks for Ollama. Always an address on this PC.
+ * Where Kelume looks for Ollama. Always an address on this PC.
  */
 ollamaUrl: string, 
 /**
@@ -22,7 +22,7 @@ defaultModel: string | null,
  */
 welcomeDone: boolean, replyLength: ReplyLength, 
 /**
- * Whether OMNIA checks GitHub for a newer release by itself (v1.1.4).
+ * Whether Kelume checks GitHub for a newer release by itself (v1.1.4).
  */
 updateCheck: boolean, 
 /**

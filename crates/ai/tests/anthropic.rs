@@ -1,13 +1,13 @@
-//! The Anthropic client against the fake API in `omnia_ai::testing`, which
+//! The Anthropic client against the fake API in `kelume_ai::testing`, which
 //! records every request byte for byte. A real request is checked by hand
 //! (see docs/verification/m3.md).
 
 use std::time::Duration;
 
-use omnia_ai::anthropic::{self, API_VERSION, prepare};
-use omnia_ai::testing::{CloudScript, MockAnthropic};
-use omnia_ai::{AiError, Anthropic, ChatChunk, ChatTurn, Role, TokenUsage};
-use omnia_kernel::{Egress, Url};
+use kelume_ai::anthropic::{self, API_VERSION, prepare};
+use kelume_ai::testing::{CloudScript, MockAnthropic};
+use kelume_ai::{AiError, Anthropic, ChatChunk, ChatTurn, Role, TokenUsage};
+use kelume_kernel::{Egress, Url};
 
 const MODEL: &str = "claude-opus-5-5";
 

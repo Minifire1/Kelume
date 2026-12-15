@@ -1,6 +1,6 @@
 // A fake Ollama server for the end-to-end suite. CI has no Ollama (and no
 // GPU), so the app is pointed at this instead. It implements the three
-// endpoints OMNIA uses and lets each test script the next chat reply.
+// endpoints Kelume uses and lets each test script the next chat reply.
 
 import { createServer } from "node:http";
 

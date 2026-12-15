@@ -1,4 +1,4 @@
-use omnia_kernel::EgressError;
+use kelume_kernel::EgressError;
 
 /// Why a request to a model provider failed. Each message says what happened
 /// and, where there is one, what the user can do about it.
@@ -35,7 +35,7 @@ pub enum AiError {
     #[error("{0}")]
     Credential(#[from] crate::CredentialError),
 
-    #[error("OMNIA does not know the model \"{model}\", so it cannot work out its price. Pick another model.")]
+    #[error("Kelume does not know the model \"{model}\", so it cannot work out its price. Pick another model.")]
     UnknownModel { model: String },
 
     #[error("Could not reach api.anthropic.com. Check the internet connection; local models still work.")]

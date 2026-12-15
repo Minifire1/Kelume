@@ -1,6 +1,6 @@
 //! Types for approvals, grants and the audit log as the UI sees them.
 
-use omnia_security::{self as security, ChainProblem};
+use kelume_security::{self as security, ChainProblem};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -159,7 +159,7 @@ pub struct AuditChain {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct AuditExport {
-    /// The CSV file written, in OMNIA's data folder.
+    /// The CSV file written, in Kelume's data folder.
     pub path: String,
     #[ts(type = "number")]
     pub rows: i64,
@@ -264,8 +264,8 @@ impl From<security::Grant> for Grant {
     }
 }
 
-impl From<omnia_store::AuditRow> for AuditEntry {
-    fn from(r: omnia_store::AuditRow) -> Self {
+impl From<kelume_store::AuditRow> for AuditEntry {
+    fn from(r: kelume_store::AuditRow) -> Self {
         Self {
             seq: r.seq,
             at: security::iso_utc(r.at_ms),
@@ -294,7 +294,7 @@ impl From<security::ChainStatus> for AuditChain {
             ),
             Some(ChainProblem::EndChanged { last_seq }) => (
                 Some(format!(
-                    "The log ends at entry {last_seq}, but OMNIA recorded more: entries were cut off the end, or the record of the last entry was changed."
+                    "The log ends at entry {last_seq}, but Kelume recorded more: entries were cut off the end, or the record of the last entry was changed."
                 )),
                 Some(last_seq + 1),
             ),

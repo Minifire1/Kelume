@@ -1,12 +1,12 @@
-//! Proves the webview's reach is limited to the OMNIA command API.
+//! Proves the webview's reach is limited to the Kelume command API.
 //!
 //! These tests build the app with its real configuration and capability
 //! files on Tauri's mock runtime and send raw IPC requests, the way a
 //! compromised page would. The end-to-end suite repeats the key checks in
 //! the real WebView2 window on Windows.
 
-use omnia_app::{Core, with_commands};
-use omnia_kernel::DataDir;
+use kelume_app::{Core, with_commands};
+use kelume_kernel::DataDir;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};

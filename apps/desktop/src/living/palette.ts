@@ -25,7 +25,7 @@ const OWN: Record<Hue, Palette> = {
   fault: { ...PALETTES.fault },
 };
 
-/** Replaces a hue's lights with the user's, or restores OMNIA's own where `null`. */
+/** Replaces a hue's lights with the user's, or restores Kelume's own where `null`. */
 export function setLivingColors(custom: Record<Hue, Palette | null>): void {
   for (const hue of ["local", "cloud", "fault"] as const) {
     Object.assign(PALETTES[hue], custom[hue] ?? OWN[hue]);

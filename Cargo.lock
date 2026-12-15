@@ -1827,6 +1827,123 @@ dependencies = [
 ]
 
 [[package]]
+name = "kelume-ai"
+version = "1.2.0"
+dependencies = [
+ "blake3",
+ "kelume-ai",
+ "kelume-kernel",
+ "keyring",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "kelume-api"
+version = "1.2.0"
+dependencies = [
+ "blake3",
+ "chrono",
+ "kelume-ai",
+ "kelume-chat",
+ "kelume-kernel",
+ "kelume-knowledge",
+ "kelume-security",
+ "kelume-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "ts-rs",
+ "zip",
+]
+
+[[package]]
+name = "kelume-app"
+version = "1.2.0"
+dependencies = [
+ "kelume-ai",
+ "kelume-api",
+ "kelume-kernel",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "kelume-chat"
+version = "1.2.0"
+dependencies = [
+ "chrono",
+ "kelume-ai",
+ "kelume-kernel",
+ "kelume-security",
+ "kelume-store",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "kelume-kernel"
+version = "1.2.0"
+dependencies = [
+ "dirs",
+ "regex",
+ "reqwest",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "kelume-knowledge"
+version = "1.2.0"
+dependencies = [
+ "kelume-security",
+ "kelume-store",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "kelume-security"
+version = "1.2.0"
+dependencies = [
+ "blake3",
+ "kelume-store",
+ "proptest",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "kelume-store"
+version = "1.2.0"
+dependencies = [
+ "rusqlite",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "keyboard-types"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2352,123 +2469,6 @@ dependencies = [
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
-]
-
-[[package]]
-name = "omnia-ai"
-version = "1.2.0"
-dependencies = [
- "blake3",
- "keyring",
- "omnia-ai",
- "omnia-kernel",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "omnia-api"
-version = "1.2.0"
-dependencies = [
- "blake3",
- "chrono",
- "omnia-ai",
- "omnia-chat",
- "omnia-kernel",
- "omnia-knowledge",
- "omnia-security",
- "omnia-store",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "ts-rs",
- "zip",
-]
-
-[[package]]
-name = "omnia-app"
-version = "1.2.0"
-dependencies = [
- "omnia-ai",
- "omnia-api",
- "omnia-kernel",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tempfile",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "omnia-chat"
-version = "1.2.0"
-dependencies = [
- "chrono",
- "omnia-ai",
- "omnia-kernel",
- "omnia-security",
- "omnia-store",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "omnia-kernel"
-version = "1.2.0"
-dependencies = [
- "dirs",
- "regex",
- "reqwest",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
- "url",
-]
-
-[[package]]
-name = "omnia-knowledge"
-version = "1.2.0"
-dependencies = [
- "omnia-security",
- "omnia-store",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "omnia-security"
-version = "1.2.0"
-dependencies = [
- "blake3",
- "omnia-store",
- "proptest",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "omnia-store"
-version = "1.2.0"
-dependencies = [
- "rusqlite",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]

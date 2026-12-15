@@ -150,7 +150,7 @@ impl Store {
     }
 
     /// Runs raw SQL. Only for tests that simulate someone editing the
-    /// database by hand; never used by OMNIA itself.
+    /// database by hand; never used by Kelume itself.
     #[cfg(any(test, feature = "test-support"))]
     pub fn tamper(&self, sql: &str) -> Result<()> {
         self.conn().execute_batch(sql)?;

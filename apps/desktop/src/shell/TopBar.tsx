@@ -39,7 +39,7 @@ export function TopBar({ section, ollama, state, cloud, defaultModel, onSearch }
   );
 }
 
-/** What the model is doing, in words: only facts OMNIA knows. */
+/** What the model is doing, in words: only facts Kelume knows. */
 function ModelChip({ ollama, state, cloud, defaultModel }: Pick<Props, "ollama" | "state" | "cloud" | "defaultModel">) {
   const installed = ollama?.state === "ready" ? ollama.models.map((m) => m.name) : [];
   const model = defaultModel && installed.includes(defaultModel) ? defaultModel : installed[0];

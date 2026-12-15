@@ -1,23 +1,23 @@
-//! Telling the user when a newer OMNIA is out (v1.1.4).
+//! Telling the user when a newer Kelume is out (v1.1.4).
 //!
 //! One anonymous GET to GitHub's public API for the latest full release of
 //! this repository: no account, no token, no identifier, no user content.
-//! The User-Agent is a bare `OMNIA` (GitHub refuses requests without one),
+//! The User-Agent is a bare `Kelume` (GitHub refuses requests without one),
 //! so not even the installed version leaves the PC. The check runs only
 //! while the `updates.check` setting is on, or when the user presses
-//! **Check now**. OMNIA never downloads or installs anything itself: the
+//! **Check now**. Kelume never downloads or installs anything itself: the
 //! user gets the release page and runs the `.msi` as before.
 
 use std::time::Duration;
 
-use omnia_kernel::{Egress, Url};
+use kelume_kernel::{Egress, Url};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{ApiError, ErrorCode};
 
-/// Where OMNIA's releases are published.
-pub const RELEASES_REPO: &str = "Minifire1/omnia";
+/// Where Kelume's releases are published.
+pub const RELEASES_REPO: &str = "Minifire1/kelume";
 /// GitHub's API, the only address the check uses.
 pub const GITHUB_API: &str = "https://api.github.com";
 /// The setting that turns the automatic check off ("off"); absent means on.
@@ -26,7 +26,7 @@ pub(crate) const CHECK_KEY: &str = "updates.check";
 pub(crate) const SEEN_KEY: &str = "app.last_seen_version";
 
 /// A check is reused for this long unless the user asks for a new one, so
-/// leaving OMNIA open for days means a couple of requests a day, not more.
+/// leaving Kelume open for days means a couple of requests a day, not more.
 pub const RECHECK_AFTER_MS: i64 = 12 * 60 * 60 * 1000;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -35,12 +35,12 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct UpdateStatus {
-    /// Whether OMNIA checks by itself (the setting).
+    /// Whether Kelume checks by itself (the setting).
     pub enabled: bool,
     /// The version running now.
     pub current: String,
     /// When GitHub last answered or failed to, ISO 8601 UTC; `None` before
-    /// the first check since OMNIA started.
+    /// the first check since Kelume started.
     pub checked_at: Option<String>,
     /// The newest full release, as `1.2.3`; `None` before a check, after a
     /// failed one, or while the repository has no release.
@@ -53,7 +53,7 @@ pub struct UpdateStatus {
     pub error: Option<String>,
 }
 
-/// The outcome of one request, kept in memory until OMNIA closes.
+/// The outcome of one request, kept in memory until Kelume closes.
 #[derive(Debug, Clone)]
 pub(crate) struct Checked {
     pub at_ms: i64,
@@ -67,7 +67,7 @@ pub(crate) struct Release {
 }
 
 /// A release version: three numbers, nothing else. Pre-release and build
-/// suffixes are not versions OMNIA offers, so they do not parse.
+/// suffixes are not versions Kelume offers, so they do not parse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version(pub u64, pub u64, pub u64);
 
@@ -97,7 +97,7 @@ impl std::fmt::Display for Version {
     }
 }
 
-/// The fields OMNIA reads from GitHub's release object. Everything else in
+/// The fields Kelume reads from GitHub's release object. Everything else in
 /// it, the release notes included, is ignored.
 #[derive(Deserialize)]
 struct GithubRelease {
@@ -130,7 +130,7 @@ pub(crate) async fn fetch_latest(egress: &Egress, base: &Url) -> Result<Option<R
     let request = egress.get(&url).map_err(|e| e.to_string())?;
     let response = request
         .header("accept", "application/vnd.github+json")
-        .header("user-agent", "OMNIA")
+        .header("user-agent", "Kelume")
         .header("x-github-api-version", "2022-11-28")
         .timeout(TIMEOUT)
         .send()
@@ -178,7 +178,7 @@ pub(crate) fn status(enabled: bool, current: &str, last: Option<&Checked>) -> Up
         error: None,
     };
     let Some(checked) = last else { return status };
-    status.checked_at = Some(omnia_security::iso_utc(checked.at_ms));
+    status.checked_at = Some(kelume_security::iso_utc(checked.at_ms));
     match &checked.result {
         Ok(Some(release)) => {
             status.latest = Some(release.version.to_string());
@@ -271,11 +271,11 @@ mod tests {
 
     #[test]
     fn release_pages_are_built_not_taken() {
-        assert_eq!(release_page(Some(Version(1, 2, 0))), "https://github.com/Minifire1/omnia/releases/tag/v1.2.0");
-        assert_eq!(release_page(None), "https://github.com/Minifire1/omnia/releases");
+        assert_eq!(release_page(Some(Version(1, 2, 0))), "https://github.com/Minifire1/kelume/releases/tag/v1.2.0");
+        assert_eq!(release_page(None), "https://github.com/Minifire1/kelume/releases");
         assert_eq!(
             latest_url(&Url::parse("https://api.github.com").unwrap()).as_str(),
-            "https://api.github.com/repos/Minifire1/omnia/releases/latest"
+            "https://api.github.com/repos/Minifire1/kelume/releases/latest"
         );
     }
 }

@@ -1,6 +1,6 @@
 //! Installs the real global logger, so it lives in its own test binary.
 
-use omnia_kernel::{DataDir, Redactor, init_logging, register_secret};
+use kelume_kernel::{DataDir, Redactor, init_logging, register_secret};
 
 #[test]
 fn writes_redacted_lines_to_a_file_in_the_data_folder() {
@@ -20,7 +20,7 @@ fn writes_redacted_lines_to_a_file_in_the_data_folder() {
     let files: Vec<_> = std::fs::read_dir(dir.logs_dir()).unwrap().map(|e| e.unwrap().path()).collect();
     assert_eq!(files.len(), 1, "expected one log file, found {files:?}");
     let name = files[0].file_name().unwrap().to_string_lossy().into_owned();
-    assert!(name.starts_with("omnia") && name.ends_with(".log"), "{name}");
+    assert!(name.starts_with("kelume") && name.ends_with(".log"), "{name}");
 
     let content = std::fs::read_to_string(&files[0]).unwrap();
     assert!(content.contains("starting with key"), "{content}");

@@ -11,7 +11,7 @@ pub struct AppInfo {
     pub schema_version: u32,
     pub data_dir: String,
     pub logs_dir: String,
-    /// The audit chain check made when OMNIA started (or last re-checked).
+    /// The audit chain check made when Kelume started (or last re-checked).
     pub audit_chain: crate::AuditChain,
 }
 
@@ -92,17 +92,17 @@ pub enum ReplyLength {
     Long,
 }
 
-impl From<omnia_ai::ReplyLength> for ReplyLength {
-    fn from(l: omnia_ai::ReplyLength) -> Self {
+impl From<kelume_ai::ReplyLength> for ReplyLength {
+    fn from(l: kelume_ai::ReplyLength) -> Self {
         match l {
-            omnia_ai::ReplyLength::Short => Self::Short,
-            omnia_ai::ReplyLength::Normal => Self::Normal,
-            omnia_ai::ReplyLength::Long => Self::Long,
+            kelume_ai::ReplyLength::Short => Self::Short,
+            kelume_ai::ReplyLength::Normal => Self::Normal,
+            kelume_ai::ReplyLength::Long => Self::Long,
         }
     }
 }
 
-impl From<ReplyLength> for omnia_ai::ReplyLength {
+impl From<ReplyLength> for kelume_ai::ReplyLength {
     fn from(l: ReplyLength) -> Self {
         match l {
             ReplyLength::Short => Self::Short,
@@ -119,14 +119,14 @@ pub struct Preferences {
     pub theme: ThemePreference,
     /// How much the interface animates (v1.2).
     pub motion: MotionPreference,
-    /// Where OMNIA looks for Ollama. Always an address on this PC.
+    /// Where Kelume looks for Ollama. Always an address on this PC.
     pub ollama_url: String,
     /// The model last used to send a message; new conversations start with it.
     pub default_model: Option<String>,
     /// False until the welcome screen has been closed once (M5).
     pub welcome_done: bool,
     pub reply_length: ReplyLength,
-    /// Whether OMNIA checks GitHub for a newer release by itself (v1.1.4).
+    /// Whether Kelume checks GitHub for a newer release by itself (v1.1.4).
     pub update_check: bool,
     /// The version whose "What's new" was last closed; `None` before 1.1.4.
     pub last_seen_version: Option<String>,
@@ -138,7 +138,7 @@ pub struct Preferences {
 }
 
 /// The user's own colours, one set per light/dark mode (v1.2.1). A role
-/// left `None` keeps OMNIA's own colour for that mode.
+/// left `None` keeps Kelume's own colour for that mode.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -362,14 +362,14 @@ pub struct MessageUsage {
     /// Billionths of a US dollar.
     #[ts(type = "number")]
     pub cost_nano_usd: i64,
-    /// True when the reply was cut off and the count is OMNIA's estimate.
+    /// True when the reply was cut off and the count is Kelume's estimate.
     pub estimated: bool,
 }
 
 impl Message {
     /// Adds what the message's cloud requests used, from the conversation's
     /// usage rows. A continued reply has one row per request.
-    pub(crate) fn with_usage(mut self, rows: &[omnia_store::UsageRow]) -> Self {
+    pub(crate) fn with_usage(mut self, rows: &[kelume_store::UsageRow]) -> Self {
         self.usage = rows.iter().filter(|u| u.message_id.as_deref() == Some(self.id.as_str())).fold(None, |sum, u| {
             let sum =
                 sum.unwrap_or(MessageUsage { input_tokens: 0, output_tokens: 0, cost_nano_usd: 0, estimated: false });
@@ -408,8 +408,8 @@ pub enum ChatEvent {
     },
 }
 
-impl From<omnia_store::ConversationRow> for Conversation {
-    fn from(row: omnia_store::ConversationRow) -> Self {
+impl From<kelume_store::ConversationRow> for Conversation {
+    fn from(row: kelume_store::ConversationRow) -> Self {
         Self {
             id: row.id,
             title: row.title,
@@ -421,9 +421,9 @@ impl From<omnia_store::ConversationRow> for Conversation {
     }
 }
 
-impl From<omnia_store::MessageRow> for Message {
-    fn from(row: omnia_store::MessageRow) -> Self {
-        use omnia_store::{MessageRole as R, MessageStatus as S};
+impl From<kelume_store::MessageRow> for Message {
+    fn from(row: kelume_store::MessageRow) -> Self {
+        use kelume_store::{MessageRole as R, MessageStatus as S};
         Self {
             id: row.id,
             conversation_id: row.conversation_id,
@@ -442,8 +442,8 @@ impl From<omnia_store::MessageRow> for Message {
                 .into_iter()
                 .map(|a| MessageAttachment {
                     kind: match a.kind {
-                        omnia_store::AttachmentKind::Note => AttachmentKind::Note,
-                        omnia_store::AttachmentKind::Chat => AttachmentKind::Chat,
+                        kelume_store::AttachmentKind::Note => AttachmentKind::Note,
+                        kelume_store::AttachmentKind::Chat => AttachmentKind::Chat,
                     },
                     chars: a.body.chars().count() as u32,
                     note_id: a.note_id,
@@ -468,20 +468,20 @@ impl From<omnia_store::MessageRow> for Message {
     }
 }
 
-impl From<omnia_ai::ModelInfo> for ModelInfo {
-    fn from(m: omnia_ai::ModelInfo) -> Self {
+impl From<kelume_ai::ModelInfo> for ModelInfo {
+    fn from(m: kelume_ai::ModelInfo) -> Self {
         Self { name: m.name, size_bytes: m.size_bytes, parameter_size: m.parameter_size, quantization: m.quantization }
     }
 }
 
-impl From<omnia_chat::Update> for ChatEvent {
-    fn from(update: omnia_chat::Update) -> Self {
+impl From<kelume_chat::Update> for ChatEvent {
+    fn from(update: kelume_chat::Update) -> Self {
         match update {
-            omnia_chat::Update::Started { conversation, user, reply } => {
+            kelume_chat::Update::Started { conversation, user, reply } => {
                 Self::Started { conversation: conversation.into(), user: user.map(Into::into), reply: reply.into() }
             }
-            omnia_chat::Update::Thinking(text) => Self::Thinking { text },
-            omnia_chat::Update::Content(text) => Self::Content { text },
+            kelume_chat::Update::Thinking(text) => Self::Thinking { text },
+            kelume_chat::Update::Content(text) => Self::Content { text },
         }
     }
 }

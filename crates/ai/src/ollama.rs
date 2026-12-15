@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use omnia_kernel::{Egress, Url};
+use kelume_kernel::{Egress, Url};
 use serde::{Deserialize, Serialize};
 
 use crate::{AiError, ReplyLength};
@@ -16,7 +16,7 @@ const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 const QUICK_TIMEOUT: Duration = Duration::from_secs(10);
 /// Error bodies are short JSON; never buffer an unbounded one.
 const MAX_ERROR_BODY: usize = 16 * 1024;
-/// The context OMNIA asks Ollama for, in tokens. Without it Ollama uses its
+/// The context Kelume asks Ollama for, in tokens. Without it Ollama uses its
 /// own setting, which its app lets people raise to 128k: every model is then
 /// loaded with memory for 128k tokens, which on a 12 GB card pushes layers
 /// off the GPU and makes the first token take minutes.
@@ -288,7 +288,7 @@ impl Ollama {
         if status.is_redirection() {
             return AiError::NotOllama {
                 address: self.address(),
-                detail: "it redirected the request elsewhere, which OMNIA never follows".into(),
+                detail: "it redirected the request elsewhere, which Kelume never follows".into(),
             };
         }
         if message.is_empty() {

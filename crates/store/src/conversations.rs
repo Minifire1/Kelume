@@ -35,7 +35,7 @@ pub enum MessageStatus {
     Stopped,
     /// It could not be produced; `error_*` says why.
     Failed,
-    /// OMNIA closed while it was being written.
+    /// Kelume closed while it was being written.
     Interrupted,
 }
 
@@ -513,7 +513,7 @@ impl Store {
         Ok(row)
     }
 
-    /// Replies still marked as streaming when OMNIA starts were cut off by
+    /// Replies still marked as streaming when Kelume starts were cut off by
     /// the app closing. Marks them interrupted and returns how many.
     pub fn mark_streaming_interrupted(&self) -> Result<usize> {
         Ok(self.conn().execute("UPDATE messages SET status = 'interrupted' WHERE status = 'streaming'", [])?)

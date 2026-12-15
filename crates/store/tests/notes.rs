@@ -1,4 +1,4 @@
-use omnia_store::{NoteRow, SaveNote, SaveOutcome, Store};
+use kelume_store::{NoteRow, SaveNote, SaveOutcome, Store};
 
 fn new_note(store: &Store, id: &str, title: &str, body: &str, now: i64) -> NoteRow {
     let note = NoteRow {
@@ -111,8 +111,8 @@ fn saving_moving_and_deleting_keep_the_index_in_step() {
 #[test]
 fn a_lost_or_damaged_index_is_rebuilt_on_start() {
     let tmp = tempfile::tempdir().unwrap();
-    let db = tmp.path().join("omnia.db");
-    let index = tmp.path().join(omnia_store::INDEX_FILE);
+    let db = tmp.path().join("kelume.db");
+    let index = tmp.path().join(kelume_store::INDEX_FILE);
     let queries = ["basil", "tomatoes", "garden", "pes", "nothing"];
     let before: Vec<Vec<String>>;
     {
@@ -176,13 +176,13 @@ fn trashed_notes_leave_lists_and_search_until_restored() {
 }
 
 /// The plan's target: first results from 5,000 notes (about 25 MB) in under
-/// 150 ms on the owner's PC. Run with `cargo test --release -p omnia-store
+/// 150 ms on the owner's PC. Run with `cargo test --release -p kelume-store
 /// --test notes -- --ignored --nocapture`; a debug build is much slower.
 #[test]
 #[ignore = "speed check; run in release"]
 fn searching_five_thousand_notes_is_fast() {
     let tmp = tempfile::tempdir().unwrap();
-    let store = Store::open(&tmp.path().join("omnia.db")).unwrap();
+    let store = Store::open(&tmp.path().join("kelume.db")).unwrap();
     let words = [
         "garden", "invoice", "meeting", "recipe", "travel", "budget", "project", "lesson", "review", "summary",
         "kernel", "window", "server", "letter", "theory", "market", "health", "family", "design", "engine",

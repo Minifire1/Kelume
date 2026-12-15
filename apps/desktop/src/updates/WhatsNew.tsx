@@ -43,7 +43,7 @@ export function WhatsNew({ current, since, onClose }: Props) {
       <p className="label approval-kicker">
         <span className="approval-tier">Updated</span>
         <span aria-hidden="true"> · </span>
-        <span>OMNIA {current}</span>
+        <span>Kelume {current}</span>
       </p>
       <h2 id={titleId} className="approval-title">
         What's new

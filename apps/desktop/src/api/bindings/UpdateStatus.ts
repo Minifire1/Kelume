@@ -5,7 +5,7 @@
  */
 export type UpdateStatus = { 
 /**
- * Whether OMNIA checks by itself (the setting).
+ * Whether Kelume checks by itself (the setting).
  */
 enabled: boolean, 
 /**
@@ -14,7 +14,7 @@ enabled: boolean,
 current: string, 
 /**
  * When GitHub last answered or failed to, ISO 8601 UTC; `None` before
- * the first check since OMNIA started.
+ * the first check since Kelume started.
  */
 checkedAt: string | null, 
 /**

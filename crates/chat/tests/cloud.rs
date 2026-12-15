@@ -3,19 +3,19 @@
 
 use std::sync::Arc;
 
-use omnia_ai::anthropic::{self, PROVIDER};
-use omnia_ai::testing::{ChatScript, CloudScript, MockAnthropic, MockOllama};
-use omnia_ai::{Anthropic, Ollama, Role};
-use omnia_chat::router::{self, CloudState, RouteInput};
-use omnia_chat::{Backend, Chat, ChatError, CloudCall, Route, Spending, Update};
-use omnia_kernel::Egress;
-use omnia_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
-use omnia_store::{MessageStatus, Store};
+use kelume_ai::anthropic::{self, PROVIDER};
+use kelume_ai::testing::{ChatScript, CloudScript, MockAnthropic, MockOllama};
+use kelume_ai::{Anthropic, Ollama, Role};
+use kelume_chat::router::{self, CloudState, RouteInput};
+use kelume_chat::{Backend, Chat, ChatError, CloudCall, Route, Spending, Update};
+use kelume_kernel::Egress;
+use kelume_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
+use kelume_store::{MessageStatus, Store};
 
 const MODEL: &str = "claude-sonnet-5-5";
 const READY: CloudState = CloudState { key_saved: true, online: Some(true), cap_reached: false };
 /// $5, far above what one test request can cost.
-const CAP: i64 = 500 * omnia_chat::spend::NANO_PER_CENT;
+const CAP: i64 = 500 * kelume_chat::spend::NANO_PER_CENT;
 
 struct Fixture {
     cloud: MockAnthropic,
@@ -129,7 +129,7 @@ async fn an_approved_request_sends_exactly_the_bytes_shown_and_records_its_cost(
     let usage = f.store.conversation_usage(&reply.conversation_id).unwrap();
     assert_eq!(usage.len(), 1);
     assert_eq!((usage[0].input_tokens, usage[0].output_tokens), (1_200, 300));
-    let expected = anthropic::model(MODEL).unwrap().cost(&omnia_ai::TokenUsage {
+    let expected = anthropic::model(MODEL).unwrap().cost(&kelume_ai::TokenUsage {
         input: 1_200,
         output: 300,
         ..Default::default()

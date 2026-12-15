@@ -1,7 +1,7 @@
-use omnia_chat::ChatError;
-use omnia_kernel::{DataDirError, EgressError};
-use omnia_security::SecurityError;
-use omnia_store::StoreError;
+use kelume_chat::ChatError;
+use kelume_kernel::{DataDirError, EgressError};
+use kelume_security::SecurityError;
+use kelume_store::StoreError;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -13,7 +13,7 @@ use crate::ApprovalRequest;
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ErrorCode {
-    /// The database comes from a newer OMNIA and was left untouched.
+    /// The database comes from a newer Kelume and was left untouched.
     SchemaTooNew,
     /// The data folder could not be found or created.
     DataFolder,
@@ -95,7 +95,7 @@ impl From<StoreError> for ApiError {
             StoreError::SchemaTooNew { .. } => Self::new(
                 ErrorCode::SchemaTooNew,
                 format!(
-                    "{err}. It was probably created by a newer version of OMNIA. Install that version, or move the data folder aside to start fresh. The database has not been changed."
+                    "{err}. It was probably created by a newer version of Kelume. Install that version, or move the data folder aside to start fresh. The database has not been changed."
                 ),
             ),
             other => Self::new(ErrorCode::Storage, format!("The database could not be read or written: {other}")),

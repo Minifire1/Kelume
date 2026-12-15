@@ -33,7 +33,7 @@ export function DataExportSettings() {
     <div className="group">
       <h2 className="group-title">Your data</h2>
       <p>
-        Save everything OMNIA keeps as one ZIP file: the database itself, every note as a Markdown file, every
+        Save everything Kelume keeps as one ZIP file: the database itself, every note as a Markdown file, every
         conversation as a transcript, and the audit log. Provider keys are never included.
       </p>
       <div className="inline-form">

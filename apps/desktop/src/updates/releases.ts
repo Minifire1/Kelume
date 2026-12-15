@@ -15,8 +15,8 @@ export interface ReleaseNotes {
 export const RELEASES: ReleaseNotes[] = [
   {
     version: "1.2.0",
-    summary: "A new look: OMNIA now opens on a Home screen and shows what the model is doing.",
-    notes: `- **Home.** OMNIA opens on a Home screen: a dial that shows your loaded models, today's activity and cloud spend, with shortcuts to your last chat and notes. Press **Ctrl+H** to return to it.
+    summary: "A new look: Kelume now opens on a Home screen and shows what the model is doing.",
+    notes: `- **Home.** Kelume opens on a Home screen: a dial that shows your loaded models, today's activity and cloud spend, with shortcuts to your last chat and notes. Press **Ctrl+H** to return to it.
 - **A new look.** A dark, warm HUD style with a left rail, a top bar with search and the active model, and a status strip. Orange means local, ice blue means cloud.
 - **A living model light.** A small light shows the real state of the model: asleep, waking, ready, thinking or speaking. It moves only while there is something to show.
 - **Chat as a timeline.** Every message sits on a spine with its time, and a quiet contour pattern follows the newest reply.
@@ -25,9 +25,9 @@ export const RELEASES: ReleaseNotes[] = [
   },
   {
     version: "1.1.4",
-    summary: "OMNIA now tells you when a new version is out.",
-    notes: `- **New version notices.** When a newer OMNIA is published, the status bar says so. Select it to see the release page, then install the \`.msi\` as before. OMNIA never downloads or installs anything by itself.
-- **Private by design.** The check is one request to GitHub with nothing about you or this PC in it, made when OMNIA starts and twice a day while it stays open. Turn it off in **Settings › Updates**; **Check now** still works when you want it.
+    summary: "Kelume now tells you when a new version is out.",
+    notes: `- **New version notices.** When a newer Kelume is published, the status bar says so. Select it to see the release page, then install the \`.msi\` as before. Kelume never downloads or installs anything by itself.
+- **Private by design.** The check is one request to GitHub with nothing about you or this PC in it, made when Kelume starts and twice a day while it stays open. Turn it off in **Settings › Updates**; **Check now** still works when you want it.
 - **What's new.** This panel opens once after each update. Find it again any time in **Settings › Updates**.
 - **Fixed:** going to Settings or Notes while a reply was on its way reset the "Waiting for the model" clock, and back in the chat the reply could no longer be stopped. The chat now stays as you left it, and the reply keeps coming in while you are elsewhere.`,
   },

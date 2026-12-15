@@ -32,7 +32,7 @@ const ICONS: Record<SectionId, ReactNode> = {
 };
 
 /**
- * The section rail: the OMNIA mark in a cell aligned with the top bar's
+ * The section rail: the Kelume mark in a cell aligned with the top bar's
  * ruler, the sections, and Settings at the foot. A slanted light (the
  * "filament") glides to the current section.
  */
@@ -98,7 +98,7 @@ export function Rail({ current, onSelect, version, state, cloud }: Props) {
           <li className="rail-spacer" aria-hidden="true" />
           {version && (
             <li className="rail-version mono" aria-hidden="true">
-              OMNIA <b>◆</b> v{version}
+              Kelume <b>◆</b> v{version}
             </li>
           )}
           <li>{button("settings")}</li>

@@ -15,14 +15,14 @@ describe("update check", () => {
     const user = userEvent.setup();
     render(<App initialSection="chat" />);
 
-    const notice = await within(statusBar()).findByRole("button", { name: "OMNIA 1.2.1 is available" });
+    const notice = await within(statusBar()).findByRole("button", { name: "Kelume 1.2.1 is available" });
     expect(core.githubRequests()).toBe(1);
     await user.click(notice);
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Updates" });
     expect(heading).toHaveFocus();
-    expect(screen.getByText(/OMNIA 1\.2\.1 is available, published .*You have 1\.2\.0/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Get OMNIA 1.2.1" }));
+    expect(screen.getByText(/Kelume 1\.2\.1 is available, published .*You have 1\.2\.0/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Get Kelume 1.2.1" }));
     expect(core.openedPages()).toEqual(["1.2.1"]);
   });
 
@@ -31,13 +31,13 @@ describe("update check", () => {
     const user = userEvent.setup();
     render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
-    expect(await screen.findByText(`OMNIA ${INFO.appVersion} is the latest version.`, { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText(`Kelume ${INFO.appVersion} is the latest version.`, { exact: false })).toBeInTheDocument();
     expect(within(statusBar()).queryByRole("button")).toBeNull();
     expect(core.githubRequests()).toBe(1);
 
     core.publish("1.2.2");
     await user.click(screen.getByRole("button", { name: "Check now" }));
-    expect(await within(statusBar()).findByRole("button", { name: "OMNIA 1.2.2 is available" })).toBeInTheDocument();
+    expect(await within(statusBar()).findByRole("button", { name: "Kelume 1.2.2 is available" })).toBeInTheDocument();
     expect(core.githubRequests()).toBe(2);
   });
 
@@ -47,12 +47,12 @@ describe("update check", () => {
     render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
     expect(screen.getByRole("radio", { name: "Only when I ask" })).toBeChecked();
-    expect(screen.getByText("OMNIA does not contact GitHub unless you press Check now.")).toBeInTheDocument();
+    expect(screen.getByText("Kelume does not contact GitHub unless you press Check now.")).toBeInTheDocument();
     expect(core.githubRequests()).toBe(0);
     expect(within(statusBar()).queryByRole("button")).toBeNull();
 
     await user.click(screen.getByRole("radio", { name: "Automatically" }));
-    expect(await within(statusBar()).findByRole("button", { name: "OMNIA 1.2.1 is available" })).toBeInTheDocument();
+    expect(await within(statusBar()).findByRole("button", { name: "Kelume 1.2.1 is available" })).toBeInTheDocument();
     expect(core.githubRequests()).toBe(1);
     expect(core.audit().map((e) => e.resource)).toContain("updates.check");
   });
@@ -68,7 +68,7 @@ describe("update check", () => {
   it("does not check during the welcome screen", async () => {
     const core = fakeCore({ welcomeDone: false });
     render(<App initialSection="chat" />);
-    await screen.findByRole("heading", { level: 1, name: "Welcome to OMNIA" });
+    await screen.findByRole("heading", { level: 1, name: "Welcome to Kelume" });
     expect(core.githubRequests()).toBe(0);
   });
 });

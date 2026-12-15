@@ -2,7 +2,7 @@ import { PALETTES, WARM_WHITE, rgba, type Hue } from "./palette";
 
 /**
  * What the model is doing, as the Nucleus shows it. Every state is drawn from
- * a fact OMNIA knows: Ollama's answer, what it holds in memory, a reply in
+ * a fact Kelume knows: Ollama's answer, what it holds in memory, a reply in
  * progress.
  */
 export type ModelState = "asleep" | "waking" | "ready" | "thinking" | "speaking" | "fault";

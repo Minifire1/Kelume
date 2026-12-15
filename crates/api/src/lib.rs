@@ -17,12 +17,12 @@ mod updates;
 
 use std::sync::{Arc, Mutex};
 
-use omnia_ai::{Anthropic, Ollama, SecretStore, SystemStore};
-use omnia_chat::{Backend, Chat, CloudCall, Outgoing, Spending};
-use omnia_kernel::{DataDir, Egress, parse_local_url};
-use omnia_knowledge::Notes;
-use omnia_security::{AUDIT_LOG_RESOURCE, Action, Permit, Request, Security, Subject as Actor};
-use omnia_store::{AuditQuery, Store};
+use kelume_ai::{Anthropic, Ollama, SecretStore, SystemStore};
+use kelume_chat::{Backend, Chat, CloudCall, Outgoing, Spending};
+use kelume_kernel::{DataDir, Egress, parse_local_url};
+use kelume_knowledge::Notes;
+use kelume_security::{AUDIT_LOG_RESOURCE, Action, Permit, Request, Security, Subject as Actor};
+use kelume_store::{AuditQuery, Store};
 
 pub use cloud::{
     BudgetInfo, CloudConsent, CloudModelInfo, CloudStatus, CloudUsage, ConsentMessage, KeyCheck, MAX_CAP_CENTS,
@@ -73,11 +73,11 @@ pub struct Api {
     secrets: Box<dyn SecretStore>,
     anthropic: Anthropic,
     spending: Spending,
-    /// Whether api.anthropic.com answered last time OMNIA looked.
+    /// Whether api.anthropic.com answered last time Kelume looked.
     online: Mutex<Option<bool>>,
     /// Where the update check asks for the latest release.
-    releases_base: omnia_kernel::Url,
-    /// The last update check since OMNIA started. Not saved: a new start
+    releases_base: kelume_kernel::Url,
+    /// The last update check since Kelume started. Not saved: a new start
     /// checks again.
     update: Mutex<Option<updates::Checked>>,
 }
@@ -87,9 +87,9 @@ pub struct Api {
 pub struct CloudConfig {
     pub secrets: Box<dyn SecretStore>,
     /// The API's base address; `None` for the real one.
-    pub anthropic_base: Option<omnia_kernel::Url>,
+    pub anthropic_base: Option<kelume_kernel::Url>,
     /// Where the update check looks; `None` for GitHub's API.
-    pub releases_base: Option<omnia_kernel::Url>,
+    pub releases_base: Option<kelume_kernel::Url>,
 }
 
 impl Default for CloudConfig {
@@ -101,12 +101,12 @@ impl Default for CloudConfig {
 impl CloudConfig {
     /// A fake API at `base` (on this PC) and keys kept in memory: for tests
     /// and the end-to-end suite only.
-    pub fn in_memory(base: omnia_kernel::Url) -> Self {
-        Self { secrets: Box::new(omnia_ai::MemoryStore::default()), anthropic_base: Some(base), releases_base: None }
+    pub fn in_memory(base: kelume_kernel::Url) -> Self {
+        Self { secrets: Box::new(kelume_ai::MemoryStore::default()), anthropic_base: Some(base), releases_base: None }
     }
 
     /// Sends the update check to a fake GitHub at `base` (on this PC).
-    pub fn with_releases(mut self, base: omnia_kernel::Url) -> Self {
+    pub fn with_releases(mut self, base: kelume_kernel::Url) -> Self {
         self.releases_base = Some(base);
         self
     }
@@ -132,8 +132,8 @@ impl Api {
         };
         // A saved key is registered with the log redactor before anything
         // could print it.
-        if let Ok(Some(key)) = cloud.secrets.get(omnia_ai::anthropic::PROVIDER) {
-            omnia_kernel::register_secret(&key);
+        if let Ok(Some(key)) = cloud.secrets.get(kelume_ai::anthropic::PROVIDER) {
+            kelume_kernel::register_secret(&key);
         }
         Ok(Self {
             store,
@@ -149,7 +149,7 @@ impl Api {
             online: Mutex::new(None),
             releases_base: cloud
                 .releases_base
-                .unwrap_or_else(|| omnia_kernel::Url::parse(GITHUB_API).expect("a valid address")),
+                .unwrap_or_else(|| kelume_kernel::Url::parse(GITHUB_API).expect("a valid address")),
             update: Mutex::new(None),
         })
     }
@@ -186,7 +186,7 @@ impl Api {
                 .map_err(|e| e.to_string())
                 .and_then(|c| c.normalized().map_err(|bad| format!("bad colour {bad}")))
                 .unwrap_or_else(|reason| {
-                    tracing::warn!(%reason, "unreadable stored colours, using OMNIA's own");
+                    tracing::warn!(%reason, "unreadable stored colours, using Kelume's own");
                     CustomColors::default()
                 }),
         };
@@ -220,7 +220,7 @@ impl Api {
         self.preferences()
     }
 
-    /// Whether a newer OMNIA is out. With `force` unset this is the
+    /// Whether a newer Kelume is out. With `force` unset this is the
     /// automatic check: it sends nothing while the setting is off, and
     /// reuses an answer younger than [`RECHECK_AFTER_MS`]. With `force` set
     /// (the user pressed **Check now**) it always asks GitHub. Never fails
@@ -246,7 +246,7 @@ impl Api {
     }
 
     /// Opens a release page in the default browser: `version`'s, or the
-    /// list of all releases. The address is built by OMNIA from a checked
+    /// list of all releases. The address is built by Kelume from a checked
     /// version, never taken from GitHub's answer.
     pub fn open_release_page(&self, version: Option<&str>) -> Result<(), ApiError> {
         let version = match version {
@@ -272,8 +272,8 @@ impl Api {
     /// Sets how long replies should be. Applies to every reply written from
     /// now on, local and cloud.
     pub fn set_reply_length(&self, length: ReplyLength) -> Result<Preferences, ApiError> {
-        let length = omnia_ai::ReplyLength::from(length);
-        self.write_setting(omnia_chat::REPLY_LENGTH_KEY, length.as_str())?;
+        let length = kelume_ai::ReplyLength::from(length);
+        self.write_setting(kelume_chat::REPLY_LENGTH_KEY, length.as_str())?;
         tracing::info!(length = length.as_str(), "reply length saved");
         self.preferences()
     }
@@ -301,7 +301,7 @@ impl Api {
     }
 
     /// Saves the user's colours. Each one must be `#rrggbb`; a role left
-    /// empty keeps OMNIA's own colour.
+    /// empty keeps Kelume's own colour.
     pub fn set_colors(&self, colors: CustomColors) -> Result<Preferences, ApiError> {
         let colors = colors.normalized().map_err(|bad| {
             ApiError::new(ErrorCode::InvalidInput, format!("\"{bad}\" is not a colour like #ff8c4d."))
@@ -312,7 +312,7 @@ impl Api {
         self.preferences()
     }
 
-    /// Changes where OMNIA looks for Ollama. Only addresses on this PC are accepted.
+    /// Changes where Kelume looks for Ollama. Only addresses on this PC are accepted.
     pub fn set_ollama_url(&self, url: &str) -> Result<Preferences, ApiError> {
         let parsed = parse_local_url(url)?;
         let normalized = parsed.as_str().trim_end_matches('/');
@@ -326,7 +326,7 @@ impl Api {
     pub async fn ollama_status(&self) -> Result<OllamaStatus, ApiError> {
         let ollama = self.ollama()?;
         let address = ollama.base_url().as_str().trim_end_matches('/').to_owned();
-        let result = async { Ok::<_, omnia_ai::AiError>((ollama.version().await?, ollama.models().await?)) }.await;
+        let result = async { Ok::<_, kelume_ai::AiError>((ollama.version().await?, ollama.models().await?)) }.await;
         Ok(match result {
             Ok((version, models)) => OllamaStatus {
                 address,
@@ -339,7 +339,7 @@ impl Api {
             },
             Err(err) => {
                 let state = match err {
-                    omnia_ai::AiError::Unreachable { .. } => OllamaState::Unreachable,
+                    kelume_ai::AiError::Unreachable { .. } => OllamaState::Unreachable,
                     _ => OllamaState::Error,
                 };
                 tracing::info!(?state, "Ollama is not available");
@@ -402,10 +402,10 @@ impl Api {
         self.send_message_with(conversation_id, provider, model, text, notes, false, exclude, on_event).await
     }
 
-    /// [`Api::send_message`], and when `search_chats` is set, OMNIA first
+    /// [`Api::send_message`], and when `search_chats` is set, Kelume first
     /// searches the user's other chats for what the message is about and
     /// sends excerpts of the best matches with it (see
-    /// [`omnia_chat::Chat::find_in_chats`]). They are saved with the message
+    /// [`kelume_chat::Chat::find_in_chats`]). They are saved with the message
     /// like attached notes, and for a cloud model the consent screen shows
     /// them in full before anything leaves the PC. Finding nothing refuses
     /// the send, so the user is never left guessing whether it searched.
@@ -426,17 +426,17 @@ impl Api {
         if search_chats {
             let found = self.chat.find_in_chats(text, conversation_id)?;
             if found.is_empty() {
-                return Err(omnia_chat::ChatError::NoChatsFound.into());
+                return Err(kelume_chat::ChatError::NoChatsFound.into());
             }
             attachments.extend(found);
         }
         let chats: Vec<String> = attachments
             .iter()
-            .filter(|a| a.kind == omnia_store::AttachmentKind::Chat)
+            .filter(|a| a.kind == kelume_store::AttachmentKind::Chat)
             .map(|a| a.note_id.clone())
             .collect();
         let outgoing = Outgoing { text, attachments };
-        let mut sink = |update: omnia_chat::Update| on_event(update.into());
+        let mut sink = |update: kelume_chat::Update| on_event(update.into());
         if !route.cloud {
             let ollama = self.ollama()?;
             let permit = self.authorize_send(conversation_id)?;
@@ -464,24 +464,24 @@ impl Api {
 
     /// Copies of the notes to attach, in the order given, each once. Notes
     /// in the trash cannot be attached.
-    fn attachments(&self, note_ids: &[String]) -> Result<Vec<omnia_store::AttachmentRow>, ApiError> {
+    fn attachments(&self, note_ids: &[String]) -> Result<Vec<kelume_store::AttachmentRow>, ApiError> {
         let mut seen = std::collections::HashSet::new();
         let mut out = Vec::new();
         for id in note_ids.iter().filter(|id| seen.insert(id.as_str())) {
             let note = self.notes.note(id)?;
             if note.trashed_at_ms.is_some() {
-                return Err(omnia_knowledge::NotesError::InTrash.into());
+                return Err(kelume_knowledge::NotesError::InTrash.into());
             }
-            out.push(omnia_store::AttachmentRow {
-                kind: omnia_store::AttachmentKind::Note,
+            out.push(kelume_store::AttachmentRow {
+                kind: kelume_store::AttachmentKind::Note,
                 note_id: note.id,
                 title: note.title,
                 revision: note.revision,
                 body: note.body,
             });
         }
-        if out.len() > omnia_chat::MAX_ATTACHMENTS {
-            return Err(omnia_chat::ChatError::TooManyAttachments.into());
+        if out.len() > kelume_chat::MAX_ATTACHMENTS {
+            return Err(kelume_chat::ChatError::TooManyAttachments.into());
         }
         Ok(out)
     }
@@ -518,8 +518,8 @@ impl Api {
     pub fn save_reply_as_note(&self, message_id: &str, folder_id: Option<&str>) -> Result<Note, ApiError> {
         let (conversation, reply) = self.chat.reply(message_id)?;
         let permit =
-            self.security.authorize(Request::new(Actor::User, Action::NoteWrite, omnia_knowledge::NEW_RESOURCE))?;
-        let title: String = conversation.title.chars().take(omnia_knowledge::MAX_TITLE_CHARS).collect();
+            self.security.authorize(Request::new(Actor::User, Action::NoteWrite, kelume_knowledge::NEW_RESOURCE))?;
+        let title: String = conversation.title.chars().take(kelume_knowledge::MAX_TITLE_CHARS).collect();
         let note = self.notes.create(&permit, folder_id, &title, &reply.content)?;
         tracing::info!(message = message_id, note = %note.id, "reply saved as a note");
         Ok(note.into())
@@ -542,11 +542,11 @@ impl Api {
         let provider = provider.unwrap_or(&conversation.provider);
         let model = match model.or(conversation.model.as_deref()) {
             Some(model) => model.to_owned(),
-            None => return Err(omnia_chat::ChatError::NoModel.into()),
+            None => return Err(kelume_chat::ChatError::NoModel.into()),
         };
         let escalation = provider != conversation.provider;
         let route = self.route(provider, &model, false, escalation)?;
-        let mut sink = |update: omnia_chat::Update| on_event(update.into());
+        let mut sink = |update: kelume_chat::Update| on_event(update.into());
         if !route.cloud {
             let ollama = self.ollama()?;
             let permit = self.authorize_send(Some(conversation_id))?;
@@ -578,7 +578,7 @@ impl Api {
         mut on_event: impl FnMut(ChatEvent) + Send,
     ) -> Result<Message, ApiError> {
         let route = self.conversation_route(conversation_id)?;
-        let mut sink = |update: omnia_chat::Update| on_event(update.into());
+        let mut sink = |update: kelume_chat::Update| on_event(update.into());
         if !route.cloud {
             let ollama = self.ollama()?;
             let permit = self.authorize_send(Some(conversation_id))?;
@@ -609,7 +609,7 @@ impl Api {
         mut on_event: impl FnMut(ChatEvent) + Send,
     ) -> Result<Message, ApiError> {
         let route = self.conversation_route(conversation_id)?;
-        let mut sink = |update: omnia_chat::Update| on_event(update.into());
+        let mut sink = |update: kelume_chat::Update| on_event(update.into());
         if !route.cloud {
             let ollama = self.ollama()?;
             let permit = self.authorize_send(Some(conversation_id))?;
@@ -629,13 +629,13 @@ impl Api {
     }
 
     /// Where the conversation's own model is.
-    fn conversation_route(&self, conversation_id: &str) -> Result<omnia_chat::Route, ApiError> {
+    fn conversation_route(&self, conversation_id: &str) -> Result<kelume_chat::Route, ApiError> {
         let conversation = self.chat.conversation(conversation_id)?;
-        let model = conversation.model.ok_or(omnia_chat::ChatError::NoModel)?;
+        let model = conversation.model.ok_or(kelume_chat::ChatError::NoModel)?;
         self.route(&conversation.provider, &model, false, false)
     }
 
-    fn finish_cloud_reply(&self, reply: omnia_store::MessageRow) -> Result<Message, ApiError> {
+    fn finish_cloud_reply(&self, reply: kelume_store::MessageRow) -> Result<Message, ApiError> {
         self.note_cloud_outcome(reply.error_code.as_deref());
         let usage = self.store.conversation_usage(&reply.conversation_id)?;
         Ok(Message::from(reply).with_usage(&usage))
@@ -647,7 +647,7 @@ impl Api {
     }
 
     /// Lets the conversation's local model title it after the first reply.
-    /// `None` when the title stays as it is (see [`omnia_chat::Chat::name`]).
+    /// `None` when the title stays as it is (see [`kelume_chat::Chat::name`]).
     pub async fn name_conversation(&self, conversation_id: &str) -> Result<Option<Conversation>, ApiError> {
         let ollama = self.ollama()?;
         let permit = self.authorize_send(Some(conversation_id))?;
@@ -730,15 +730,15 @@ impl Api {
     pub fn export_audit_log(&self) -> Result<AuditExport, ApiError> {
         let permit = self.security.authorize(
             Request::new(Actor::User, Action::DataExport, AUDIT_LOG_RESOURCE)
-                .summary("Save the whole audit log as a CSV file in OMNIA's data folder."),
+                .summary("Save the whole audit log as a CSV file in Kelume's data folder."),
         )?;
         let dir = self.data_dir.exports_dir();
-        std::fs::create_dir_all(&dir).map_err(omnia_security::SecurityError::from)?;
-        let stamp = omnia_security::iso_utc(self.security.now_ms()).replace([':', '.'], "-");
+        std::fs::create_dir_all(&dir).map_err(kelume_security::SecurityError::from)?;
+        let stamp = kelume_security::iso_utc(self.security.now_ms()).replace([':', '.'], "-");
         let (path, file) = create_new_file(&dir, &format!("audit-log-{stamp}"), "csv")?;
         let mut out = std::io::BufWriter::new(file);
         let rows = self.security.export_audit_csv(&permit, &mut out)?;
-        std::io::Write::flush(&mut out).map_err(omnia_security::SecurityError::from)?;
+        std::io::Write::flush(&mut out).map_err(kelume_security::SecurityError::from)?;
         tracing::info!(rows, "audit log exported");
         Ok(AuditExport { path: path.display().to_string(), rows })
     }
@@ -764,7 +764,7 @@ impl Api {
     /// Sending to the local Ollama is ordinary for the user: allowed and
     /// recorded, never asked. Cloud sends go through `approve_cloud`.
     fn authorize_send(&self, conversation_id: Option<&str>) -> Result<Permit, ApiError> {
-        let mut request = Request::new(Actor::User, Action::ProviderSend, omnia_chat::OLLAMA_PROVIDER);
+        let mut request = Request::new(Actor::User, Action::ProviderSend, kelume_chat::OLLAMA_PROVIDER);
         if let Some(id) = conversation_id {
             request = request.in_conversation(id);
         }
@@ -803,7 +803,7 @@ pub(crate) fn create_new_file(
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(file) => return Ok((path, file)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(omnia_security::SecurityError::from(e).into()),
+            Err(e) => return Err(kelume_security::SecurityError::from(e).into()),
         }
     }
     Err(ApiError::new(ErrorCode::Storage, "Could not find a free file name for the export."))
@@ -823,8 +823,8 @@ mod tests {
         let api = api_in(&tmp);
         let info = api.app_info().unwrap();
         assert_eq!(info.api_version, API_VERSION);
-        assert_eq!(info.schema_version, omnia_store::LATEST_SCHEMA_VERSION);
-        assert!(tmp.path().join("data/omnia.db").is_file());
+        assert_eq!(info.schema_version, kelume_store::LATEST_SCHEMA_VERSION);
+        assert!(tmp.path().join("data/kelume.db").is_file());
         assert!(tmp.path().join("data/logs").is_dir());
     }
 
@@ -887,7 +887,7 @@ mod tests {
         let dir = DataDir::at(tmp.path());
         dir.ensure().unwrap();
         {
-            let conn = omnia_store::Store::open(&dir.database_path()).unwrap();
+            let conn = kelume_store::Store::open(&dir.database_path()).unwrap();
             drop(conn);
         }
         // Simulate a database written by a future version.
@@ -899,8 +899,8 @@ mod tests {
         assert_eq!(json["code"], "schema_too_new");
     }
 
-    async fn api_with_mock(tmp: &tempfile::TempDir) -> (Api, omnia_ai::testing::MockOllama) {
-        let mock = omnia_ai::testing::MockOllama::start().await;
+    async fn api_with_mock(tmp: &tempfile::TempDir) -> (Api, kelume_ai::testing::MockOllama) {
+        let mock = kelume_ai::testing::MockOllama::start().await;
         let api = api_in(tmp);
         api.set_ollama_url(mock.url().as_str()).unwrap();
         (api, mock)

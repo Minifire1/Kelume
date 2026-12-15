@@ -9,13 +9,13 @@ rust-version = "1.92"
 publish = false
 
 [workspace.dependencies]
-omnia-kernel = { path = "crates/kernel" }
-omnia-store = { path = "crates/store" }
-omnia-security = { path = "crates/security" }
-omnia-ai = { path = "crates/ai" }
-omnia-chat = { path = "crates/chat" }
-omnia-knowledge = { path = "crates/knowledge" }
-omnia-api = { path = "crates/api" }
+kelume-kernel = { path = "crates/kernel" }
+kelume-store = { path = "crates/store" }
+kelume-security = { path = "crates/security" }
+kelume-ai = { path = "crates/ai" }
+kelume-chat = { path = "crates/chat" }
+kelume-knowledge = { path = "crates/knowledge" }
+kelume-api = { path = "crates/api" }
 
 blake3 = "1.8"
 # Local calendar months for the cloud spending cap.

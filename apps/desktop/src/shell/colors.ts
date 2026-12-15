@@ -2,7 +2,7 @@
  * The user's own colours (v1.2.1, Settings > Appearance > Colors).
  *
  * Each colour role maps to one or more design tokens in styles/tokens.css.
- * A role left empty keeps OMNIA's own colour for that mode. The chosen
+ * A role left empty keeps Kelume's own colour for that mode. The chosen
  * values are written onto <html> as inline custom properties (CSSOM, so the
  * strict style-src CSP still holds), and the living graphics take theirs
  * from the same set.
@@ -38,7 +38,7 @@ export const ROLES: readonly RoleInfo[] = [
   { role: "danger", label: "Warnings", hint: "Errors and actions that delete things.", group: "more" },
 ];
 
-/** OMNIA's own colours, as in tokens.css. Lines are shown as the solid colour they read as. */
+/** Kelume's own colours, as in tokens.css. Lines are shown as the solid colour they read as. */
 export const DEFAULTS: Record<ColorMode, Record<ColorRole, string>> = {
   dark: {
     accent: "#ff8c4d",
@@ -201,7 +201,7 @@ function rgba(hex: string, alpha: number): string {
 
 // ---- Resolving and checking a set ----
 
-/** Every role's colour for a mode: the user's where set, OMNIA's otherwise. */
+/** Every role's colour for a mode: the user's where set, Kelume's otherwise. */
 export function resolve(colors: ColorSet, mode: ColorMode): Record<ColorRole, string> {
   const out = { ...DEFAULTS[mode] };
   for (const { role } of ROLES) {

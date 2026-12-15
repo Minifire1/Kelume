@@ -1,8 +1,8 @@
 //! M2 through the command API: approvals, grants, the audit log and its
 //! export, the way the UI uses them.
 
-use omnia_api::{Api, ApiError, ApprovalAnswer, ApprovalRequest, AuditFilter, ErrorCode, Scope, Tier};
-use omnia_kernel::DataDir;
+use kelume_api::{Api, ApiError, ApprovalAnswer, ApprovalRequest, AuditFilter, ErrorCode, Scope, Tier};
+use kelume_kernel::DataDir;
 
 /// Text planted in a conversation; it must never reach the audit log.
 const PLANTED: &str = "Planted-Text-7f3a only for this test";
@@ -11,8 +11,8 @@ fn dir(tmp: &tempfile::TempDir) -> DataDir {
     DataDir::at(tmp.path().join("data"))
 }
 
-async fn api_with_conversation(tmp: &tempfile::TempDir) -> (Api, omnia_ai::testing::MockOllama, String) {
-    let mock = omnia_ai::testing::MockOllama::start().await;
+async fn api_with_conversation(tmp: &tempfile::TempDir) -> (Api, kelume_ai::testing::MockOllama, String) {
+    let mock = kelume_ai::testing::MockOllama::start().await;
     let api = Api::open(dir(tmp), "0.0.0-test").unwrap();
     api.set_ollama_url(mock.url().as_str()).unwrap();
     let reply = api.send_message(None, "ollama", "qwen3:8b", PLANTED, &[], &[], |_| {}).await.unwrap();
@@ -151,8 +151,8 @@ async fn an_edited_audit_row_is_reported_on_the_next_start() {
         assert!(api.app_info().unwrap().audit_chain.intact);
     }
     {
-        // Someone edits the database by hand while OMNIA is closed.
-        let store = omnia_store::Store::open(&dir(&tmp).database_path()).unwrap();
+        // Someone edits the database by hand while Kelume is closed.
+        let store = kelume_store::Store::open(&dir(&tmp).database_path()).unwrap();
         store
             .tamper("DROP TRIGGER audit_log_no_update; UPDATE audit_log SET decision = 'deny' WHERE seq = 2;")
             .unwrap();

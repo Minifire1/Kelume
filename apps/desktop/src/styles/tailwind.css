@@ -1,8 +1,8 @@
 /*
  * Tailwind v4 entry (v1.2). No preflight: app.css keeps its own small reset.
- * Layer order: Tailwind theme, OMNIA's app.css, then components and utilities,
+ * Layer order: Tailwind theme, Kelume's app.css, then components and utilities,
  * so a utility class on a shadcn component always beats app.css element rules.
- * Colours and fonts come only from OMNIA tokens (tokens.css), never Tailwind's palette.
+ * Colours and fonts come only from Kelume tokens (tokens.css), never Tailwind's palette.
  */
 @layer theme, base, app, components, utilities;
 

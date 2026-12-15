@@ -3,6 +3,6 @@ import type { ColorSet } from "./ColorSet";
 
 /**
  * The user's own colours, one set per light/dark mode (v1.2.1). A role
- * left `None` keeps OMNIA's own colour for that mode.
+ * left `None` keeps Kelume's own colour for that mode.
  */
 export type CustomColors = { dark: ColorSet, light: ColorSet, };

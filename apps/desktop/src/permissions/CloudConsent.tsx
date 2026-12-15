@@ -32,7 +32,7 @@ export function CloudConsentView({ consent, excluded, onToggle, edited }: Props)
         <dt>Why</dt>
         <dd>{consent.routeReason}</dd>
         <dt>Prompt</dt>
-        <dd>about {count(consent.estimatedInputTokens)} tokens (OMNIA's own estimate, on the high side)</dd>
+        <dd>about {count(consent.estimatedInputTokens)} tokens (Kelume's own estimate, on the high side)</dd>
         <dt>Reply</dt>
         <dd>up to {count(consent.maxOutputTokens)} tokens</dd>
         {consent.instruction && (

@@ -1,6 +1,6 @@
 //! Notes as plain `.md` files.
 
-use omnia_store::NoteRow;
+use kelume_store::NoteRow;
 
 use crate::UNTITLED;
 

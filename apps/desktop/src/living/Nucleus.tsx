@@ -12,7 +12,7 @@ interface Props {
   className?: string;
 }
 
-/** The OMNIA Nucleus, drawn by the living engine. Decorative: state is also given in words wherever it is shown. */
+/** The Kelume Nucleus, drawn by the living engine. Decorative: state is also given in words wherever it is shown. */
 export function NucleusView({ state, cloud, size, className }: Props) {
   const host = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

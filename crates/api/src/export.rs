@@ -1,7 +1,7 @@
-//! The full data export (M5): everything OMNIA holds in one ZIP file.
+//! The full data export (M5): everything Kelume holds in one ZIP file.
 //!
 //! The ZIP has a consistent copy of the database (the complete record, which
-//! a later OMNIA can open as it is), plus readable copies of the same data
+//! a later Kelume can open as it is), plus readable copies of the same data
 //! for people and other tools: every note as a `.md` file in its folders,
 //! every conversation as a Markdown transcript, and the audit log as CSV.
 //! `manifest.json` lists each file with its size and BLAKE3 hash. Provider
@@ -13,9 +13,9 @@ use std::collections::HashSet;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
-use omnia_knowledge::{export_text, file_stem, folder_dir_name};
-use omnia_security::{ALL_DATA_RESOURCE, Action, Request, SecurityError, Subject as Actor, iso_utc};
-use omnia_store::{ConversationRow, MessageRole, MessageRow, MessageStatus};
+use kelume_knowledge::{export_text, file_stem, folder_dir_name};
+use kelume_security::{ALL_DATA_RESOURCE, Action, Request, SecurityError, Subject as Actor, iso_utc};
+use kelume_store::{ConversationRow, MessageRole, MessageRow, MessageStatus};
 use serde::Serialize;
 use ts_rs::TS;
 use zip::write::SimpleFileOptions;
@@ -24,9 +24,11 @@ use crate::{Api, ApiError, ErrorCode, create_new_file};
 
 /// The export format, written into `manifest.json`. Bumped when the layout
 /// of the ZIP changes.
+/// The id is kept from the app's old name (OMNIA) so it stays the same for
+/// exports made before the rename.
 pub const EXPORT_FORMAT: &str = "omnia-export-v1";
 
-/// A ZIP file OMNIA wrote into the data folder's `exports` folder.
+/// A ZIP file Kelume wrote into the data folder's `exports` folder.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -59,19 +61,19 @@ struct ManifestFile {
 }
 
 const README: &str = "\
-OMNIA data export
+Kelume data export
 =================
 
-This ZIP holds everything OMNIA kept when it was made, except provider API
+This ZIP holds everything Kelume kept when it was made, except provider API
 keys, which stay in Windows Credential Manager and are never exported.
 
-omnia.db          The complete database: conversations, notes with their
+kelume.db          The complete database: conversations, notes with their
                   history, folders, settings, permissions, the audit log and
                   cloud spending records. A SQLite 3 file; any SQLite tool can
-                  read it. To bring it back, close OMNIA and put it in place
-                  of omnia.db in the data folder (move the old one aside).
+                  read it. To bring it back, close Kelume and put it in place
+                  of kelume.db in the data folder (move the old one aside).
 notes/            Every note that is not in the trash, as a Markdown file,
-                  in its folders. History and trashed notes are in omnia.db.
+                  in its folders. History and trashed notes are in kelume.db.
 conversations/    Every conversation as a Markdown transcript, with the
                   notes attached to each message.
 audit-log.csv     The audit log, one row per decision, oldest first.
@@ -194,7 +196,7 @@ fn zip_time(t: chrono::NaiveDateTime) -> Option<zip::DateTime> {
 }
 
 impl Api {
-    /// Writes everything OMNIA holds, except provider keys, as one ZIP file
+    /// Writes everything Kelume holds, except provider keys, as one ZIP file
     /// in the data folder's `exports` folder. Sensitive: asks first. Never
     /// overwrites a file; a failed export leaves nothing behind.
     pub fn export_all_data(&self) -> Result<DataExport, ApiError> {
@@ -202,7 +204,7 @@ impl Api {
         let permit =
             self.security
                 .authorize(Request::new(Actor::User, Action::DataExport, ALL_DATA_RESOURCE).summary(format!(
-                "Save a copy of everything in OMNIA as a ZIP file in OMNIA's data folder: {} conversations, {} notes \
+                "Save a copy of everything in Kelume as a ZIP file in Kelume's data folder: {} conversations, {} notes \
                  with their history, settings, permissions, the audit log and spending records. Provider keys are \
                  not included.",
                 counts.conversations,
@@ -212,19 +214,19 @@ impl Api {
         std::fs::create_dir_all(&dir).map_err(io_error)?;
         let now = self.security.now_ms();
         let stamp = iso_utc(now).replace([':', '.'], "-");
-        let (path, file) = create_new_file(&dir, &format!("omnia-export-{stamp}"), "zip")?;
+        let (path, file) = create_new_file(&dir, &format!("kelume-export-{stamp}"), "zip")?;
         let mut zip_cleanup = Cleanup { path: path.clone(), keep: false };
 
         // A consistent copy of the database, made first so every readable
         // copy below can be checked against it.
-        let snapshot = dir.join(format!("omnia-export-{stamp}.db.partial"));
+        let snapshot = dir.join(format!("kelume-export-{stamp}.db.partial"));
         let _ = std::fs::remove_file(&snapshot);
         let _snapshot_cleanup = Cleanup { path: snapshot.clone(), keep: false };
         self.store.snapshot_to(&snapshot)?;
 
         let mut out = ZipOut::new(std::io::BufWriter::new(file));
         out.add_bytes("README.txt", README.replace('\n', "\r\n").as_bytes())?;
-        out.add_file("omnia.db", &snapshot)?;
+        out.add_file("kelume.db", &snapshot)?;
 
         let notes = self.notes.export_set(None)?;
         for (folders, note) in &notes {
@@ -286,10 +288,10 @@ fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String
         out.push_str(&format!("\n---\n\n**{who}** · {}\n\n", m.created_at));
         for a in &m.attachments {
             match a.kind {
-                omnia_store::AttachmentKind::Note => {
+                kelume_store::AttachmentKind::Note => {
                     out.push_str(&format!("> Attached note: {} (revision {})\n", a.title, a.revision))
                 }
-                omnia_store::AttachmentKind::Chat => out.push_str(&format!("> Excerpt of the chat: {}\n", a.title)),
+                kelume_store::AttachmentKind::Chat => out.push_str(&format!("> Excerpt of the chat: {}\n", a.title)),
             }
         }
         if !m.attachments.is_empty() {
@@ -303,7 +305,7 @@ fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String
         match m.status {
             MessageStatus::Complete | MessageStatus::Streaming => {}
             MessageStatus::Stopped => out.push_str("\n*Stopped.*\n"),
-            MessageStatus::Interrupted => out.push_str("\n*Cut off when OMNIA closed.*\n"),
+            MessageStatus::Interrupted => out.push_str("\n*Cut off when Kelume closed.*\n"),
             MessageStatus::Failed => {
                 out.push_str(&format!("\n*Failed: {}*\n", m.error_message.as_deref().unwrap_or("no reason recorded")))
             }
