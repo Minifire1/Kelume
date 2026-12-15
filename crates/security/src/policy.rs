@@ -5,7 +5,7 @@
 /// never taken from the caller's arguments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Subject {
-    /// The person using OMNIA, through its own window.
+    /// The person using Kelume, through its own window.
     User,
     /// A model acting on the user's behalf. No code path acts as the
     /// assistant yet; the rules for it are in place for the first one.
@@ -21,7 +21,7 @@ pub enum Action {
     ProviderSend,
     /// Delete a conversation and its messages. Resource: the conversation id.
     ConversationDelete,
-    /// Write OMNIA data to a file. Resource: what is exported.
+    /// Write Kelume data to a file. Resource: what is exported.
     DataExport,
     /// Withdraw a standing grant. Resource: the grant id.
     PermissionRevoke,

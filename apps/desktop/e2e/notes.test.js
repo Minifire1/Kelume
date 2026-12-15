@@ -3,7 +3,7 @@
 // search across a restart, export and delete through the permission prompt,
 // the search index rebuilt when it is lost, and note text kept out of the
 // logs and the audit log.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -17,7 +17,7 @@ import { launch } from "./harness.js";
 const created = [];
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -70,7 +70,7 @@ describe("M4 notes and search", () => {
       await app.close();
     }
 
-    const db = new DatabaseSync(join(dataDir, "omnia.db"));
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
     const row = db.prepare("SELECT title, body FROM notes").get();
     db.close();
     assert.equal(row.title, `Launch ${planted}`);
@@ -106,7 +106,7 @@ describe("M4 notes and search", () => {
       await app.close();
     }
 
-    const audit = new DatabaseSync(join(dataDir, "omnia.db"));
+    const audit = new DatabaseSync(join(dataDir, "kelume.db"));
     const rows = audit.prepare("SELECT * FROM audit_log").all();
     audit.close();
     assert.ok(rows.some((r) => r.action === "note.write" && r.decision === "allow"));

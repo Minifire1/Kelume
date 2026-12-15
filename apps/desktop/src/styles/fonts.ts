@@ -1,4 +1,4 @@
-// IBM Plex, bundled (SIL OFL 1.1). OMNIA works offline and the CSP forbids
+// IBM Plex, bundled (SIL OFL 1.1). Kelume works offline and the CSP forbids
 // remote fonts, so the woff2 files ship inside the app. Only the weights the
 // design uses are loaded.
 import "@fontsource/ibm-plex-sans/latin-400.css";

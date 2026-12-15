@@ -1,13 +1,15 @@
-# OMNIA
+# Kelume
 
 **A local-first AI workspace for the Windows desktop.**
 
-OMNIA brings an AI assistant, a personal knowledge base and everyday working tools into one desktop app. It runs on your PC, works offline with local models, and never sends your data to a cloud provider without asking you first and showing exactly what will be sent.
+_Kelume was called OMNIA up to v1.2.0. Updating keeps all your data: the first start moves the old data folder and saved API key over to the new name._
+
+Kelume brings an AI assistant, a personal knowledge base and everyday working tools into one desktop app. It runs on your PC, works offline with local models, and never sends your data to a cloud provider without asking you first and showing exactly what will be sent.
 
 > **Status: V1 (v1.1.3).** All six V1 milestones are done; v1.1.x adds chat essentials.
 > You can chat with the models installed in your local [Ollama](https://ollama.com), fully offline,
 > with conversations saved on your PC. With your own Anthropic API key you can also use Claude:
-> before every cloud message OMNIA shows exactly what would be sent and what it may cost, sends
+> before every cloud message Kelume shows exactly what would be sent and what it may cost, sends
 > nothing until you allow it, and stops at a monthly spending cap you set. Markdown notes with
 > folders, history and full-text search (Ctrl+K) live in the same local database, and any note can
 > go with a chat message. Sensitive actions ask first, every decision is kept in a tamper-evident
@@ -16,9 +18,9 @@ OMNIA brings an AI assistant, a personal knowledge base and everyday working too
 
 ---
 
-## Why OMNIA
+## Why Kelume
 
-Most AI apps are a chat box in front of someone else's server. OMNIA starts from the opposite end:
+Most AI apps are a chat box in front of someone else's server. Kelume starts from the opposite end:
 
 - Your PC is the main place where the work runs and where the data lives.
 - Local models (through [Ollama](https://ollama.com)) are a first-class option, not a fallback.
@@ -30,7 +32,7 @@ Most AI apps are a chat box in front of someone else's server. OMNIA starts from
 These are fixed and every feature has to respect them.
 
 1. **Local-first.** Local features keep working with no internet connection and no server.
-2. **No mandatory account or proprietary cloud.** OMNIA is free to use and needs no sign-up.
+2. **No mandatory account or proprietary cloud.** Kelume is free to use and needs no sign-up.
 3. **Consent before cloud.** Personal data, files or content are never sent to a cloud provider without approval for that specific request, with a clear view of what will be transmitted.
 4. **Granular permissions.** The assistant, agents, tools and devices can only reach the resources they have been granted. Nothing can grant itself more access.
 5. **Approvals by risk level.** Ordinary actions can run on their own, sensitive actions ask first, critical actions always need explicit authorisation.
@@ -107,7 +109,7 @@ Search indexes are always derived from SQLite. They can be rebuilt at any time a
 
 ### Architecture
 
-OMNIA is **one Rust process with embedded engines**, shown in a WebView2 window.
+Kelume is **one Rust process with embedded engines**, shown in a WebView2 window.
 
 The core is a Rust workspace of crates in four layers, with dependencies pointing downward only:
 
@@ -147,9 +149,9 @@ The design system, accepted for V1, is in [docs/design.md](docs/design.md).
 
 ## Try it
 
-Builds are published on the [Releases page](https://github.com/Minifire1/omnia/releases).
+Builds are published on the [Releases page](https://github.com/Minifire1/kelume/releases).
 
-**What you will see.** OMNIA 1.0 is a chat and notes app that is local first. The first start
+**What you will see.** Kelume 1.0 is a chat and notes app that is local first. The first start
 shows a short welcome page that checks Ollama for you. It finds
 [Ollama](https://ollama.com) on your PC, lists the models you have installed, and lets you chat
 with any of them: replies stream in, you can stop them, and conversations are saved so you can
@@ -164,7 +166,7 @@ appears in the model list. Before each message to Claude you see the full reques
 cost and what is left of your cap; you can leave earlier messages out, and nothing is sent until
 you allow that one request. When a local reply fails, "Try with Claude" offers the same thing as
 a one-off. Each reply says which model wrote it and why, and cloud replies show their cost.
-Without a key, OMNIA only connects to services on your own PC, plus one anonymous request to
+Without a key, Kelume only connects to services on your own PC, plus one anonymous request to
 GitHub now and then to see whether a newer version is out (Settings → Updates turns it off).
 
 Notes are Markdown text written in a formatting editor (Markdown shortcuts such as `#`, `-` or
@@ -183,7 +185,7 @@ index and the audit log and can save a report with the logs for a bug report. A 
 
 **Before you start,** install [Ollama](https://ollama.com/download) and at least one model (see
 below), for example `ollama pull qwen3:8b` in a terminal. If Ollama listens somewhere other than
-`127.0.0.1:11434`, set the address in OMNIA's Settings (only addresses on this PC are accepted).
+`127.0.0.1:11434`, set the address in Kelume's Settings (only addresses on this PC are accepted).
 
 **Which model to install.** A model runs fast when it fits in your graphics card's memory (VRAM):
 roughly its download size plus 1–2 GB. One that does not fit still works, partly on the CPU, but
@@ -196,23 +198,23 @@ replies come much more slowly. Recommended (checked December 2026):
 | 12 GB of VRAM, second opinion | Gemma 4 12B | 7.7 GB | `ollama pull gemma4:12b` |
 | 24 GB of VRAM | Qwen3.8 27B | 18 GB | `ollama pull qwen3.8:27b` |
 
-Qwen3 models think before they answer; OMNIA shows that reasoning in a collapsed section. You can
-install several and pick one per conversation. OMNIA uses text only, so a model's image or audio
+Qwen3 models think before they answer; Kelume shows that reasoning in a collapsed section. You can
+install several and pick one per conversation. Kelume uses text only, so a model's image or audio
 abilities are not used in V1. Check each model's licence on its [Ollama page](https://ollama.com/library)
 if that matters for your use.
 
 **Install it** (Windows 10/11 x64):
 
-1. Open the [Releases page](https://github.com/Minifire1/omnia/releases) and download the `.msi`
+1. Open the [Releases page](https://github.com/Minifire1/kelume/releases) and download the `.msi`
    from the newest release. A `.sha256` file next to it lets you check the download.
 2. Run the `.msi`. The installer is not code-signed, so Windows SmartScreen will warn you. Choose
    **More info**, then **Run anyway**.
-3. Open **OMNIA** from the Start menu.
+3. Open **Kelume** from the Start menu.
 
-Contributors can also download the `omnia-windows-msi` artifact from any green
-[CI run on `main`](https://github.com/Minifire1/omnia/actions/workflows/ci.yml?query=branch%3Amain).
+Contributors can also download the `kelume-windows-msi` artifact from any green
+[CI run on `main`](https://github.com/Minifire1/kelume/actions/workflows/ci.yml?query=branch%3Amain).
 
-OMNIA keeps its data in `%LOCALAPPDATA%\OMNIA` (a SQLite database, a rebuildable search index and
+Kelume keeps its data in `%LOCALAPPDATA%\Kelume` (a SQLite database, a rebuildable search index and
 daily log files).
 Uninstalling from Windows Settings removes the app but leaves that folder, so delete it by hand if
 you want a clean slate.
@@ -234,19 +236,19 @@ pnpm build        # builds the .msi into target/release/bundle/msi
 Checks, the same ones CI runs:
 
 ```powershell
-pnpm --filter @omnia/desktop check     # TypeScript, ESLint, Vitest
-pnpm --filter @omnia/desktop exec vite build
+pnpm --filter @kelume/desktop check     # TypeScript, ESLint, Vitest
+pnpm --filter @kelume/desktop exec vite build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace                 # also regenerates TypeScript bindings
-pnpm --filter @omnia/desktop tauri build --no-bundle --features e2e-devtools
-$env:OMNIA_E2E_EXE = "$PWD\target\release\omnia.exe"; pnpm --filter @omnia/desktop e2e
+pnpm --filter @kelume/desktop tauri build --no-bundle --features e2e-devtools
+$env:KELUME_E2E_EXE = "$PWD\target\release\kelume.exe"; pnpm --filter @kelume/desktop e2e
 ```
 
 `cargo test` needs `apps/desktop/dist` to exist, so run the Vite build once first. Set
-`OMNIA_DATA_DIR` to run the app against a different data folder, and `OMNIA_LOG=debug` for more
+`KELUME_DATA_DIR` to run the app against a different data folder, and `KELUME_LOG=debug` for more
 detailed logs.
 
 ## Licence
 
-OMNIA is free software, released under the [GNU General Public License v3.0](LICENSE). It is free to use, with no paid licences and no mandatory account.
+Kelume is free software, released under the [GNU General Public License v3.0](LICENSE). It is free to use, with no paid licences and no mandatory account.

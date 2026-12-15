@@ -11,13 +11,13 @@
 //!    bytes, the approval matches their digest, and only then is anything
 //!    sent. Any other bytes would need a new approval.
 
-use omnia_ai::anthropic::{self, CloudModel};
-use omnia_ai::credentials::validate_anthropic_key;
-use omnia_ai::{AiError, CredentialError};
-use omnia_chat::router::{self, CloudState, NoRoute, RouteInput};
-use omnia_chat::spend::NANO_PER_CENT;
-use omnia_chat::{Budget, CloudPlan, Reservation, Route};
-use omnia_security::{Action, Permit, Request, SecurityError, Subject as Actor};
+use kelume_ai::anthropic::{self, CloudModel};
+use kelume_ai::credentials::validate_anthropic_key;
+use kelume_ai::{AiError, CredentialError};
+use kelume_chat::router::{self, CloudState, NoRoute, RouteInput};
+use kelume_chat::spend::NANO_PER_CENT;
+use kelume_chat::{Budget, CloudPlan, Reservation, Route};
+use kelume_security::{Action, Permit, Request, SecurityError, Subject as Actor};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -210,7 +210,7 @@ impl Api {
             Request::new(Actor::User, Action::CredentialWrite, anthropic::PROVIDER)
                 .summary("Save the Anthropic API key."),
         )?;
-        omnia_kernel::register_secret(key);
+        kelume_kernel::register_secret(key);
         self.secrets.set(anthropic::PROVIDER, key).map_err(credential_error)?;
         tracing::info!(provider = anthropic::PROVIDER, "API key saved");
         self.cloud_status().await
@@ -242,7 +242,7 @@ impl Api {
         Ok(match result {
             Ok(()) => KeyCheck { ok: true, error_code: None, message: "Anthropic accepted the key.".into() },
             Err(e) => {
-                KeyCheck { ok: false, error_code: Some(omnia_chat::error_code(&e).into()), message: e.to_string() }
+                KeyCheck { ok: false, error_code: Some(kelume_chat::error_code(&e).into()), message: e.to_string() }
             }
         })
     }
@@ -288,7 +288,7 @@ impl Api {
             .into_iter()
             .map(|u| UsageEntry {
                 id: u.id,
-                at: omnia_security::iso_utc(u.at_ms),
+                at: kelume_security::iso_utc(u.at_ms),
                 model: u.model,
                 conversation_id: u.conversation_id,
                 input_tokens: u.input_tokens + u.cache_read_tokens + u.cache_write_tokens,
@@ -420,8 +420,8 @@ impl Api {
                             .map(|t| ConsentMessage {
                                 id: t.message_id.clone(),
                                 role: match t.role {
-                                    omnia_ai::Role::User => MessageRole::User,
-                                    omnia_ai::Role::Assistant => MessageRole::Assistant,
+                                    kelume_ai::Role::User => MessageRole::User,
+                                    kelume_ai::Role::Assistant => MessageRole::Assistant,
                                 },
                                 text: t.text.clone(),
                                 attachments: t.attachments.clone(),
@@ -449,7 +449,7 @@ impl Api {
             .spending
             .reserve(&self.store, self.cap_nano()?, self.security.now_ms(), high)?
             .map_err(|over| over_cap(over.budget, over.worst_case_nano))?;
-        omnia_kernel::register_secret(&key);
+        kelume_kernel::register_secret(&key);
         Ok(Approved { permit, reservation, key })
     }
 
@@ -545,8 +545,8 @@ impl From<Budget> for BudgetInfo {
             spent_nano_usd: b.spent_nano,
             reserved_nano_usd: b.reserved_nano,
             left_nano_usd: b.left_nano(),
-            month_start: omnia_security::iso_utc(b.month_start_ms),
-            resets_at: omnia_security::iso_utc(b.next_month_ms),
+            month_start: kelume_security::iso_utc(b.month_start_ms),
+            resets_at: kelume_security::iso_utc(b.next_month_ms),
         }
     }
 }

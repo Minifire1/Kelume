@@ -81,7 +81,7 @@ export function NotesSettings() {
         </p>
       )}
       <p className="hint">
-        Notes are kept in OMNIA&apos;s database with their history. The search index is a separate file (index.db)
+        Notes are kept in Kelume&apos;s database with their history. The search index is a separate file (index.db)
         built from them; it is rebuilt by itself when it is missing or damaged. Exports are written to the exports
         folder in the data folder and never replace an existing file.
       </p>

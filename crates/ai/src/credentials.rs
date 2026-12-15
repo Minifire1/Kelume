@@ -9,7 +9,11 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 /// The name the credentials are filed under in Credential Manager.
-pub const SERVICE: &str = "OMNIA";
+pub const SERVICE: &str = "Kelume";
+
+/// The name used up to v1.2.0, when the app was called OMNIA. A key found
+/// there is moved under [`SERVICE`] the first time it is read.
+pub const LEGACY_SERVICE: &str = "OMNIA";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CredentialError {
@@ -46,7 +50,7 @@ impl SecretStore for SystemStore {
     fn get(&self, provider: &str) -> Result<Option<String>, CredentialError> {
         match entry(provider)?.get_password() {
             Ok(secret) => Ok(Some(secret)),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(keyring::Error::NoEntry) => adopt_legacy(provider),
             Err(e) => Err(store_error(e)),
         }
     }
@@ -54,9 +58,15 @@ impl SecretStore for SystemStore {
         entry(provider)?.set_password(secret).map_err(store_error)
     }
     fn delete(&self, provider: &str) -> Result<bool, CredentialError> {
+        // A key never read since the rename may still sit under the old name.
+        let legacy = match legacy_entry(provider)?.delete_credential() {
+            Ok(()) => true,
+            Err(keyring::Error::NoEntry) => false,
+            Err(e) => return Err(store_error(e)),
+        };
         match entry(provider)?.delete_credential() {
             Ok(()) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(keyring::Error::NoEntry) => Ok(legacy),
             Err(e) => Err(store_error(e)),
         }
     }
@@ -65,6 +75,27 @@ impl SecretStore for SystemStore {
 #[cfg(windows)]
 fn entry(provider: &str) -> Result<keyring::Entry, CredentialError> {
     keyring::Entry::new(SERVICE, provider).map_err(store_error)
+}
+
+#[cfg(windows)]
+fn legacy_entry(provider: &str) -> Result<keyring::Entry, CredentialError> {
+    keyring::Entry::new(LEGACY_SERVICE, provider).map_err(store_error)
+}
+
+/// Moves a key saved by OMNIA under the new name. If the copy cannot be
+/// written, the old entry is left alone and the key is still used.
+#[cfg(windows)]
+fn adopt_legacy(provider: &str) -> Result<Option<String>, CredentialError> {
+    let old = legacy_entry(provider)?;
+    let secret = match old.get_password() {
+        Ok(secret) => secret,
+        Err(keyring::Error::NoEntry) => return Ok(None),
+        Err(e) => return Err(store_error(e)),
+    };
+    if entry(provider)?.set_password(&secret).is_ok() {
+        let _ = old.delete_credential();
+    }
+    Ok(Some(secret))
 }
 
 /// keyring's errors describe the store, never the secret.

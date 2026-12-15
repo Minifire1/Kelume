@@ -1,11 +1,11 @@
 //! Thin Tauri wrappers: each command forwards to one `Api` method.
 //! Keep logic out of here so it stays testable without a webview.
 
-use omnia_api::{
+use kelume_api::{
     ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, ChatEvent, CloudStatus,
-    CloudUsage, Conversation, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message, MotionPreference, Note,
-    NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences, ReplyLength, ReplyTime,
-    SearchHit, SearchIndexStatus, ThemePreference, UpdateStatus,
+    CloudUsage, Conversation, CustomColors, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message,
+    MotionPreference, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences,
+    ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TextSize, ThemePreference, UpdateStatus,
 };
 use tauri::State;
 use tauri::ipc::Channel;
@@ -30,6 +30,39 @@ pub fn set_theme(core: State<'_, Core>, theme: ThemePreference) -> Result<Prefer
 #[tauri::command]
 pub fn set_motion(core: State<'_, Core>, motion: MotionPreference) -> Result<Preferences, ApiError> {
     core.api()?.set_motion(motion)
+}
+
+#[tauri::command]
+pub fn set_colors(core: State<'_, Core>, colors: CustomColors) -> Result<Preferences, ApiError> {
+    core.api()?.set_colors(colors)
+}
+
+#[tauri::command]
+pub fn set_sound(core: State<'_, Core>, sound: SoundPreferences) -> Result<Preferences, ApiError> {
+    core.api()?.set_sound(sound)
+}
+
+#[tauri::command]
+pub fn set_text_size(core: State<'_, Core>, size: TextSize) -> Result<Preferences, ApiError> {
+    core.api()?.set_text_size(size)
+}
+
+/// Saves the zoom and applies it to the window that asked. Returns the zoom
+/// that is now in effect.
+#[tauri::command]
+pub fn set_zoom<R: tauri::Runtime>(
+    core: State<'_, Core>,
+    webview: tauri::Webview<R>,
+    zoom: u16,
+) -> Result<u16, ApiError> {
+    let zoom = core.api()?.set_zoom(zoom)?;
+    crate::apply_zoom(&webview, zoom);
+    Ok(zoom)
+}
+
+#[tauri::command]
+pub fn set_last_conversation(core: State<'_, Core>, conversation_id: Option<String>) -> Result<(), ApiError> {
+    core.api()?.set_last_conversation(conversation_id.as_deref())
 }
 
 #[tauri::command]

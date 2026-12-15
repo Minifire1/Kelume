@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /*
- * shadcn/ui Button, themed to OMNIA's HUD look: square corners, a cut corner on
+ * shadcn/ui Button, themed to Kelume's HUD look: square corners, a cut corner on
  * the primary action, mono labels for quiet actions. Colours come from tokens.
  */
 const buttonVariants = cva(

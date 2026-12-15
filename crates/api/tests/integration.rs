@@ -4,10 +4,10 @@
 
 use std::io::Read;
 
-use omnia_ai::MemoryStore;
-use omnia_ai::testing::{MockAnthropic, MockOllama};
-use omnia_api::{Api, ApiError, ApprovalAnswer, AuditFilter, CloudConfig, ErrorCode, Scope, Tier};
-use omnia_kernel::DataDir;
+use kelume_ai::MemoryStore;
+use kelume_ai::testing::{MockAnthropic, MockOllama};
+use kelume_api::{Api, ApiError, ApprovalAnswer, AuditFilter, CloudConfig, ErrorCode, Scope, Tier};
+use kelume_kernel::DataDir;
 
 const MODEL: &str = "claude-sonnet-5-5";
 const PLANTED_TEXT: &str = "planted-note-text-7f3a";
@@ -39,7 +39,7 @@ fn allow_once(api: &Api, err: ApiError) {
     api.answer_approval(&err.approval.unwrap().id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
 }
 
-fn note_with(api: &Api, title: &str, body: &str) -> omnia_api::Note {
+fn note_with(api: &Api, title: &str, body: &str) -> kelume_api::Note {
     let note = api.create_note(None, title).unwrap();
     api.save_note(&note.id, note.revision, title, body).unwrap()
 }
@@ -209,7 +209,7 @@ async fn everything_is_exported_as_one_zip_without_keys() {
     let files = read_zip(&export.path);
     assert_eq!(files.len() as u32, export.files);
     let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
-    for expected in ["README.txt", "omnia.db", "audit-log.csv", "manifest.json"] {
+    for expected in ["README.txt", "kelume.db", "audit-log.csv", "manifest.json"] {
         assert!(names.contains(&expected), "{expected} missing from {names:?}");
     }
     assert!(names.contains(&format!("notes/Work/{PLANTED_TITLE}.md").as_str()), "{names:?}");
@@ -222,7 +222,7 @@ async fn everything_is_exported_as_one_zip_without_keys() {
     // The manifest lists every other file with its hash.
     let manifest: serde_json::Value =
         serde_json::from_slice(&files.iter().find(|(n, _)| n == "manifest.json").unwrap().1).unwrap();
-    assert_eq!(manifest["format"], omnia_api::EXPORT_FORMAT);
+    assert_eq!(manifest["format"], kelume_api::EXPORT_FORMAT);
     let listed = manifest["files"].as_array().unwrap();
     assert_eq!(listed.len(), files.len() - 1);
     for entry in listed {
@@ -231,9 +231,9 @@ async fn everything_is_exported_as_one_zip_without_keys() {
     }
 
     // The database copy is complete and opens on its own.
-    let db = &files.iter().find(|(n, _)| n == "omnia.db").unwrap().1;
+    let db = &files.iter().find(|(n, _)| n == "kelume.db").unwrap().1;
     let restored = tempfile::tempdir().unwrap();
-    std::fs::write(restored.path().join("omnia.db"), db).unwrap();
+    std::fs::write(restored.path().join("kelume.db"), db).unwrap();
     let copy = Api::open(DataDir::at(restored.path()), "0.0.0-test").unwrap();
     assert_eq!(copy.note(&note.id).unwrap().body, PLANTED_TEXT);
     assert_eq!(copy.messages(&reply.conversation_id).unwrap()[0].attachments.len(), 1);

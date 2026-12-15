@@ -7,8 +7,8 @@
 //! The commands in `src/commands.rs` are one-line forwards to the `Api`
 //! method of the same name, so the methods are called directly here.
 
-use omnia_api::{Api, ApprovalAnswer, AuditFilter, CloudConfig, Scope};
-use omnia_kernel::DataDir;
+use kelume_api::{Api, ApprovalAnswer, AuditFilter, CloudConfig, Scope};
+use kelume_kernel::DataDir;
 
 enum Effect {
     /// Must record a decision for this action.
@@ -23,6 +23,17 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("preferences", Exempt("reads settings")),
     ("set_theme", Audited("settings.write")),
     ("set_motion", Audited("settings.write")),
+    ("set_colors", Audited("settings.write")),
+    ("set_sound", Audited("settings.write")),
+    ("set_text_size", Audited("settings.write")),
+    (
+        "set_zoom",
+        Exempt("view state: remembers a zoom between 50% and 200% and applies it to the window; grants nothing"),
+    ),
+    (
+        "set_last_conversation",
+        Exempt("view state: remembers which existing chat is open, like a title change; grants nothing"),
+    ),
     ("set_ollama_url", Audited("settings.write")),
     (
         "ollama_status",
@@ -102,7 +113,7 @@ const EFFECTS: &[(&str, Effect)] = &[
     (
         "open_release_page",
         Exempt(
-            "hands a github.com release page address that OMNIA builds itself to the default browser; sends nothing",
+            "hands a github.com release page address that Kelume builds itself to the default browser; sends nothing",
         ),
     ),
     ("finish_whats_new", Audited("settings.write")),
@@ -138,8 +149,8 @@ fn last_row(api: &Api) -> Option<(i64, String)> {
 #[tokio::test]
 async fn every_sensitive_command_records_a_decision() {
     let tmp = tempfile::tempdir().unwrap();
-    let mock = omnia_ai::testing::MockOllama::start().await;
-    let cloud = omnia_ai::testing::MockAnthropic::start().await;
+    let mock = kelume_ai::testing::MockOllama::start().await;
+    let cloud = kelume_ai::testing::MockAnthropic::start().await;
     let api = Api::open_with(DataDir::at(tmp.path()), "0.0.0-test", CloudConfig::in_memory(cloud.url())).unwrap();
     let url = mock.url().as_str().to_owned();
     api.set_ollama_url(&url).unwrap();
@@ -150,8 +161,11 @@ async fn every_sensitive_command_records_a_decision() {
         let Audited(action) = effect else { continue };
         let before = last_row(&api).map(|r| r.0).unwrap_or(0);
         match *name {
-            "set_theme" => drop(api.set_theme(omnia_api::ThemePreference::Dark).unwrap()),
-            "set_motion" => drop(api.set_motion(omnia_api::MotionPreference::Reduced).unwrap()),
+            "set_theme" => drop(api.set_theme(kelume_api::ThemePreference::Dark).unwrap()),
+            "set_motion" => drop(api.set_motion(kelume_api::MotionPreference::Reduced).unwrap()),
+            "set_colors" => drop(api.set_colors(kelume_api::CustomColors::default()).unwrap()),
+            "set_text_size" => drop(api.set_text_size(kelume_api::TextSize::Large).unwrap()),
+            "set_sound" => drop(api.set_sound(kelume_api::SoundPreferences { enabled: false, volume: 40 }).unwrap()),
             "set_ollama_url" => drop(api.set_ollama_url(&url).unwrap()),
             "send_message" => {
                 drop(api.send_message(Some(&id), "ollama", "qwen3:8b", "hi", &[], &[], |_| {}).await.unwrap())
@@ -159,11 +173,11 @@ async fn every_sensitive_command_records_a_decision() {
             "retry_reply" => drop(api.retry_reply(&id, None, None, &[], |_| {}).await),
             "edit_message" => {
                 let messages = api.messages(&id).unwrap();
-                let mine = messages.iter().rev().find(|m| m.role == omnia_api::MessageRole::User).unwrap();
+                let mine = messages.iter().rev().find(|m| m.role == kelume_api::MessageRole::User).unwrap();
                 drop(api.edit_message(&id, &mine.id, "edited", &[], |_| {}).await.unwrap());
             }
             "continue_reply" => {
-                mock.script(omnia_ai::testing::ChatScript::CutOff(vec!["Half".into()]));
+                mock.script(kelume_ai::testing::ChatScript::CutOff(vec!["Half".into()]));
                 drop(api.send_message(Some(&id), "ollama", "qwen3:8b", "long one", &[], &[], |_| {}).await.unwrap());
                 let reply = api.continue_reply(&id, &[], |_| {}).await.unwrap();
                 assert_eq!(reply.content, "Half".to_owned() + "Hello from the mock.");
@@ -172,9 +186,9 @@ async fn every_sensitive_command_records_a_decision() {
                 let named = api.name_conversation(&spare).await.unwrap().expect("titled");
                 assert_eq!(named.title, "Hello from the mock");
             }
-            "set_reply_length" => drop(api.set_reply_length(omnia_api::ReplyLength::Short).unwrap()),
+            "set_reply_length" => drop(api.set_reply_length(kelume_api::ReplyLength::Short).unwrap()),
             "set_conversation_model" => drop(api.set_conversation_model(&id, "ollama", "gemma3:4b").unwrap()),
-            "save_anthropic_key" => drop(api.save_anthropic_key(omnia_ai::testing::MockAnthropic::KEY).await.unwrap()),
+            "save_anthropic_key" => drop(api.save_anthropic_key(kelume_ai::testing::MockAnthropic::KEY).await.unwrap()),
             "check_anthropic_key" => assert!(api.check_anthropic_key().await.unwrap().ok),
             "remove_anthropic_key" => drop(api.remove_anthropic_key().unwrap()),
             "set_spend_cap" => {
@@ -258,7 +272,7 @@ async fn every_sensitive_command_records_a_decision() {
             "set_update_check" => drop(api.set_update_check(false).unwrap()),
             "finish_whats_new" => {
                 // finish_welcome already recorded this version as seen, so
-                // the same data opened by a newer OMNIA (the last scenario,
+                // the same data opened by a newer Kelume (the last scenario,
                 // so the two never write in turn).
                 let upgraded = Api::open(DataDir::at(tmp.path()), "99.0.0").unwrap();
                 assert!(upgraded.preferences().unwrap().show_whats_new);

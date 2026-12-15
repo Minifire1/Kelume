@@ -22,7 +22,7 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 const SUGGESTED_MODEL = "qwen3:8b";
 
 /**
- * Shown once, on the first start: what OMNIA promises, whether Ollama is
+ * Shown once, on the first start: what Kelume promises, whether Ollama is
  * ready, and a theme. Nothing here is required; closing it records that it
  * was seen, so it does not come back.
  */
@@ -60,9 +60,9 @@ export function Welcome({ info, prefs, ollama, onPreferencesSaved, onDone }: Pro
   return (
     <main className="welcome" aria-labelledby="welcome-heading">
       <div className="welcome-page">
-        <p className="label">OMNIA {info.appVersion}</p>
+        <p className="label">Kelume {info.appVersion}</p>
         <h1 id="welcome-heading" className="section-heading" tabIndex={-1} ref={heading}>
-          Welcome to OMNIA
+          Welcome to Kelume
         </h1>
         <p className="welcome-lead">
           A workspace for talking with AI models and keeping notes, built to run on this PC.
@@ -75,11 +75,11 @@ export function Welcome({ info, prefs, ollama, onPreferencesSaved, onDone }: Pro
           </li>
           <li>
             <strong>Nothing leaves without your approval.</strong> Claude, at Anthropic, is optional. Before every
-            cloud request OMNIA shows exactly what would be sent and what it may cost, and sends nothing until you
+            cloud request Kelume shows exactly what would be sent and what it may cost, and sends nothing until you
             allow it.
           </li>
           <li>
-            <strong>Everything is on the record.</strong> OMNIA&apos;s core checks every sensitive action and writes
+            <strong>Everything is on the record.</strong> Kelume&apos;s core checks every sensitive action and writes
             it to an audit log you can read in Settings.
           </li>
         </ol>
@@ -135,7 +135,7 @@ export function Welcome({ info, prefs, ollama, onPreferencesSaved, onDone }: Pro
             disabled={closing}
             onClick={() => void finish("chat")}
           >
-            Start using OMNIA
+            Start using Kelume
           </button>
           <button
             type="button"

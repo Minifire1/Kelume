@@ -18,8 +18,11 @@ import { PermissionsSettings } from "../permissions/PermissionsSettings";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
 import { CloudSettings } from "./CloudSettings";
+import { ColorSettings } from "./ColorSettings";
 import { DataExportSettings, DiagnosticsSettings } from "./DataSettings";
 import { SectionFrame } from "./SectionFrame";
+import { SoundSettings } from "./SoundSettings";
+import { ViewSettings } from "./ViewSettings";
 import { UpdateSettings } from "../updates/UpdateSettings";
 import type { UpdateCheck } from "../updates/useUpdates";
 
@@ -127,7 +130,10 @@ export function SettingsSection({
             The theme could not be saved: {error.message}
           </p>
         )}
+        <ColorSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <MotionSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
+        <ViewSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
+        <SoundSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
       </div>
 
       <ReplyLengthSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
@@ -169,8 +175,8 @@ export function SettingsSection({
           <dd>{info.logsDir}</dd>
         </dl>
         <p className="hint">
-          Everything OMNIA stores is in the data folder, except the Anthropic API key, which is kept in Windows
-          Credential Manager. OMNIA connects only to services on this PC, to
+          Everything Kelume stores is in the data folder, except the Anthropic API key, which is kept in Windows
+          Credential Manager. Kelume connects only to services on this PC, to
           api.anthropic.com when you allow a request, and to api.github.com to check for a new version (see Updates).
         </p>
       </div>

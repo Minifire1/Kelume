@@ -1,5 +1,5 @@
 [package]
-name = "omnia-api"
+name = "kelume-api"
 description = "Surface layer: the versioned command API the UI talks to. TypeScript types are generated from it."
 version.workspace = true
 edition.workspace = true
@@ -9,12 +9,12 @@ publish.workspace = true
 [dependencies]
 blake3.workspace = true
 chrono.workspace = true
-omnia-ai.workspace = true
-omnia-chat.workspace = true
-omnia-kernel.workspace = true
-omnia-knowledge.workspace = true
-omnia-security.workspace = true
-omnia-store.workspace = true
+kelume-ai.workspace = true
+kelume-chat.workspace = true
+kelume-kernel.workspace = true
+kelume-knowledge.workspace = true
+kelume-security.workspace = true
+kelume-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -23,8 +23,8 @@ ts-rs.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
-omnia-store = { workspace = true, features = ["test-support"] }
-omnia-ai = { workspace = true, features = ["test-support"] }
+kelume-store = { workspace = true, features = ["test-support"] }
+kelume-ai = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }
 

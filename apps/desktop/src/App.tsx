@@ -16,8 +16,11 @@ import { useOllamaStatus } from "./shell/ollama";
 import { Field } from "./living/Field";
 import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/modelState";
 import { living } from "./living/engine";
+import { useAppliedColors } from "./shell/colors";
 import { useAppliedMotion } from "./shell/motion";
+import { useInterfaceSounds, useSoundWhen } from "./sound";
 import { useAppliedTheme } from "./shell/theme";
+import { useAppliedTextSize, useZoomKeys } from "./shell/view";
 import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { useUpdates } from "./updates/useUpdates";
@@ -48,7 +51,10 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     let cancelled = false;
     Promise.all([api.appInfo(), api.preferences()])
       .then(([info, prefs]) => {
-        if (!cancelled) setBoot({ state: "ready", info, prefs });
+        if (cancelled) return;
+        setBoot({ state: "ready", info, prefs });
+        // Chat reopens the conversation that was open last time.
+        if (prefs.lastConversation) setChatRequest({ id: prefs.lastConversation, seq: 1 });
       })
       .catch((e: unknown) => {
         if (!cancelled) setBoot({ state: "failed", error: toUiError(e) });
@@ -61,6 +67,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const prefs = boot.state === "ready" ? boot.prefs : undefined;
   useAppliedTheme(prefs?.theme);
   useAppliedMotion(prefs?.motion);
+  useAppliedColors(prefs?.colors);
+  useInterfaceSounds(prefs?.sound);
+  useAppliedTextSize(prefs?.textSize);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
   const nucleusState = modelState(ollama.status, chatActivity);
@@ -70,6 +79,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const welcoming = boot.state === "ready" && !boot.prefs.welcomeDone;
   // No check during the welcome screen: it explains nothing about it yet.
   const update = useUpdates(boot.state === "ready" && !welcoming, prefs?.updateCheck);
+  useSoundWhen(nucleusState === "waking", "wake");
+  useSoundWhen(update.status?.available ?? false, "notify");
   /** "What's new" opened from Settings: the current version only. */
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   /** Bumped when the status bar sends the user to Settings › Updates. */
@@ -78,6 +89,24 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const setPrefs = useCallback((next: Preferences) => {
     setBoot((current) => (current.state === "ready" ? { ...current, prefs: next } : current));
   }, []);
+
+  /** Applies at once; the shell saves it and zooms the window. Undone if that fails. */
+  const changeZoom = useCallback((zoom: number) => {
+    let before: number | undefined;
+    setBoot((current) => {
+      if (current.state !== "ready") return current;
+      before = current.prefs.zoom;
+      return { ...current, prefs: { ...current.prefs, zoom } };
+    });
+    api.setZoom(zoom).catch(() => {
+      setBoot((current) =>
+        current.state === "ready" && before !== undefined && current.prefs.zoom === zoom
+          ? { ...current, prefs: { ...current.prefs, zoom: before } }
+          : current,
+      );
+    });
+  }, []);
+  useZoomKeys(prefs?.zoom, changeZoom);
 
   const setChain = useCallback((auditChain: AuditChain) => {
     setBoot((current) => (current.state === "ready" ? { ...current, info: { ...current.info, auditChain } } : current));
@@ -217,6 +246,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onOpenNote={showNote}
               incomingNote={incomingNote}
               openRequest={chatRequest}
+              restoreId={boot.prefs.lastConversation}
               focusOnMount={focusHeading}
             />
           )}

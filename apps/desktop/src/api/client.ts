@@ -20,7 +20,11 @@ import type { CloudModelInfo } from "./bindings/CloudModelInfo";
 import type { CloudStatus } from "./bindings/CloudStatus";
 import type { CloudUsage } from "./bindings/CloudUsage";
 import type { ConsentMessage } from "./bindings/ConsentMessage";
+import type { ColorSet } from "./bindings/ColorSet";
 import type { Conversation } from "./bindings/Conversation";
+import type { CustomColors } from "./bindings/CustomColors";
+import type { SoundPreferences } from "./bindings/SoundPreferences";
+import type { TextSize } from "./bindings/TextSize";
 import type { KeyCheck } from "./bindings/KeyCheck";
 import type { Grant } from "./bindings/Grant";
 import type { Message } from "./bindings/Message";
@@ -69,6 +73,10 @@ export type {
   Message,
   ModelInfo,
   MotionPreference,
+  ColorSet,
+  CustomColors,
+  SoundPreferences,
+  TextSize,
   OllamaStatus,
   Preferences,
   ReplyLength,
@@ -122,7 +130,7 @@ export function toUiError(error: unknown): UiError {
 }
 
 /** Fired after any command that can add an audit row, so open views refresh. */
-export const AUDIT_CHANGED = "omnia:audit-changed";
+export const AUDIT_CHANGED = "kelume:audit-changed";
 
 /** Runs a command that may record a decision, then tells open views. */
 async function recorded<T>(run: Promise<T>): Promise<T> {
@@ -144,6 +152,13 @@ export const api = {
   preferences: () => invoke<Preferences>("preferences"),
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
   setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
+  setColors: (colors: CustomColors) => recorded(invoke<Preferences>("set_colors", { colors })),
+  setSound: (sound: SoundPreferences) => recorded(invoke<Preferences>("set_sound", { sound })),
+  setTextSize: (size: TextSize) => recorded(invoke<Preferences>("set_text_size", { size })),
+  /** Saves the zoom (percent) and applies it to the window. View state: not in the audit log. */
+  setZoom: (zoom: number) => invoke<number>("set_zoom", { zoom }),
+  /** Remembers the open chat (null: a new one) so Chat reopens it next start. Not audited. */
+  setLastConversation: (conversationId: string | null) => invoke<null>("set_last_conversation", { conversationId }),
   setOllamaUrl: (url: string) => recorded(invoke<Preferences>("set_ollama_url", { url })),
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),
@@ -154,7 +169,7 @@ export const api = {
   /** Turns the automatic update check on or off; Check now works either way. */
   setUpdateCheck: (enabled: boolean) => recorded(invoke<Preferences>("set_update_check", { enabled })),
   /**
-   * Whether a newer OMNIA is out. Without `force` it sends nothing while the
+   * Whether a newer Kelume is out. Without `force` it sends nothing while the
    * check is off and reuses a recent answer; with it, GitHub is always asked.
    * A failed check resolves with `error` set.
    */

@@ -1,7 +1,7 @@
 // End-to-end checks of v1.1.4 against the built app and a fake GitHub API:
 // the update notice in the status bar, Settings › Updates and its switch,
 // and the "What's new" panel after an upgrade.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -22,7 +22,7 @@ async function startFakeGithub() {
   const state = { tag: "v9.9.9", requests: [] };
   const server = createServer((req, res) => {
     state.requests.push({ url: req.url, headers: req.headers });
-    if (req.url !== "/repos/Minifire1/omnia/releases/latest") {
+    if (req.url !== "/repos/Minifire1/kelume/releases/latest") {
       res.writeHead(404).end("{}");
       return;
     }
@@ -54,7 +54,7 @@ after(async () => {
 });
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -63,22 +63,22 @@ describe("v1.1.4", () => {
   it("tells when a new version is out and can be switched off", async () => {
     github.state.requests.length = 0;
     const dataDir = freshDataDir();
-    const env = { OMNIA_E2E_RELEASES_URL: github.url };
+    const env = { KELUME_E2E_RELEASES_URL: github.url };
     let app = await launch(dataDir, env);
     try {
       const { page } = app;
-      const notice = page.getByRole("button", { name: "OMNIA 9.9.9 is available" });
+      const notice = page.getByRole("button", { name: "Kelume 9.9.9 is available" });
       await notice.waitFor();
       assert.equal(github.state.requests.length, 1, "one request after the welcome screen");
       const head = github.state.requests[0].headers;
-      assert.equal(head["user-agent"], "OMNIA");
+      assert.equal(head["user-agent"], "Kelume");
       assert.equal(head.authorization, undefined);
 
       // The notice leads to Settings › Updates.
       await notice.click();
       await page.getByRole("heading", { level: 2, name: "Updates" }).waitFor();
-      await page.getByText(`OMNIA 9.9.9 is available`, { exact: false }).first().waitFor();
-      await page.getByRole("button", { name: "Get OMNIA 9.9.9" }).waitFor();
+      await page.getByText(`Kelume 9.9.9 is available`, { exact: false }).first().waitFor();
+      await page.getByRole("button", { name: "Get Kelume 9.9.9" }).waitFor();
       // No "What's new" on a fresh install; it opens from here on request.
       assert.equal(await page.getByRole("dialog").count(), 0);
       await page.getByRole("button", { name: `What's new in ${VERSION}` }).click();
@@ -90,12 +90,12 @@ describe("v1.1.4", () => {
       // Check now asks again; up to date once the release is ours.
       github.state.tag = `v${VERSION}`;
       await page.getByRole("button", { name: "Check now" }).click();
-      await page.getByText(`OMNIA ${VERSION} is the latest version.`, { exact: false }).waitFor();
+      await page.getByText(`Kelume ${VERSION} is the latest version.`, { exact: false }).waitFor();
       await notice.waitFor({ state: "detached" });
       assert.equal(github.state.requests.length, 2);
 
       await page.getByRole("radio", { name: "Only when I ask" }).check();
-      await page.getByText("OMNIA does not contact GitHub unless you press Check now.").waitFor();
+      await page.getByText("Kelume does not contact GitHub unless you press Check now.").waitFor();
     } finally {
       await app.close();
     }
@@ -108,7 +108,7 @@ describe("v1.1.4", () => {
       await page.getByRole("button", { name: /^Chat/ }).waitFor();
       await page.waitForTimeout(1500);
       assert.equal(github.state.requests.length, 2, "no request while the check is off");
-      assert.equal(await page.getByRole("button", { name: "OMNIA 9.9.9 is available" }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Kelume 9.9.9 is available" }).count(), 0);
     } finally {
       await app.close();
     }
@@ -116,11 +116,11 @@ describe("v1.1.4", () => {
 
   it("shows What's new once after an upgrade", async () => {
     const dataDir = freshDataDir();
-    const env = { OMNIA_E2E_RELEASES_URL: github.url };
+    const env = { KELUME_E2E_RELEASES_URL: github.url };
     let app = await launch(dataDir, env);
     await app.close();
     // As 1.1.3 left it: the welcome closed, no version recorded.
-    const db = new DatabaseSync(join(dataDir, "omnia.db"));
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
     db.exec("DELETE FROM settings WHERE key = 'app.last_seen_version'");
     db.close();
 

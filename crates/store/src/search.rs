@@ -3,10 +3,10 @@
 //!
 //! The index holds no copy of the text, only the tokens, keyed by each
 //! note's stable `num`. It is derived data: it is never backed up or synced,
-//! and it can always be rebuilt from `omnia.db`. The store attaches it to
+//! and it can always be rebuilt from `kelume.db`. The store attaches it to
 //! its own connection, so every note write updates the index through the
 //! same single writer. If the file is missing, damaged or from another
-//! index format, it is recreated and refilled when OMNIA starts.
+//! index format, it is recreated and refilled when Kelume starts.
 
 use std::path::{Path, PathBuf};
 

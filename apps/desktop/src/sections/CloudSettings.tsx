@@ -12,7 +12,7 @@ interface Props {
 
 /**
  * The Anthropic key, the monthly cap and what cloud requests have cost.
- * The key field is write-only: OMNIA never shows a saved key again.
+ * The key field is write-only: Kelume never shows a saved key again.
  */
 export function CloudSettings({ cloud }: Props) {
   const withApproval = useApproval();

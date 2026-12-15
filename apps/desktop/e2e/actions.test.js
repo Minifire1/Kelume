@@ -2,7 +2,7 @@
 // the fake Ollama: copy, regenerate, edit and resend, the reply length
 // setting and continuing a reply cut off at its limit. Cloud consent for
 // these actions is covered by the Rust API tests (crates/api/tests/actions.rs).
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -27,7 +27,7 @@ after(async () => {
 });
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -113,7 +113,7 @@ describe("v1.1.1 chat essentials", () => {
 
     // The database holds the edited conversation and the continued reply,
     // and the reply length is a recorded settings change.
-    const db = new DatabaseSync(join(dataDir, "omnia.db"), { readOnly: true });
+    const db = new DatabaseSync(join(dataDir, "kelume.db"), { readOnly: true });
     try {
       const rows = db.prepare("SELECT role, content, cut_off FROM messages ORDER BY rowid").all();
       assert.deepEqual(

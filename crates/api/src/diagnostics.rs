@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use omnia_security::{Action, DIAGNOSTICS_RESOURCE, Request, SecurityError, Subject as Actor, iso_utc};
+use kelume_security::{Action, DIAGNOSTICS_RESOURCE, Request, SecurityError, Subject as Actor, iso_utc};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -72,8 +72,8 @@ pub struct DataCounts {
     pub cloud_requests: u64,
 }
 
-impl From<omnia_store::StoreCounts> for DataCounts {
-    fn from(c: omnia_store::StoreCounts) -> Self {
+impl From<kelume_store::StoreCounts> for DataCounts {
+    fn from(c: kelume_store::StoreCounts) -> Self {
         Self {
             conversations: c.conversations,
             messages: c.messages,
@@ -135,7 +135,7 @@ impl Api {
         let database_ok = problems.len() == 1 && problems[0] == "ok";
         let logs = log_files(&self.data_dir.logs_dir());
         let db = self.data_dir.database_path();
-        let wal = db.with_file_name("omnia.db-wal");
+        let wal = db.with_file_name("kelume.db-wal");
         let mut d = Diagnostics {
             app_version: self.app_version.clone(),
             api_version: API_VERSION,
@@ -144,7 +144,7 @@ impl Api {
             data_dir: self.data_dir.root().display().to_string(),
             logs_dir: self.data_dir.logs_dir().display().to_string(),
             database_bytes: file_size(&db) + file_size(&wal),
-            index_bytes: file_size(&db.with_file_name(omnia_store::INDEX_FILE)),
+            index_bytes: file_size(&db.with_file_name(kelume_store::INDEX_FILE)),
             logs_bytes: logs.iter().map(|p| file_size(p)).sum(),
             log_files: logs.len() as u32,
             counts: self.store.counts()?.into(),
@@ -170,7 +170,7 @@ impl Api {
         let logs = log_files(&self.data_dir.logs_dir());
         self.security.authorize(Request::new(Actor::User, Action::DataExport, DIAGNOSTICS_RESOURCE).summary(
             format!(
-                "Save a diagnostic report and OMNIA's {} log files as a ZIP file in OMNIA's data folder. They hold \
+                "Save a diagnostic report and Kelume's {} log files as a ZIP file in Kelume's data folder. They hold \
                  versions, counts, states and errors, never message or note text, titles or keys.",
                 logs.len()
             ),
@@ -233,7 +233,7 @@ fn report(d: &Diagnostics) -> String {
         format!("OUT OF STEP: {} of {} notes indexed", d.search_index.indexed, d.search_index.notes)
     };
     format!(
-        "OMNIA diagnostic report
+        "Kelume diagnostic report
 Checked:        {checked}
 Version:        {app} (API {api}, schema {schema})
 Platform:       {platform}

@@ -82,8 +82,8 @@ export function UpdateSettings({ prefs, onPreferencesSaved, update, onShowWhatsN
       </fieldset>
       <p className="hint">
         {shown
-          ? "When OMNIA starts, and twice a day while it is open, it asks GitHub for the latest release. The request carries nothing about you, this PC or your data. OMNIA never downloads or installs anything by itself."
-          : "OMNIA does not contact GitHub unless you press Check now."}
+          ? "When Kelume starts, and twice a day while it is open, it asks GitHub for the latest release. The request carries nothing about you, this PC or your data. Kelume never downloads or installs anything by itself."
+          : "Kelume does not contact GitHub unless you press Check now."}
       </p>
       {error && (
         <p className="notice-error" role="alert">
@@ -106,7 +106,7 @@ export function UpdateSettings({ prefs, onPreferencesSaved, update, onShowWhatsN
               openPage(status.latest);
             }}
           >
-            Get OMNIA {status.latest}
+            Get Kelume {status.latest}
           </button>
         )}
         <button type="button" className="button button-quiet" onClick={onShowWhatsNew}>
@@ -126,13 +126,13 @@ function stateText(status: UpdateCheck["status"], checking: boolean): string {
   if (!status || (checking && !status.checkedAt)) return checking ? "Checking for a new version…" : "";
   const when = status.checkedAt ? ` Checked ${shortDate(status.checkedAt)}.` : "";
   if (status.error) return `The check did not work: ${status.error}`;
-  if (!status.checkedAt) return `OMNIA ${status.current}. Not checked since OMNIA started.`;
+  if (!status.checkedAt) return `Kelume ${status.current}. Not checked since Kelume started.`;
   if (status.available && status.latest) {
     const published = status.publishedAt ? `, published ${longDate(status.publishedAt)}` : "";
-    return `OMNIA ${status.latest} is available${published}. You have ${status.current}. Install the .msi from the release page over this version; your data stays as it is.`;
+    return `Kelume ${status.latest} is available${published}. You have ${status.current}. Install the .msi from the release page over this version; your data stays as it is.`;
   }
   if (!status.latest) return `No release is published yet.${when}`;
-  return `OMNIA ${status.current} is the latest version.${when}`;
+  return `Kelume ${status.current} is the latest version.${when}`;
 }
 
 /** "20 Dec 2026" */

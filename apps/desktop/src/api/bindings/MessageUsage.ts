@@ -14,6 +14,6 @@ inputTokens: number, outputTokens: number,
  */
 costNanoUsd: number, 
 /**
- * True when the reply was cut off and the count is OMNIA's estimate.
+ * True when the reply was cut off and the count is Kelume's estimate.
  */
 estimated: boolean, };

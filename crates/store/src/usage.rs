@@ -20,7 +20,7 @@ pub struct UsageRow {
     pub cache_read_tokens: u64,
     pub cache_write_tokens: u64,
     pub cost_nano_usd: i64,
-    /// True when the reply was cut off and part of the usage is OMNIA's own
+    /// True when the reply was cut off and part of the usage is Kelume's own
     /// estimate rather than the provider's count.
     pub estimated: bool,
 }

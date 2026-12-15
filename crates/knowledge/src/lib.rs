@@ -5,7 +5,7 @@
 //! rules: what a valid title, text and folder name are, when a save starts a
 //! new version, that a save never overwrites text newer than the one the
 //! editor started from, and that every write and delete needs a permit from
-//! `omnia-security`. Deleting goes through the trash. Note titles and text
+//! `kelume-security`. Deleting goes through the trash. Note titles and text
 //! are never logged.
 
 mod export;
@@ -13,8 +13,8 @@ mod snippet;
 
 use std::sync::Arc;
 
-use omnia_security::{Action, Clock, Permit};
-use omnia_store::{
+use kelume_security::{Action, Clock, Permit};
+use kelume_store::{
     FolderRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote, SaveOutcome, Store, StoreError,
 };
 

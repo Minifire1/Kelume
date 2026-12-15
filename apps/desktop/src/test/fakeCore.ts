@@ -1,5 +1,5 @@
 /**
- * A fake OMNIA core for UI tests: answers the Tauri commands from memory the
+ * A fake Kelume core for UI tests: answers the Tauri commands from memory the
  * way crates/api does, including streamed replies over a channel.
  *
  * Errors are thrown as plain objects because that is how Tauri rejects a
@@ -19,6 +19,8 @@ import type {
   AuditFilter,
   ChatEvent,
   CloudConsent,
+  ColorSet,
+  CustomColors,
   Diagnostics,
   CloudStatus,
   Grant,
@@ -30,18 +32,21 @@ import type {
   Note,
   OllamaStatus,
   ReplyLength,
+  SoundPreferences,
+  TextSize,
   ThemePreference,
   UpdateStatus,
   UsageEntry,
 } from "../api/client";
+import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 12,
-  appVersion: "1.2.0",
+  apiVersion: 14,
+  appVersion: "1.2.1",
   schemaVersion: 8,
-  dataDir: "C:\\Users\\test\\AppData\\Local\\OMNIA",
-  logsDir: "C:\\Users\\test\\AppData\\Local\\OMNIA\\logs",
+  dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
+  logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
 };
 
@@ -79,7 +84,7 @@ export const CONTINUE_PROMPT =
   "Your last reply was cut off. Continue it exactly where it stopped, without repeating anything or starting over.";
 /** The line before excerpts of other chats, as crates/chat writes it. */
 export const CHATS_PREAMBLE =
-  "The user asked OMNIA to search their other chats for this message. These excerpts were found. Use them if they help, and say which chat you used.";
+  "The user asked Kelume to search their other chats for this message. These excerpts were found. Use them if they help, and say which chat you used.";
 const SEARCH_STOP = new Set(["what", "about", "chat", "chats", "other", "said", "remember", "that", "this", "with", "were"]);
 const INSTRUCTIONS: Record<ReplyLength, string | null> = {
   short:
@@ -107,6 +112,11 @@ interface Options {
   /** Notes and folders that exist at startup. */
   notes?: Note[];
   folders?: Folder[];
+  /** The chat that was open when Kelume last closed. */
+  lastConversation?: string;
+  /** Text size and zoom saved from an earlier run. */
+  textSize?: TextSize;
+  zoom?: number;
   /** False shows the welcome screen, as on a first start. Default true. */
   welcomeDone?: boolean;
   /** The latest release on the fake GitHub (default: the running version); null for none. */
@@ -174,6 +184,11 @@ export function message(partial: Partial<Message> & Pick<Message, "conversationI
 export function fakeCore(options: Options = {}) {
   let theme: ThemePreference = "system";
   let motion: MotionPreference = "system";
+  let colors: CustomColors = { dark: emptyColorSet(), light: emptyColorSet() };
+  let sound: SoundPreferences = { enabled: true, volume: 60 };
+  let textSize: TextSize = options.textSize ?? "default";
+  let zoom = options.zoom ?? 100;
+  let lastConversation: string | null = options.lastConversation ?? null;
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -408,6 +423,11 @@ export function fakeCore(options: Options = {}) {
   const prefs = () => ({
     theme,
     motion,
+    colors,
+    sound,
+    textSize,
+    zoom,
+    lastConversation: lastConversation !== null && conversations.has(lastConversation) ? lastConversation : null,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -578,7 +598,7 @@ export function fakeCore(options: Options = {}) {
       cloudKeySaved: keySaved,
       cloudCapCents: capCents,
       checkedAt: now(),
-      report: `OMNIA diagnostic report\nVersion:        ${INFO.appVersion}\nConversations:  ${String(counts.conversations)}\n`,
+      report: `Kelume diagnostic report\nVersion:        ${INFO.appVersion}\nConversations:  ${String(counts.conversations)}\n`,
     };
   };
 
@@ -600,6 +620,47 @@ export function fakeCore(options: Options = {}) {
         motion = args.motion as MotionPreference;
         record("settings.write", "ui.motion", "allow", "ordinary");
         return prefs();
+      case "set_colors": {
+        const next = args.colors as CustomColors;
+        for (const set of [next.dark, next.light]) {
+          for (const value of Object.values(set)) {
+            if (value !== null && !/^#[0-9a-fA-F]{6}$/.test(value)) fail("invalid_input", `"${value}" is not a colour like #ff8c4d.`);
+          }
+        }
+        const lower = (set: ColorSet) =>
+          Object.fromEntries(Object.entries(set).map(([k, v]) => [k, v === null ? null : v.toLowerCase()])) as ColorSet;
+        colors = { dark: lower(next.dark), light: lower(next.light) };
+        record("settings.write", "ui.colors", "allow", "ordinary");
+        return prefs();
+      }
+      case "set_sound": {
+        const next = args.sound as SoundPreferences;
+        if (!Number.isInteger(next.volume) || next.volume < 0 || next.volume > 100) {
+          fail("invalid_input", "The volume must be between 0 and 100.");
+        }
+        sound = { ...next };
+        record("settings.write", "ui.sound", "allow", "ordinary");
+        return prefs();
+      }
+      case "set_text_size": {
+        const size = args.size as TextSize;
+        if (!["small", "default", "large", "larger"].includes(size)) fail("invalid_input", "Unknown text size.");
+        textSize = size;
+        record("settings.write", "ui.text_size", "allow", "ordinary");
+        return prefs();
+      }
+      case "set_zoom": {
+        const next = Number(args.zoom);
+        if (!Number.isInteger(next) || next < 50 || next > 200) fail("invalid_input", "Zoom must be between 50% and 200%.");
+        zoom = next;
+        return zoom;
+      }
+      case "set_last_conversation": {
+        const id = args.conversationId as string | null;
+        if (id !== null && !conversations.has(id)) fail("not_found", "That conversation no longer exists.");
+        lastConversation = id;
+        return null;
+      }
       case "set_ollama_url": {
         const url = String(args.url);
         if (!/^(https?:\/\/)?(127\.|localhost|\[::1\])/.test(url)) {
@@ -655,13 +716,13 @@ export function fakeCore(options: Options = {}) {
         authorize(
           "data.export",
           "all",
-          "Save a copy of everything in OMNIA as a ZIP file in OMNIA's data folder. Provider keys are not included.",
+          "Save a copy of everything in Kelume as a ZIP file in Kelume's data folder. Provider keys are not included.",
         );
-        return { path: `${INFO.dataDir}\\exports\\omnia-export-2026-12-10.zip`, bytes: 48_213, files: 7 };
+        return { path: `${INFO.dataDir}\\exports\\kelume-export-2026-12-10.zip`, bytes: 48_213, files: 7 };
       case "diagnostics":
         return diagnostics();
       case "save_diagnostics":
-        authorize("data.export", "diagnostics", "Save a diagnostic report and OMNIA's log files as a ZIP file.");
+        authorize("data.export", "diagnostics", "Save a diagnostic report and Kelume's log files as a ZIP file.");
         return { path: `${INFO.dataDir}\\exports\\diagnostics-2026-12-10.zip`, bytes: 9_120, files: 2 };
       case "conversations": {
         const q = String(args.query).trim().toLowerCase();
@@ -946,7 +1007,7 @@ export function fakeCore(options: Options = {}) {
         chain = { ...chain, rows: audit.length, checkedAt: now() };
         return chain;
       case "export_audit_log":
-        authorize("data.export", "audit_log", "Save the whole audit log as a CSV file in OMNIA's data folder.");
+        authorize("data.export", "audit_log", "Save the whole audit log as a CSV file in Kelume's data folder.");
         return { path: `${INFO.dataDir}\\exports\\audit-log.csv`, rows: audit.length };
       case "cloud_status":
         return cloudStatus();
@@ -1082,7 +1143,7 @@ export function fakeCore(options: Options = {}) {
         return { notes: live().length, indexed: live().length, inStep: true };
       case "export_note": {
         const found = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
-        authorize("data.export", "notes", `Save the note “${found.title}” as a Markdown file in OMNIA's data folder.`);
+        authorize("data.export", "notes", `Save the note “${found.title}” as a Markdown file in Kelume's data folder.`);
         return { path: `${INFO.dataDir}\\exports\\${found.title}.md`, notes: 1 };
       }
       case "export_notes": {
@@ -1093,7 +1154,7 @@ export function fakeCore(options: Options = {}) {
           return false;
         };
         const count = live().filter((n) => inside(n.folderId)).length;
-        authorize("data.export", "notes", "Save notes as Markdown files in a new folder in OMNIA's data folder.");
+        authorize("data.export", "notes", "Save notes as Markdown files in a new folder in Kelume's data folder.");
         return { path: `${INFO.dataDir}\\exports\\notes-2026-12-09`, notes: count };
       }
       case "trashed_notes":
@@ -1148,6 +1209,8 @@ export function fakeCore(options: Options = {}) {
       if (current) writeNote(id, current.revision, current.title, body);
     },
     spentNano: () => spentNano,
+    zoom: () => zoom,
+    lastConversation: () => lastConversation,
     githubRequests: () => githubRequests,
     openedPages: () => [...openedPages],
     /** Publishes a release on the fake GitHub. */

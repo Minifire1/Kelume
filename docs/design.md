@@ -7,11 +7,11 @@ individual components.
 
 ## v1.2 "HUD" (in progress)
 
-v1.2.0 restyles OMNIA in eight blocks; the plan and previews are in the v1.2 planning doc. What is
+v1.2.0 restyles Kelume in eight blocks; the plan and previews are in the v1.2 planning doc. What is
 in place so far:
 
 - **Block 1, foundation.** Tailwind CSS v4 (no preflight) and shadcn/ui components, themed only
-  through OMNIA tokens. `src/styles/tailwind.css` maps tokens to Tailwind colour names
+  through Kelume tokens. `src/styles/tailwind.css` maps tokens to Tailwind colour names
   (`bg-background`, `text-muted`, `bg-primary`, `text-cloud`, …); Tailwind's own palette and fonts
   are removed so a stray `bg-blue-500` does not exist. Layers: `theme`, `base`, `app` (all of
   `app.css`), `components`, `utilities`, so a utility class always beats an `app.css` element rule.
@@ -28,7 +28,7 @@ in place so far:
 - **Motion tokens:** `--ease-settle` (arrive), `--ease-glide` (move), `--ease-snap` (confirm, slight
   overshoot), `--ease-leave` (go away) with durations 120 / 180 / 220 / 420 / 560ms. All durations
   are 0 under reduced motion.
-- **Block 2, frame and motion.** The 216px sidebar became an 84px **rail**: the OMNIA mark sits in
+- **Block 2, frame and motion.** The 216px sidebar became an 84px **rail**: the Kelume mark sits in
   a 60px cell whose ruler continues the top bar's ruler; Chat and Notes at the top, Settings at the
   foot, the version written vertically above it. Shortcuts show as a tag on hover and focus. The
   current section gets a hatched Ember wash and the **filament**, a slanted light that glides to it
@@ -46,7 +46,7 @@ in place so far:
 
 ## Direction: a workbench, not a dashboard
 
-OMNIA is a tool people keep open all day to think and write in. The interface should feel like a
+Kelume is a tool people keep open all day to think and write in. The interface should feel like a
 well-made desk instrument: calm, dense enough to work in, and clear about state. Three ideas carry
 the identity:
 
@@ -248,14 +248,14 @@ rendered screens with a tool.
 
 ## Updates (v1.1.4)
 
-- **A new version** is one underlined accent item at the end of the status bar ("OMNIA 1.2.0 is
+- **A new version** is one underlined accent item at the end of the status bar ("Kelume 1.2.0 is
   available"), a button that opens Settings › Updates and focuses its heading. No pop-up, badge or
   dot: it waits until the user looks.
 - **Settings › Updates** follows the other groups: a segmented choice (Automatically / Only when I
   ask) with a hint that says what is sent, the last result on one line (a new version gets the
-  accent marker rule on its left), then Check now, Get OMNIA x.y.z (primary, only when there is
+  accent marker rule on its left), then Check now, Get Kelume x.y.z (primary, only when there is
   one) and What's new.
-- **What's new** reuses the approval dialog's frame (accent top rule, kicker "Updated · OMNIA
+- **What's new** reuses the approval dialog's frame (accent top rule, kicker "Updated · Kelume
   x.y.z"), one section per version with the number in mono accent, a one-line summary in lead
   size, then the notes as Markdown. Close has focus; Escape closes.
 
@@ -270,7 +270,8 @@ rendered screens with a tool.
   stops the reply, `Esc` while renaming cancels. Editing a message: `Enter` sends it again, `Esc`
   cancels.
 - Tab order follows reading order: sidebar sections top to bottom, then the page.
-- `Ctrl +`, `Ctrl −` and `Ctrl 0` zoom the whole window.
+- Zoom (v1.2.1): `Ctrl` + mouse wheel, `Ctrl +`, `Ctrl −` and `Ctrl 0` zoom the whole window
+  (50 % to 200 %, saved). Text size is separate: Settings › Appearance › Text size and zoom.
 
 ## Open questions for the owner
 

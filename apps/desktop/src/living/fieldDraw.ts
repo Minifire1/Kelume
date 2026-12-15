@@ -7,7 +7,12 @@ export interface FieldState {
   cloud: boolean;
   /** Where the light gathers, as fractions of the canvas. */
   focus: { x: number; y: number };
+  /** Seconds the engine has run; steady, for motion that never changes speed. */
   t: number;
+  /** Drift phase: grows by dt times a speed that follows the energy, so it never jumps when the energy changes. */
+  drift: number;
+  /** Travel of light pulses along strands, integrated the same way. */
+  flow: number;
 }
 
 const BLOBS = [
@@ -26,10 +31,9 @@ export function drawField(g: CanvasRenderingContext2D, W: number, H: number, f: 
   const pal = PALETTES[f.cloud ? "cloud" : "local"];
   const colours = [pal.b, pal.a, pal.c] as const;
   BLOBS.forEach((b, i) => {
-    const speed = 0.05 + f.energy * 0.25;
     const pull = 1 - f.energy * 0.6;
-    const x = (b.x + Math.sin(f.t * speed + b.p) * 0.06) * pull + f.focus.x * f.energy * 0.6;
-    const y = (b.y + Math.cos(f.t * speed * 0.8 + b.p) * 0.05) * pull + f.focus.y * f.energy * 0.6;
+    const x = (b.x + Math.sin(f.drift + b.p) * 0.06) * pull + f.focus.x * f.energy * 0.6;
+    const y = (b.y + Math.cos(f.drift * 0.8 + b.p) * 0.05) * pull + f.focus.y * f.energy * 0.6;
     const grad = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, b.r * W * (0.7 + f.energy * 0.25));
     grad.addColorStop(0, rgba(colours[i] ?? pal.b, 0.05 + f.energy * 0.16));
     grad.addColorStop(1, "rgba(0,0,0,0)");

@@ -108,7 +108,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         // and the router's one-line reason for choosing it.
         //
         // cloud_usage has one row per cloud request, with the tokens the
-        // provider reported and the cost OMNIA worked out from its price
+        // provider reported and the cost Kelume worked out from its price
         // table, in billionths of a US dollar. It has no foreign key on
         // purpose: deleting a conversation must not hide money already spent
         // from the monthly cap.
@@ -226,7 +226,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     },
 ];
 
-/// The schema version this build of OMNIA writes.
+/// The schema version this build of Kelume writes.
 pub const LATEST_SCHEMA_VERSION: u32 = MIGRATIONS.len() as u32;
 
 pub(crate) fn schema_version(conn: &Connection) -> Result<u32> {

@@ -5,12 +5,12 @@
 //! may ask for) fits in what is left of the cap, counting the worst case of
 //! requests still running. An estimate exactly equal to what is left is
 //! allowed. Real costs are recorded when each reply ends, so the cap is
-//! never exceeded by OMNIA's own requests.
+//! never exceeded by Kelume's own requests.
 
 use std::sync::{Arc, Mutex};
 
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
-use omnia_store::{Store, StoreError};
+use kelume_store::{Store, StoreError};
 
 /// Billionths of a US dollar per cent.
 pub const NANO_PER_CENT: i64 = 10_000_000;
@@ -126,7 +126,7 @@ fn lock(m: &Mutex<i64>) -> std::sync::MutexGuard<'_, i64> {
 mod tests {
     use super::*;
     use chrono::{FixedOffset, Utc};
-    use omnia_store::UsageRow;
+    use kelume_store::UsageRow;
 
     fn ms(tz: &impl TimeZone, y: i32, m: u32, d: u32, h: u32, min: u32) -> i64 {
         tz.with_ymd_and_hms(y, m, d, h, min, 0).single().unwrap().timestamp_millis()

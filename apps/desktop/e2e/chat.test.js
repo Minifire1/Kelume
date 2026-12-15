@@ -1,7 +1,7 @@
 // End-to-end checks of the M1 acceptance criteria against the built app,
 // talking to the fake Ollama server in mock-ollama.js (CI has no Ollama).
 // A real Ollama chat is checked by hand: see docs/verification/m1.md.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -18,7 +18,7 @@ const created = [];
 let ollama;
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -123,7 +123,7 @@ describe("M1 local chat", () => {
       assert.match(text, /reply finished/);
     }
     // Nor does the audit log, though every send is recorded there.
-    const db = new DatabaseSync(join(dataDir, "omnia.db"), { readOnly: true });
+    const db = new DatabaseSync(join(dataDir, "kelume.db"), { readOnly: true });
     try {
       const rows = db.prepare("SELECT * FROM audit_log").all();
       assert.ok(rows.some((r) => r.action === "provider.send"), "sends were recorded");
@@ -197,7 +197,7 @@ describe("M1 local chat", () => {
     const dataDir = freshDataDir();
     mkdirSync(dataDir, { recursive: true });
     // Exactly what M0 (schema 1) wrote.
-    const db = new DatabaseSync(join(dataDir, "omnia.db"));
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
     db.exec(`CREATE TABLE settings (
                key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL,
                updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

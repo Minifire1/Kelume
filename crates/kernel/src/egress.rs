@@ -1,4 +1,4 @@
-//! The single outbound HTTP client of the OMNIA core.
+//! The single outbound HTTP client of the Kelume core.
 //!
 //! Every network request the core makes goes through [`Egress`]. It reaches
 //! services on this PC over plain HTTP, and the few cloud hosts in
@@ -25,7 +25,7 @@ const CLOUD_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the reachability check waits for any answer at all.
 const REACHABLE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The only hosts off this PC that OMNIA may contact, always over HTTPS on
+/// The only hosts off this PC that Kelume may contact, always over HTTPS on
 /// the default port.
 /// api.github.com answers the update check (v1.1.4), which sends nothing
 /// about the user.
@@ -35,10 +35,10 @@ pub const CLOUD_HOSTS: &[&str] = &["api.anthropic.com", "api.github.com"];
 pub enum EgressError {
     #[error("\"{0}\" is not a valid http:// address")]
     InvalidUrl(String),
-    #[error("{0} is not on this PC. This version of OMNIA only connects to services on this computer (localhost).")]
+    #[error("{0} is not on this PC. This version of Kelume only connects to services on this computer (localhost).")]
     NotLocal(String),
     #[error(
-        "{0} is not a service OMNIA may contact. It only connects to services on this PC, to api.anthropic.com and, to check for updates, to api.github.com."
+        "{0} is not a service Kelume may contact. It only connects to services on this PC, to api.anthropic.com and, to check for updates, to api.github.com."
     )]
     NotAllowed(String),
 }
@@ -65,7 +65,7 @@ impl Egress {
             // "localhost" always means this machine, whatever DNS or the
             // hosts file say.
             .resolve("localhost", SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0))
-            .user_agent(concat!("OMNIA/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("Kelume/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("the HTTP client configuration is valid");
         let cloud = reqwest::Client::builder()
@@ -73,7 +73,7 @@ impl Egress {
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(CLOUD_CONNECT_TIMEOUT)
-            .user_agent(concat!("OMNIA/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("Kelume/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("the HTTP client configuration is valid");
         Self { local, cloud }
@@ -182,7 +182,7 @@ mod tests {
             "https://user:pw@api.anthropic.com/v1/messages",
             "https://api.anthropic.com.example.com/v1/messages",
             "https://192.168.1.20/v1/messages",
-            "https://github.com/Minifire1/omnia/releases",
+            "https://github.com/Minifire1/kelume/releases",
             "https://uploads.github.com/repos",
         ] {
             let url = Url::parse(refused).unwrap();
@@ -197,7 +197,7 @@ mod tests {
         for allowed in [
             "https://api.anthropic.com/v1/messages",
             "https://API.anthropic.com/v1/models",
-            "https://api.github.com/repos/Minifire1/omnia/releases/latest",
+            "https://api.github.com/repos/Minifire1/kelume/releases/latest",
         ] {
             assert!(egress.post(&Url::parse(allowed).unwrap()).is_ok(), "{allowed}");
         }

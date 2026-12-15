@@ -15,10 +15,10 @@ pub mod spend;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use omnia_ai::anthropic::{self, PreparedRequest};
-use omnia_ai::{AiError, Anthropic, ChatChunk, ChatTurn, Ollama, ReplyLength, ReplyStats, Role, TokenUsage};
-use omnia_security::{Action, Permit};
-use omnia_store::{
+use kelume_ai::anthropic::{self, PreparedRequest};
+use kelume_ai::{AiError, Anthropic, ChatChunk, ChatTurn, Ollama, ReplyLength, ReplyStats, Role, TokenUsage};
+use kelume_security::{Action, Permit};
+use kelume_store::{
     AttachmentKind, AttachmentRow, ConversationRow, MessageOutcome, MessageRole, MessageRow, MessageStatus, Store,
     StoreError, UsageRow,
 };
@@ -193,7 +193,7 @@ impl Chat {
     pub fn new(store: Arc<Store>) -> Result<Self, ChatError> {
         let interrupted = store.mark_streaming_interrupted()?;
         if interrupted > 0 {
-            tracing::warn!(interrupted, "replies were cut off when OMNIA last closed");
+            tracing::warn!(interrupted, "replies were cut off when Kelume last closed");
         }
         Ok(Self { store, running: Mutex::new(HashMap::new()) })
     }
@@ -262,7 +262,7 @@ impl Chat {
             _ => return Ok(None),
         };
         // The same context as the reply, so Ollama keeps the model loaded.
-        let num_ctx = omnia_ai::context_window(self.reply_length()?, &history(&messages));
+        let num_ctx = kelume_ai::context_window(self.reply_length()?, &history(&messages));
         let prompt = [ChatTurn { role: Role::User, content: prompt }];
         let title = match ollama.quick_reply(model, &prompt, num_ctx, TITLE_MAX_TOKENS).await {
             Ok(text) => clean_title(&text),
@@ -301,7 +301,7 @@ impl Chat {
         let found = self.store.scan_messages(skip, SEARCH_SCAN_LIMIT, |content| score(content) >= needed)?;
         // The best message of each conversation; newer first on a tie, as
         // the scan comes newest first and only a higher score replaces.
-        let mut best: Vec<(usize, omnia_store::ScannedMessage)> = Vec::new();
+        let mut best: Vec<(usize, kelume_store::ScannedMessage)> = Vec::new();
         for m in found {
             let s = score(&m.content);
             match best.iter_mut().find(|(_, b)| b.conversation_id == m.conversation_id) {
@@ -892,7 +892,7 @@ impl Text {
             error_message: error.map(ToString::to_string),
             eval_count: stats.and_then(|s| s.eval_count),
             eval_duration_ms: stats.and_then(|s| s.eval_duration_ms),
-            cut_off: stats.is_some_and(|s| omnia_ai::is_cut_off(s.done_reason.as_deref())),
+            cut_off: stats.is_some_and(|s| kelume_ai::is_cut_off(s.done_reason.as_deref())),
         }
     }
 }
@@ -1060,7 +1060,7 @@ const MAX_SEARCH_TERMS: usize = 8;
 const EXCERPT_QUESTION_CHARS: usize = 800;
 const EXCERPT_REPLY_CHARS: usize = 2_000;
 /// Tells the model what the `<chat>` blocks are.
-const CHATS_PREAMBLE: &str = "The user asked OMNIA to search their other chats for this message. \
+const CHATS_PREAMBLE: &str = "The user asked Kelume to search their other chats for this message. \
 These excerpts were found. Use them if they help, and say which chat you used.";
 
 /// Words that say nothing about what a message is about, including the

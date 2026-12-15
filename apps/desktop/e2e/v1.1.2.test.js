@@ -1,7 +1,7 @@
 // End-to-end checks of v1.1.2 against the built app and the fake Ollama:
-// the context OMNIA asks for, the timed wait for a loading model, titles
+// the context Kelume asks for, the timed wait for a loading model, titles
 // written by the model, and Ctrl+F inside a chat.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -25,7 +25,7 @@ after(async () => {
 });
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }

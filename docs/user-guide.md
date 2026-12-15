@@ -1,6 +1,6 @@
-# OMNIA user guide
+# Kelume user guide
 
-OMNIA 1.1 is a workspace for talking with AI models and keeping notes, on your own Windows PC.
+Kelume 1.1 is a workspace for talking with AI models and keeping notes, on your own Windows PC.
 It works offline with local models. A cloud model (Anthropic Claude) is optional, and nothing is
 ever sent to it without you seeing and allowing that exact request.
 
@@ -9,10 +9,10 @@ ever sent to it without you seeing and allowing that exact request.
 1. Install [Ollama](https://ollama.com/download) and one model, for example run
    `ollama pull qwen3:8b` in a terminal. The README lists [which model suits your PC](../README.md#try-it).
 2. Download the `.msi` from the newest release on the
-   [Releases page](https://github.com/Minifire1/omnia/releases) and run it. The installer is not
+   [Releases page](https://github.com/Minifire1/kelume/releases) and run it. The installer is not
    code-signed, so SmartScreen warns you: choose **More info**, then **Run anyway**.
-3. Open **OMNIA** from the Start menu. The first start shows a welcome page that checks Ollama
-   and lets you pick light, dark or system colours. **Start using OMNIA** opens the app.
+3. Open **Kelume** from the Start menu. The first start shows a welcome page that checks Ollama
+   and lets you pick light, dark or system colours. **Start using Kelume** opens the app.
 
 Installing a newer version over an older one keeps your data.
 
@@ -78,7 +78,7 @@ which the consent screen shows before you allow it.
 
 **Claude (optional).** In Settings → Cloud models, paste an Anthropic API key and set a monthly
 cap. The key is kept in Windows Credential Manager. Claude models then appear in the model list.
-Before each message to Claude, OMNIA shows the full request, what it may cost and what is left of
+Before each message to Claude, Kelume shows the full request, what it may cost and what is left of
 your cap; you can leave earlier messages out. Nothing is sent until you choose **Allow once**.
 Regenerate, Edit and Continue ask the same way when the conversation uses Claude.
 
@@ -103,7 +103,7 @@ or all notes can be exported as `.md` files.
 ## Searching your other chats
 
 Turn on **Search my chats** under the message box when your message is about something from
-another conversation ("what did we decide about the Louvre tickets?"). When you send, OMNIA
+another conversation ("what did we decide about the Louvre tickets?"). When you send, Kelume
 searches your other chats on this PC for the message's words, and sends excerpts of the best
 matches (up to 3 chats, each the best matching question and reply) with it. The model is told
 where they come from. Under your message they are listed as **Chat** links ("Sent with this
@@ -126,26 +126,26 @@ affected (by id), never the text of messages or notes.
 
 ## Your data
 
-Everything is in `%LOCALAPPDATA%\OMNIA`: `omnia.db` (the database), `index.db` (the search index,
+Everything is in `%LOCALAPPDATA%\Kelume`: `kelume.db` (the database), `index.db` (the search index,
 rebuilt when missing), `logs\` and `exports\`.
 
 **Export everything** (Settings → Your data) writes one ZIP to `exports\` with a copy of the
 database, every note as Markdown, every conversation as a Markdown transcript, the audit log as
 CSV, and a `manifest.json` listing each file with its hash. Your API key is never included.
 
-To restore from an export: close OMNIA, copy `omnia.db` from the ZIP into
-`%LOCALAPPDATA%\OMNIA` (replacing the one there) and start OMNIA again.
+To restore from an export: close Kelume, copy `kelume.db` from the ZIP into
+`%LOCALAPPDATA%\Kelume` (replacing the one there) and start Kelume again.
 
 Uninstalling leaves the data folder; delete it by hand for a clean slate.
 
 ## Updates
 
-When a newer OMNIA is published, the status bar says **OMNIA x.y.z is available**. Select it to
-open Settings → Updates, then **Get OMNIA x.y.z** opens the release page in your browser: download
-the `.msi` and install it over the version you have. Your data stays as it is. OMNIA never
+When a newer Kelume is published, the status bar says **Kelume x.y.z is available**. Select it to
+open Settings → Updates, then **Get Kelume x.y.z** opens the release page in your browser: download
+the `.msi` and install it over the version you have. Your data stays as it is. Kelume never
 downloads or installs anything by itself.
 
-To know, OMNIA asks GitHub for the latest release when it starts and about twice a day while it
+To know, Kelume asks GitHub for the latest release when it starts and about twice a day while it
 stays open. The request carries nothing about you, this PC or your data. Choose **Only when I ask**
 in Settings → Updates to stop it; **Check now** still works.
 
@@ -163,7 +163,7 @@ Common fixes:
 
 - *Ollama is not running:* start Ollama, then **Check again** in Settings → Local models.
 - *A model is missing:* `ollama pull <name>` in a terminal.
-- *Replies take minutes to start:* OMNIA asks Ollama for a context that fits the conversation
+- *Replies take minutes to start:* Kelume asks Ollama for a context that fits the conversation
   (8,000 to 32,000 tokens), so Ollama's own **Context length** setting does not slow it down. If
   every first reply is still slow, the model may be too large for your graphics card: try a
   smaller one, or check `ollama ps` while it answers (the PROCESSOR column should say 100% GPU).

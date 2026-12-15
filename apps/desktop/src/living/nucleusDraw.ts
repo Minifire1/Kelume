@@ -2,7 +2,7 @@ import { PALETTES, WARM_WHITE, rgba, type Hue } from "./palette";
 
 /**
  * What the model is doing, as the Nucleus shows it. Every state is drawn from
- * a fact OMNIA knows: Ollama's answer, what it holds in memory, a reply in
+ * a fact Kelume knows: Ollama's answer, what it holds in memory, a reply in
  * progress.
  */
 export type ModelState = "asleep" | "waking" | "ready" | "thinking" | "speaking" | "fault";
@@ -36,6 +36,8 @@ export interface DrawContext {
   /** Beats per second while a reply is written (follows the real token rate). */
   beatHz: number;
   now: number;
+  /** 1 while the engine runs, easing to 0 as it winds down to rest, so the motion slows instead of freezing. */
+  rest: number;
 }
 
 /**
@@ -50,6 +52,10 @@ export class Nucleus {
   private readonly big: boolean;
   private t: number;
   private wake = 0;
+  /** Turning speed, eased toward the state's speed so a state change never jerks the motion. */
+  private speed = 0;
+  private spread = 1.6;
+  private fresh = true;
   private readonly strands: Strand[];
   private readonly motes: Mote[];
 
@@ -84,7 +90,7 @@ export class Nucleus {
     return state === "waking" || state === "thinking" || state === "speaking";
   }
 
-  draw({ state, cloud, dt, reduced, beatHz, now }: DrawContext): void {
+  draw({ state, cloud, dt, reduced, beatHz, now, rest }: DrawContext): void {
     const g = this.g;
     if (!g) return;
     const hue: Hue = cloud ? "cloud" : state === "fault" ? "fault" : "local";
@@ -93,7 +99,11 @@ export class Nucleus {
     const C = S / 2;
     const R = S * 0.19;
 
-    this.t += dt * SPEED[state] * (reduced ? 0 : 1);
+    // The first frame, and a still frame, start at the state's own values instead of easing toward them.
+    const snap = dt === 0 || this.fresh ? 1 : 0;
+    this.fresh = false;
+    this.speed += (SPEED[state] * rest - this.speed) * Math.min(1, dt * 3 + snap);
+    this.t += dt * this.speed * (reduced ? 0 : 1);
     const t = this.t;
     // At dt 0 (a still frame) the glow snaps to its target instead of easing.
     this.wake += ((state === "asleep" ? 0 : 1) - this.wake) * Math.min(1, dt * 1.5 + (dt ? 0 : 1));
@@ -163,7 +173,10 @@ export class Nucleus {
     });
 
     // Motes on tilted orbits; waking pulls them in from far away.
-    const spread = state === "waking" ? 1.5 - 0.5 * Math.min(1, (t % 3) / 3) : state === "asleep" ? 1.6 : 1;
+    // Waking draws them in and out in a slow breath; the old sawtooth snapped back every three turns.
+    const spreadTarget = state === "waking" ? 1.25 + 0.25 * Math.sin(t * 1.1) : state === "asleep" ? 1.6 : 1;
+    this.spread += (spreadTarget - this.spread) * Math.min(1, dt * 2.5 + snap);
+    const spread = this.spread;
     for (const o of this.motes) {
       const a = o.ph + t * o.sp;
       const x = Math.cos(a) * o.r * spread;

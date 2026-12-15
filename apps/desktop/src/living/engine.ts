@@ -6,15 +6,17 @@ import { drawThreads, makeStrands } from "./threadsDraw";
 
 /*
  * The living engine: one animation loop for the Field and every Nucleus.
- * It runs at most 30 frames a second, and not at all while the window is
- * hidden, while nothing on screen is moving, or under reduced motion (then
- * each change draws one still frame). Everything it shows comes from state
- * the app already knows; it adds no timers of its own.
+ * It draws on every display frame, with motion measured in real time, so it
+ * stays smooth on any refresh rate and a late frame never makes it hop. It
+ * does not run at all while the window is hidden, while nothing on screen
+ * is moving, or under reduced motion (then each change draws one still
+ * frame). Everything it shows comes from state the app already knows; it
+ * adds no timers of its own.
  */
 
-const FRAME_MS = 33;
-/** Frames of stillness (about 8 s) before the loop stops. */
-const CALM_FRAMES = 240;
+/** Seconds of stillness before the motion winds down, and how fast it slows to rest. */
+const CALM_SECONDS = 8;
+const REST_RATE = 2.2;
 const FIELD_W = 160;
 const FIELD_H = 100;
 /** A reply with no token rate yet pulses at this many beats a second. */
@@ -38,12 +40,16 @@ let contours: { canvas: HTMLCanvasElement; focus: () => { x: number; y: number }
 const THREADS_W = 560;
 const THREADS_H = 350;
 const strands = makeStrands(rand);
-const field: FieldState = { energy: 0.25, cloud: false, focus: { x: 0.55, y: 0.62 }, t: 0 };
+const field: FieldState = { energy: 0.25, cloud: false, focus: { x: 0.55, y: 0.62 }, t: 0, drift: 0, flow: 0 };
 let energyTarget = 0.25;
 let beatHz = DEFAULT_BEAT_HZ;
 let rafId = 0;
 let lastFrame = 0;
 let calm = 0;
+let frameNo = 0;
+/** 1 = full motion, 0 = at rest. Eases down once everything is calm, and back up on the next change, so nothing freezes or starts with a jump. */
+let rest = 1;
+let windingDown = false;
 
 function stateOf(host: HTMLElement): { state: ModelState; cloud: boolean } {
   return { state: (host.dataset.state as ModelState | undefined) ?? "ready", cloud: host.dataset.cloud === "true" };
@@ -55,9 +61,15 @@ function shown(host: HTMLElement): boolean {
 
 function drawFrame(dt: number, reduced: boolean): boolean {
   const now = performance.now();
-  field.t += reduced ? 0 : dt;
-  const ease = reduced || dt === 0 ? 1 : Math.min(1, dt * 2.2);
+  if (dt > 0) rest += ((windingDown ? 0 : 1) - rest) * (1 - Math.exp(-dt * (windingDown ? REST_RATE : REST_RATE * 1.5)));
+  field.t += reduced ? 0 : dt * rest;
+  // Frame-rate independent easing, and phases that grow by speed times time: changing the energy changes how fast they run, never where they are.
+  const ease = reduced || dt === 0 ? 1 : 1 - Math.exp(-dt * 2.2);
   field.energy += (energyTarget - field.energy) * ease;
+  if (!reduced) {
+    field.drift += dt * rest * (0.05 + field.energy * 0.25);
+    field.flow += dt * rest * (0.06 + field.energy * 0.12);
+  }
   const fieldCtx = fieldCanvas?.getContext("2d");
   if (fieldCanvas && fieldCtx) drawField(fieldCtx, FIELD_W, FIELD_H, field);
 
@@ -65,7 +77,8 @@ function drawFrame(dt: number, reduced: boolean): boolean {
   if (threadsCanvas && threadsCtx && shown(threadsCanvas)) drawThreads(threadsCtx, THREADS_W, THREADS_H, strands, field);
 
   const contoursCtx = contours?.canvas.getContext("2d");
-  if (contours && contoursCtx && shown(contours.canvas)) {
+  // The contours are the heaviest picture and move slowly: every other frame is plenty (and a still frame always draws).
+  if (contours && contoursCtx && shown(contours.canvas) && (dt === 0 || (frameNo & 1) === 0)) {
     drawContours(contoursCtx, CONTOURS_W, CONTOURS_H, field, contours.focus());
   }
 
@@ -73,7 +86,7 @@ function drawFrame(dt: number, reduced: boolean): boolean {
   for (const item of nuclei) {
     if (!shown(item.host)) continue;
     const { state, cloud } = stateOf(item.host);
-    item.core.draw({ state, cloud, dt, reduced, beatHz, now });
+    item.core.draw({ state, cloud, dt, reduced, beatHz, now, rest });
     if (Nucleus.animated(state)) moving = true;
   }
   return moving || Math.abs(energyTarget - field.energy) > 0.003 || energyTarget > 0.3;
@@ -81,11 +94,17 @@ function drawFrame(dt: number, reduced: boolean): boolean {
 
 function loop(now: number): void {
   rafId = requestAnimationFrame(loop);
-  if (now - lastFrame < FRAME_MS) return;
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
   lastFrame = now;
-  if (drawFrame(dt, false)) calm = 0;
-  else if (++calm > CALM_FRAMES) stop();
+  frameNo++;
+  if (drawFrame(dt, false)) {
+    calm = 0;
+    windingDown = false;
+  } else if ((calm += dt) > CALM_SECONDS) {
+    windingDown = true;
+    // Rest reached: nothing is visibly moving any more, so the loop can stop without a freeze.
+    if (rest < 0.02) stop();
+  }
 }
 
 function stop(): void {
@@ -98,6 +117,7 @@ function stop(): void {
 function wake(): void {
   if (document.hidden) return;
   calm = 0;
+  windingDown = false;
   if (motionReduced()) {
     stop();
     drawFrame(0, true);
@@ -119,6 +139,11 @@ if (typeof document !== "undefined") {
 }
 
 export const living = {
+  /** Draws again, for a change that only the colours show (custom colours, v1.2.1). */
+  repaint(): void {
+    wake();
+  },
+
   /** Draws a Nucleus into `canvas` for as long as the returned function is not called. `host` carries data-state and data-cloud. */
   attachNucleus(host: HTMLElement, canvas: HTMLCanvasElement, size: number): () => void {
     const item: Registered = { host, core: new Nucleus(canvas, size, rand) };

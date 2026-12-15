@@ -42,14 +42,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Frontend typecheck
-        run: pnpm --filter @omnia/desktop typecheck
+        run: pnpm --filter @kelume/desktop typecheck
       - name: Frontend lint
-        run: pnpm --filter @omnia/desktop lint
+        run: pnpm --filter @kelume/desktop lint
       - name: Frontend unit tests
-        run: pnpm --filter @omnia/desktop test
+        run: pnpm --filter @kelume/desktop test
       - name: Frontend build
         # The Tauri crate embeds dist/ at compile time, so it must exist before cargo runs.
-        run: pnpm --filter @omnia/desktop exec vite build
+        run: pnpm --filter @kelume/desktop exec vite build
 
       - name: Rust format
         run: cargo fmt --all --check
@@ -71,7 +71,7 @@ jobs:
           fi
 
       - name: Build the .msi installer
-        run: pnpm --filter @omnia/desktop tauri build --ci
+        run: pnpm --filter @kelume/desktop tauri build --ci
       - name: Locate the installer
         id: msi
         shell: pwsh
@@ -82,7 +82,7 @@ jobs:
           "name=$($msi.Name)" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: omnia-windows-msi
+          name: kelume-windows-msi
           path: ${{ steps.msi.outputs.path }}
           if-no-files-found: error
 
@@ -91,22 +91,22 @@ jobs:
         run: |
           $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i', '"${{ steps.msi.outputs.path }}"', '/qn', '/norestart', '/l*v', 'install.log'
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 50; throw "install failed: $($p.ExitCode)" }
-          if (-not (Test-Path "$env:ProgramFiles\OMNIA\omnia.exe")) { throw "omnia.exe was not installed" }
+          if (-not (Test-Path "$env:ProgramFiles\Kelume\kelume.exe")) { throw "kelume.exe was not installed" }
 
       - name: Installed app starts and creates its data folder
         shell: pwsh
         run: |
-          $data = "$env:LOCALAPPDATA\OMNIA"
+          $data = "$env:LOCALAPPDATA\Kelume"
           if (Test-Path $data) { throw "$data already exists before first run" }
-          $app = Start-Process "$env:ProgramFiles\OMNIA\omnia.exe" -PassThru
+          $app = Start-Process "$env:ProgramFiles\Kelume\kelume.exe" -PassThru
           $deadline = (Get-Date).AddSeconds(30)
-          while (-not ((Test-Path "$data\omnia.db") -and (Get-ChildItem "$data\logs\*.log" -ErrorAction SilentlyContinue))) {
-            if ($app.HasExited) { throw "omnia.exe exited with code $($app.ExitCode)" }
+          while (-not ((Test-Path "$data\kelume.db") -and (Get-ChildItem "$data\logs\*.log" -ErrorAction SilentlyContinue))) {
+            if ($app.HasExited) { throw "kelume.exe exited with code $($app.ExitCode)" }
             if ((Get-Date) -gt $deadline) { throw "no database or log after 30 s" }
             Start-Sleep -Milliseconds 250
           }
           Start-Sleep -Seconds 2
-          if ($app.HasExited) { throw "omnia.exe exited with code $($app.ExitCode)" }
+          if ($app.HasExited) { throw "kelume.exe exited with code $($app.ExitCode)" }
           Get-Content "$data\logs\*.log"
           taskkill /PID $app.Id /T /F | Out-Null
 
@@ -115,25 +115,25 @@ jobs:
         # to WebView2. Built after the .msi so the shipped installer never has it.
         shell: pwsh
         run: |
-          pnpm --filter @omnia/desktop tauri build --ci --no-bundle --features e2e-devtools
+          pnpm --filter @kelume/desktop tauri build --ci --no-bundle --features e2e-devtools
           New-Item -ItemType Directory -Force target/e2e | Out-Null
-          Copy-Item target/release/omnia.exe target/e2e/omnia.exe
-          "OMNIA_E2E_EXE=$((Resolve-Path target/e2e/omnia.exe).Path)" >> $env:GITHUB_ENV
+          Copy-Item target/release/kelume.exe target/e2e/kelume.exe
+          "KELUME_E2E_EXE=$((Resolve-Path target/e2e/kelume.exe).Path)" >> $env:GITHUB_ENV
 
       - name: End-to-end tests
         timeout-minutes: 15
         env:
-          OMNIA_E2E_DEFAULT_LOCATION: "1"
-        run: pnpm --filter @omnia/desktop e2e
+          KELUME_E2E_DEFAULT_LOCATION: "1"
+        run: pnpm --filter @kelume/desktop e2e
 
       - name: Uninstall keeps the data folder
         shell: pwsh
         run: |
           $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/x', '"${{ steps.msi.outputs.path }}"', '/qn', '/norestart'
           if ($p.ExitCode -ne 0) { throw "uninstall failed: $($p.ExitCode)" }
-          if (Test-Path "$env:ProgramFiles\OMNIA\omnia.exe") { throw "omnia.exe is still installed" }
-          if (-not (Test-Path "$env:LOCALAPPDATA\OMNIA\omnia.db")) { throw "the data folder did not survive uninstall" }
-          Write-Host "Uninstalled; data folder kept at $env:LOCALAPPDATA\OMNIA"
+          if (Test-Path "$env:ProgramFiles\Kelume\kelume.exe") { throw "kelume.exe is still installed" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Kelume\kelume.db")) { throw "the data folder did not survive uninstall" }
+          Write-Host "Uninstalled; data folder kept at $env:LOCALAPPDATA\Kelume"
 
       - name: Upload logs on failure
         if: failure()
@@ -142,5 +142,5 @@ jobs:
           name: failure-logs
           path: |
             install.log
-            ${{ env.LOCALAPPDATA }}/OMNIA/logs/
+            ${{ env.LOCALAPPDATA }}/Kelume/logs/
           if-no-files-found: ignore

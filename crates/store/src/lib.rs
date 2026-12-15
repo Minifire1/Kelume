@@ -1,4 +1,4 @@
-//! The storage layer: the only crate that opens the OMNIA database.
+//! The storage layer: the only crate that opens the Kelume database.
 //!
 //! SQLite is the single source of truth. One connection is shared behind a
 //! mutex, which makes this crate the single writer the architecture requires.
@@ -35,8 +35,8 @@ pub use usage::UsageRow;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    /// The database was written by a newer OMNIA. It is left untouched.
-    #[error("the database uses schema version {found}, but this version of OMNIA only understands up to {supported}")]
+    /// The database was written by a newer Kelume. It is left untouched.
+    #[error("the database uses schema version {found}, but this version of Kelume only understands up to {supported}")]
     SchemaTooNew { found: u32, supported: u32 },
     #[error("migration {version} ({name}) failed: {source}")]
     Migration { version: u32, name: &'static str, source: rusqlite::Error },
@@ -56,7 +56,7 @@ pub struct Store {
 impl Store {
     /// Opens (or creates) the database file and brings its schema up to date.
     ///
-    /// If the file was written by a newer version of OMNIA, this returns
+    /// If the file was written by a newer version of Kelume, this returns
     /// [`StoreError::SchemaTooNew`] before writing anything to it.
     pub fn open(path: &Path) -> Result<Self> {
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_NO_MUTEX;

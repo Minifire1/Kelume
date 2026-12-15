@@ -14,7 +14,7 @@
 //! Every cloud request still needs the user's approval of its exact payload
 //! (the consent screen). Routing only decides where a request would go.
 
-use omnia_ai::anthropic;
+use kelume_ai::anthropic;
 
 use crate::OLLAMA_PROVIDER;
 
@@ -62,9 +62,9 @@ pub enum NoRoute {
     Offline,
     #[error("This month's spending cap for cloud models is used up. Raise it in Settings, or use a local model.")]
     CapReached,
-    #[error("OMNIA does not offer the model \"{0}\".")]
+    #[error("Kelume does not offer the model \"{0}\".")]
     UnknownModel(String),
-    #[error("OMNIA does not know the provider \"{0}\".")]
+    #[error("Kelume does not know the provider \"{0}\".")]
     UnknownProvider(String),
 }
 

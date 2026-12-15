@@ -7,19 +7,19 @@ fix one of them in the same pull request.
 
 ## Shape
 
-OMNIA is one Rust process with embedded engines. The Tauri shell hosts a WebView2 window for the
+Kelume is one Rust process with embedded engines. The Tauri shell hosts a WebView2 window for the
 React UI, and the UI reaches the Rust core only through a small, versioned command API.
 
 ```
 apps/desktop/            React + TypeScript UI (Vite)
-apps/desktop/src-tauri/  omnia-app      Surface   Tauri shell, window, startup wiring
-crates/api/              omnia-api      Surface   Versioned commands and their types (TypeScript generated)
-crates/chat/             omnia-chat     Domain    Conversations, the model router, consent-bound cloud replies, the spending cap
-crates/knowledge/        omnia-knowledge Domain   Markdown notes, folders, version history, search snippets, .md export
-crates/ai/               omnia-ai       Engine    Model providers: Ollama (M1) and Anthropic (M3); provider keys
-crates/security/         omnia-security Platform  authorize(), permission tiers, grants, the hash-chained audit log
-crates/store/            omnia-store    Platform  The only SQLite connection, migrations, settings, chat, grant, audit and note rows, the FTS5 index
-crates/kernel/           omnia-kernel   Foundation Data folder, logging with redaction, the outbound HTTP client
+apps/desktop/src-tauri/  kelume-app      Surface   Tauri shell, window, startup wiring
+crates/api/              kelume-api      Surface   Versioned commands and their types (TypeScript generated)
+crates/chat/             kelume-chat     Domain    Conversations, the model router, consent-bound cloud replies, the spending cap
+crates/knowledge/        kelume-knowledge Domain   Markdown notes, folders, version history, search snippets, .md export
+crates/ai/               kelume-ai       Engine    Model providers: Ollama (M1) and Anthropic (M3); provider keys
+crates/security/         kelume-security Platform  authorize(), permission tiers, grants, the hash-chained audit log
+crates/store/            kelume-store    Platform  The only SQLite connection, migrations, settings, chat, grant, audit and note rows, the FTS5 index
+crates/kernel/           kelume-kernel   Foundation Data folder, logging with redaction, the outbound HTTP client
 ```
 
 Crate names follow the architecture decision record rather than the shorter list in the V1 plan
@@ -36,7 +36,7 @@ already assigns every later concern to a crate. The plan's names map onto it lik
 
 A crate is created only when the milestone that needs it starts. `ai` and `chat` arrived in M1,
 `security` in M2, `knowledge` in M4. There is no separate `index` crate yet: the full-text index
-lives in `omnia-store` (see Notes below) and moves out when the vector index (decision D1) arrives.
+lives in `kelume-store` (see Notes below) and moves out when the vector index (decision D1) arrives.
 
 ## Layers and rules
 
@@ -49,7 +49,7 @@ Dependencies point downward only: Surface → Domain → Engine → Platform →
   commands, Tauri turns each into a permission, and `capabilities/main-window.json` grants them
   to the `main` window only. A command that is not granted cannot be called, and remote origins
   get nothing. `tests/ipc_lockdown.rs` and the end-to-end suite check this.
-- **Only `omnia-store` opens the database.** It holds a single connection behind a mutex, which
+- **Only `kelume-store` opens the database.** It holds a single connection behind a mutex, which
   makes it the single writer. Other crates use its methods.
 - **The kernel knows no domain types.** It owns the data folder, logging and the single outbound
   HTTP client, `Egress`.
@@ -71,12 +71,17 @@ Dependencies point downward only: Surface → Domain → Engine → Platform →
 
 ## Startup
 
-1. `DataDir::resolve()` picks the data folder: `OMNIA_DATA_DIR` if set, otherwise
-   `%LOCALAPPDATA%\OMNIA`. Uninstalling the app does not remove it.
-2. Logging starts: daily files in `<data>\logs\omnia.<date>.log`, seven kept. Each line passes
+1. `DataDir::resolve()` picks the data folder: `KELUME_DATA_DIR` if set, otherwise
+   `%LOCALAPPDATA%\Kelume`. Uninstalling the app does not remove it. If only the folder of the
+   old name (`%LOCALAPPDATA%\OMNIA`, up to v1.2.0) exists, it is renamed to `Kelume` and
+   `omnia.db` (with its `-wal`/`-shm` files) to `kelume.db`, all or nothing; if that fails the app
+   shows a data-folder error and changes nothing. An Anthropic key saved under the old Credential
+   Manager name `OMNIA` moves to `Kelume` the first time it is read. The MSI keeps the upgrade code
+   OMNIA used, so installing Kelume replaces OMNIA instead of installing next to it.
+2. Logging starts: daily files in `<data>\logs\kelume.<date>.log`, seven kept. Each line passes
    through `Redactor`, which removes API-key and bearer-token shapes plus any value registered with
-   `Redactor::register_secret`. `OMNIA_LOG` sets the filter (default `info`).
-3. `Store::open` reads the schema version first. If the file was written by a newer OMNIA it
+   `Redactor::register_secret`. `KELUME_LOG` sets the filter (default `info`).
+3. `Store::open` reads the schema version first. If the file was written by a newer Kelume it
    stops with `SchemaTooNew` before changing anything. Otherwise it enables WAL and applies
    pending migrations, each in its own transaction with its version bump.
 4. If any of this fails, the window still opens and every command returns the error, so the UI
@@ -86,9 +91,9 @@ Dependencies point downward only: Surface → Domain → Engine → Platform →
 
 | Path in the data folder | What it is                                       |
 | ----------------------- | ------------------------------------------------ |
-| `omnia.db`              | SQLite database, the single source of truth      |
+| `kelume.db`              | SQLite database, the single source of truth      |
 | `logs/`                 | Rotating log files, secrets redacted             |
-| `index.db`              | The full-text search index (FTS5), derived from `omnia.db`; never backed up, rebuilt when missing |
+| `index.db`              | The full-text search index (FTS5), derived from `kelume.db`; never backed up, rebuilt when missing |
 | `exports/`              | Files the user exported (audit log CSV, notes as `.md`); never overwritten |
 
 Tables (schema 5): `settings` (key/value: `ui.theme`, `ollama.url`, `chat.default_model`,
@@ -102,7 +107,7 @@ Notes below). Since v1.1.1 (schema 7) `messages.cut_off` marks a reply that stop
 limit, and `settings` holds `chat.reply_length` (`short`, `normal` or `long`).
 
 The Anthropic API key is not in the data folder: it is in Windows Credential Manager under
-`OMNIA` / `anthropic` (decided for V1).
+`Kelume` / `anthropic` (decided for V1).
 
 Schema version is SQLite's `user_version`. Migrations live in `crates/store/src/migrations.rs`;
 never edit a released migration, add a new one.
@@ -111,7 +116,7 @@ never edit a released migration, add a new one.
 
 A reply runs inside the `send_message` (or `retry_reply`) command:
 
-1. `omnia-chat` validates the message, creates the conversation if needed, marks it busy (one
+1. `kelume-chat` validates the message, creates the conversation if needed, marks it busy (one
    reply at a time per conversation) and saves the user's message plus an empty reply with status
    `streaming`.
 2. It sends the whole history (text only; reasoning is never sent back) to Ollama's `/api/chat`
@@ -123,7 +128,7 @@ A reply runs inside the `send_message` (or `retry_reply`) command:
 4. `stop_reply` wakes the running reply, which drops the HTTP stream; closing the connection makes
    Ollama stop generating.
 
-A reply still marked `streaming` when OMNIA starts was cut off by the app closing; startup marks it
+A reply still marked `streaming` when Kelume starts was cut off by the app closing; startup marks it
 `interrupted` so the UI can offer Retry. Text received before such a close is not kept (replies are
 written to the database once, at the end).
 
@@ -136,11 +141,11 @@ core refuses (`invalid_input`, `not_found`, `busy`, `not_local`).
 - **SQLite access: `rusqlite` (bundled SQLite), not `sqlx`.** The V1 plan marked `sqlx` as a
   guess. `rusqlite` fits the single-writer design without an async pool, bundles a known SQLite
   build with FTS5 (needed in M4), and loads extensions such as `sqlite-vec` directly. Queries are
-  plain SQL kept inside `omnia-store`.
+  plain SQL kept inside `kelume-store`.
 - **TypeScript types: `ts-rs`.** Generated from the Rust types, checked in CI.
 - **UI end-to-end tests: Playwright attached to WebView2 over the DevTools protocol.** This drives
   the real app window on Windows without a separate WebDriver. The DevTools port only opens in a
-  test build (cargo feature `e2e-devtools` plus `OMNIA_E2E_DEVTOOLS_PORT`), never in the shipped
+  test build (cargo feature `e2e-devtools` plus `KELUME_E2E_DEVTOOLS_PORT`), never in the shipped
   `.msi`; CI separately starts the installed `.msi` build and checks it creates its data. It only works on Windows; on
   other platforms the UI is covered by Vitest and the IPC rules by `ipc_lockdown.rs`.
 
@@ -155,7 +160,7 @@ core refuses (`invalid_input`, `not_found`, `busy`, `not_local`).
 - **Markdown: `react-markdown` + `remark-gfm`.** Replies are Markdown. Raw HTML is skipped, links
   render as text with their address and images as their description, so a reply can neither
   navigate the webview away nor load anything from the network.
-- **Tests without Ollama.** `omnia-ai` has a scriptable fake Ollama server (feature
+- **Tests without Ollama.** `kelume-ai` has a scriptable fake Ollama server (feature
   `test-support`) used by the Rust tests, and `apps/desktop/e2e/mock-ollama.js` plays the same role
   for the end-to-end suite. Behaviour against a real Ollama is checked by hand; see
   [verification/m1.md](verification/m1.md).
@@ -221,12 +226,12 @@ One cloud provider, Anthropic, called over its Messages API with streaming. The 
   models keep working. Every reply stores a one-line reason, such as
   "Local: qwen3:8b, chosen for this conversation", shown under it.
 - **Consent, bound to the bytes.** `send_message` to a cloud model builds the exact request body
-  (`omnia_ai::anthropic::prepare`, deterministic) and its BLAKE3 digest without saving or sending
+  (`kelume_ai::anthropic::prepare`, deterministic) and its BLAKE3 digest without saving or sending
   anything. If the worst case fits under the cap, `authorize()` raises a critical
   `provider.send` question bound to that digest, and the error carries a `CloudConsent` with the
   full body, every message (each can be left out: "Edit"), the estimated tokens and the cost
   range. Allowing once and calling again rebuilds the same bytes, the approval matches the
-  digest, and `omnia-chat` refuses any permit bound to anything else. The Anthropic client checks
+  digest, and `kelume-chat` refuses any permit bound to anything else. The Anthropic client checks
   the digest once more right before connecting and sends that body unchanged. A changed
   conversation or another message is another digest, so it asks again. The question, the
   approval, an edit (recorded as a denial, "changed before sending") and a denial all leave
@@ -238,7 +243,7 @@ One cloud provider, Anthropic, called over its Messages API with streaming. The 
   starts. Nothing on the consent screen can bypass it. Lowering the cap is an ordinary settings
   change; raising it (from zero too) is a critical `spend_cap.raise`, bound to the new amount.
 - **Usage.** When a cloud reply ends its tokens and cost go into `cloud_usage`: the provider's own
-  counts, or for a reply cut off midway OMNIA's generous estimate, marked as such. Prices are a
+  counts, or for a reply cut off midway Kelume's generous estimate, marked as such. Prices are a
   table in `crates/ai/src/anthropic.rs` with the date they were checked.
 - **Keys.** Saved from Settings into Windows Credential Manager (`credential.write`, audited),
   read only right before a request or a key test (`provider.check`), and never returned by any
@@ -259,7 +264,7 @@ One cloud provider, Anthropic, called over its Messages API with streaming. The 
 - **No server-side model fallback.** The consent screen names one model and its price, so a
   request is never silently answered by another model.
 - **A local token estimate.** The exact count needs Anthropic's token-counting endpoint, which
-  would send the text before consent. OMNIA estimates on the high side instead (two bytes per
+  would send the text before consent. Kelume estimates on the high side instead (two bytes per
   token) and shows it as an estimate.
 - **No cloud spending until a cap is set.** The cap starts at zero, so a saved key alone cannot
   spend money.
@@ -271,8 +276,8 @@ One cloud provider, Anthropic, called over its Messages API with streaming. The 
 - **Approval by retry, not by waiting.** A sensitive command fails fast with `approval_required`
   and is simply called again after the answer. Nothing in the core blocks waiting for the UI, so a
   closed window or a reload cannot leave an action half-approved.
-- **The audit log lives in `omnia.db`.** One file to back up and export, written by the single
-  writer in `omnia-store`. The hash chain format is versioned (`omnia-audit-v1`) so it can change.
+- **The audit log lives in `kelume.db`.** One file to back up and export, written by the single
+  writer in `kelume-store`. The hash chain format is versioned (`omnia-audit-v1`, kept from the old name so existing logs still verify) so it can change.
 - **BLAKE3** for chain hashes, the same family decision D5 uses for file chunks.
 - **Deleting a conversation is sensitive** and its prompt replaces M1's inline confirmation. A
   standing grant for it covers every conversation, since each one can only be deleted once.
@@ -285,7 +290,7 @@ One cloud provider, Anthropic, called over its Messages API with streaming. The 
 ## Notes (M4)
 
 A note is a title and its Markdown text, one row in `notes`, with its history in `note_versions`.
-`omnia-knowledge` owns the rules; `omnia-store` reads and writes the rows and keeps the search
+`kelume-knowledge` owns the rules; `kelume-store` reads and writes the rows and keeps the search
 index in step in the same call.
 
 - **Markdown is the stored form.** The editor is Tiptap 3 with its StarterKit nodes and the
@@ -344,7 +349,7 @@ user's own window can call the commands.
 ## Choices made in M4
 
 - **A `knowledge` domain crate**, as the architecture record names it, rather than notes code in
-  `omnia-chat` or `omnia-api`.
+  `kelume-chat` or `kelume-api`.
 - **The index attached to the store's connection, not a second connection.** One writer, no
   locking between two connections, and one place that knows both schemas. The cost is that the
   two files commit separately, which the start-up check covers.
@@ -385,17 +390,17 @@ start. Schema 6, API 6.
   note ids went to which conversation. For a local model this happens when the send starts. For
   Claude the consent screen names the attached notes and shows them in full inside the request
   body, and `note.share` is recorded only after that exact request is allowed; changing a note
-  between asking and allowing changes the body, so the approval no longer matches and OMNIA asks
+  between asking and allowing changes the body, so the approval no longer matches and Kelume asks
   again (the M3 digest rule).
 - **Save a reply as a note.** A finished or stopped assistant reply with text has "Save as note":
   a new note outside any folder, titled after the conversation, with the reply's Markdown as its
   text. It is a `note.write` like any other new note.
 - **Full export** (Settings → Your data → "Export everything"). `data.export` with resource `all`
-  (sensitive, asks). One ZIP in `exports/omnia-export-<date-time>.zip` with:
-  `README.txt`; `omnia.db`, a consistent copy made with `VACUUM INTO` (it opens in any SQLite
+  (sensitive, asks). One ZIP in `exports/kelume-export-<date-time>.zip` with:
+  `README.txt`; `kelume.db`, a consistent copy made with `VACUUM INTO` (it opens in any SQLite
   tool and can replace the live database to restore); `notes/<folders>/<title>.md` for every note
   not in the trash; `conversations/<date> <title>.md` transcripts that name attached notes;
-  `audit-log.csv`; and `manifest.json` (format `omnia-export-v1`, app and schema version, counts,
+  `audit-log.csv`; and `manifest.json` (format `omnia-export-v1`, kept from the old name, app and schema version, counts,
   and each file's size and BLAKE3 hash). Provider keys live in Windows Credential Manager and are
   never included. A refused export writes nothing; a failed one removes its partial files.
 - **Diagnostics** (Settings → Diagnostics). "Run checks" reads only: SQLite `quick_check`, the
@@ -405,14 +410,21 @@ start. Schema 6, API 6.
   `report.txt` and the daily logs, with the Windows profile path replaced by `%USERPROFILE%`, for
   attaching to a bug report.
 - **First start.** Until `app.welcome_done` is set, the app opens on a welcome page instead of the
-  shell: what OMNIA does and does not do, whether Ollama is reachable (with the install and
+  shell: what Kelume does and does not do, whether Ollama is reachable (with the install and
   `ollama pull qwen3:8b` steps when it is not), the theme, and that Claude is optional. "Start
-  using OMNIA" or "Open Settings" records it once (`finish_welcome`, an ordinary settings write).
+  using Kelume" or "Open Settings" records it once (`finish_welcome`, an ordinary settings write).
 - **Accessibility.** Every screen is scanned with axe-core: in Vitest on each run (jsdom, no
   colour contrast) and inside the real WebView2 in the e2e suite (every rule, light and dark).
   Windows High Contrast is handled with a `forced-colors` block so state shown by colour alone
   (current section, selected row, pressed toggle) keeps a visible marker. Ctrl + / Ctrl − / Ctrl 0
-  zoom the window (`zoomHotkeysEnabled`).
+  zoom the window. Since v1.2.1 the webview's own zoom hotkeys are off (`zoomHotkeysEnabled: false`):
+  the UI handles those keys and the wheel itself, so the zoom is known and saved (`set_zoom`,
+  applied with `Webview::set_zoom`).
+- **View state (v1.2.1).** Zoom (`view.zoom`), the window's size and place (`view.window`, written by
+  the shell when the main window closes, ignored if it lies off every screen) and the open chat
+  (`view.last_conversation`) are stored without audit rows: they change constantly, hold no user
+  content and grant nothing. Text size (`ui.text_size`) is a real setting and is audited. The main
+  window starts hidden and the shell shows it after restoring its place.
 
 | Action          | Subject `user` | Subject `assistant` |
 | --------------- | -------------- | ------------------- |
@@ -438,7 +450,7 @@ start. Schema 6, API 6.
 
 ## Chat essentials (v1.1.1)
 
-Four actions on messages, all in `omnia-chat` and all through the same send path as a new
+Four actions on messages, all in `kelume-chat` and all through the same send path as a new
 message: the same busy check (one reply at a time per conversation), the same `provider.send`
 authorization, and for Claude the same consent screen, request digest and monthly cap.
 
@@ -453,7 +465,7 @@ Edit and continue use the conversation's own model. Copy is UI only (the clipboa
 `ChatEvent::Started` of a continued reply carries the reply with its earlier text, so the UI grows
 it in place.
 
-**Reply length** (`omnia_ai::ReplyLength`) is an instruction plus a token limit, applied to every
+**Reply length** (`kelume_ai::ReplyLength`) is an instruction plus a token limit, applied to every
 request: a system message for Ollama with `options.num_predict`, and `system` plus `max_tokens`
 for Anthropic. Normal sends no instruction and no Ollama limit, so requests are byte for byte what
 they were in 1.0.
@@ -488,7 +500,7 @@ sum.
 
 ## Context size, titles and find (v1.1.2)
 
-**Every Ollama request sets `options.num_ctx`** (`omnia_ai::context_window`). Without it Ollama
+**Every Ollama request sets `options.num_ctx`** (`kelume_ai::context_window`). Without it Ollama
 uses its own default, which its app lets people raise to 128k tokens; Ollama then loads every
 model with memory for 128k tokens. On a 12 GB card that pushed layers of an 8B model off the GPU
 and the first token took minutes (seen in a user's `server.log`: `-c 131072`, 23 of 33 layers on
@@ -514,7 +526,7 @@ Custom Highlight API. A match that crosses formatting (half bold, half plain) is
 
 ## Choices made in v1.1.2
 
-- **OMNIA picks the context, not Ollama's setting.** A per-request size that follows the chat
+- **Kelume picks the context, not Ollama's setting.** A per-request size that follows the chat
   works on every card; a global 128k does not. The cost is that a conversation longer than 32k
   tokens loses its oldest messages even when the user's Ollama setting would have kept them.
 - **No titles from Claude.** A title is not worth a cloud request and its consent screen;
@@ -565,7 +577,7 @@ API 9.
   topic.
 - **Retitle every 4 exchanges, from the last 3.** Often enough to follow a change of topic,
   rarely enough that titles do not flicker or keep the GPU busy. Local only, like 1.1.2.
-- **The user asks, OMNIA searches.** A per-message switch instead of letting the model call a
+- **The user asks, Kelume searches.** A per-message switch instead of letting the model call a
   search tool: it works with every local model (tool calling is uneven across them), the user
   always knows when other chats go along, and the consent screen can show them before a cloud
   request. Word matching instead of embeddings: no index to keep, and good enough for "that chat
@@ -578,22 +590,22 @@ API 9.
 ## Update check and What's new (v1.1.4)
 
 **The check.** `check_for_update(force)` sends one GET to
-`https://api.github.com/repos/Minifire1/omnia/releases/latest` through `Egress` (which now allows
-`api.github.com`), with `User-Agent: OMNIA`, no token, no cookie and no version or other detail
+`https://api.github.com/repos/Minifire1/kelume/releases/latest` through `Egress` (which now allows
+`api.github.com`), with `User-Agent: Kelume`, no token, no cookie and no version or other detail
 about the PC (`crates/api/src/updates.rs`). Only `tag_name`, `draft`, `prerelease` and
 `published_at` are read; the tag must be `vX.Y.Z` (numbers only), drafts and pre-releases are
-ignored, and the release page the user is sent to is built by OMNIA from the parsed version, never
+ignored, and the release page the user is sent to is built by Kelume from the parsed version, never
 taken from the answer. A 404 means "no release yet"; other failures (offline, rate limit, an odd
 tag) come back as `UpdateStatus.error`, never as a command error. The result lives in memory
 only. Without `force` the core sends nothing while `updates.check` is `off` and reuses a good
 answer younger than 12 hours, so the UI can ask every hour (and once at start, after the welcome
 screen) and GitHub sees at most a couple of requests a day. **Check now** passes `force` and works
-with the setting off. OMNIA never downloads or runs an installer.
+with the setting off. Kelume never downloads or runs an installer.
 
 `set_update_check` is a recorded `settings.write`. `check_for_update` and `open_release_page`
 are exempt in `authorize_coverage.rs`: the first sends no user content, the second hands a
-github.com address OMNIA built to the default browser (`explorer <url>` on Windows) and sends
-nothing itself. Test builds point the check at `OMNIA_E2E_RELEASES_URL`, or at a closed local port,
+github.com address Kelume built to the default browser (`explorer <url>` on Windows) and sends
+nothing itself. Test builds point the check at `KELUME_E2E_RELEASES_URL`, or at a closed local port,
 so the suite never contacts GitHub.
 
 **What's new.** `app.last_seen_version` holds the version whose notes were last closed
@@ -622,4 +634,4 @@ The chat heading's id is `chat-heading`, so it never clashes with another sectio
   leads to Settings › Updates; nothing interrupts work. Only "What's new" opens by itself, once,
   right after an update.
 - **Notes in the app, not from GitHub.** The panel needs no network and cannot show anything
-  OMNIA did not ship.
+  Kelume did not ship.

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "The only capability. The webview gets the OMNIA command API and nothing else: no filesystem, HTTP, shell or other plugin access.",
+  "description": "The only capability. The webview gets the Kelume command API and nothing else: no filesystem, HTTP, shell or other plugin access.",
   "windows": [
     "main"
   ],
@@ -10,6 +10,11 @@
     "allow-preferences",
     "allow-set-theme",
     "allow-set-motion",
+    "allow-set-colors",
+    "allow-set-sound",
+    "allow-set-text-size",
+    "allow-set-zoom",
+    "allow-set-last-conversation",
     "allow-set-ollama-url",
     "allow-ollama-status",
     "allow-conversations",

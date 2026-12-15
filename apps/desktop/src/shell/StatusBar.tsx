@@ -15,7 +15,7 @@ export function StatusBar({ info, ollama, cloud, update, onShowUpdate }: Props) 
     <footer className="statusbar mono" aria-label="Status">
       {info ? (
         <>
-          <span>OMNIA {info.appVersion}</span>
+          <span>Kelume {info.appVersion}</span>
           <span className="statusbar-sep" aria-hidden="true" />
           <span>schema {info.schemaVersion}</span>
           <span className="statusbar-sep" aria-hidden="true" />
@@ -34,7 +34,7 @@ export function StatusBar({ info, ollama, cloud, update, onShowUpdate }: Props) 
             <>
               <span className="statusbar-sep" aria-hidden="true" />
               <button type="button" className="statusbar-update" onClick={onShowUpdate}>
-                OMNIA {update.latest} is available
+                Kelume {update.latest} is available
               </button>
             </>
           )}

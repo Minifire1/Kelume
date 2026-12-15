@@ -1,5 +1,5 @@
 [package]
-name = "omnia-chat"
+name = "kelume-chat"
 description = "Domain layer: conversations, their messages and how a reply is produced and saved."
 version.workspace = true
 edition.workspace = true
@@ -8,17 +8,17 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-omnia-ai.workspace = true
-omnia-security.workspace = true
-omnia-store.workspace = true
+kelume-ai.workspace = true
+kelume-security.workspace = true
+kelume-store.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-omnia-ai = { workspace = true, features = ["test-support"] }
-omnia-kernel.workspace = true
+kelume-ai = { workspace = true, features = ["test-support"] }
+kelume-kernel.workspace = true
 
 [lints]
 workspace = true

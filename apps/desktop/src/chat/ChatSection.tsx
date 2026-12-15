@@ -23,6 +23,7 @@ import { ConversationList } from "./ConversationList";
 import { FindBar } from "./FindBar";
 import { OllamaNotice } from "./OllamaNotice";
 import { Transcript } from "./Transcript";
+import { playSound, useSoundWhen } from "../sound";
 
 interface Props {
   ollama: OllamaCheck;
@@ -38,6 +39,8 @@ interface Props {
   /** Home asked to open a conversation (null: a new one). Handled once per `seq`. */
   openRequest?: { id: string | null; seq: number } | null;
   focusOnMount: boolean;
+  /** The chat that was open when Kelume last closed, which App reopens at start (v1.2.1). */
+  restoreId?: string | null;
   /**
    * False while another section is open. The chat stays mounted then, so a
    * reply being written keeps streaming in, with its clock and Stop button.
@@ -66,6 +69,7 @@ export function ChatSection({
   onOpenNote,
   incomingNote = null,
   openRequest = null,
+  restoreId = null,
   focusOnMount,
   active = true,
   onActivity,
@@ -79,6 +83,7 @@ export function ChatSection({
   /** The model picked for the new conversation, if the user picked one. */
   const [draftChoice, setDraftChoice] = useState<ModelChoice | null>(null);
   const [error, setError] = useState<UiError | null>(null);
+  useSoundWhen(error !== null, "error");
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   // What the newest reply in progress is doing; only read while one is.
   const [replyPhase, setReplyPhase] = useState<"thinking" | "speaking">("thinking");
@@ -285,6 +290,8 @@ export function ChatSection({
     (final: Message) => {
       live.current.delete(final.id);
       setBusy(final.conversationId, false);
+      if (final.status === "complete") playSound("reply");
+      else if (final.status === "failed") playSound("error");
       setMessages((prev) => prev.map((m) => (m.id === final.id ? final : m)));
     },
     [setBusy],
@@ -306,6 +313,7 @@ export function ChatSection({
 
   async function send(text: string, notes: NoteRef[], searchChats: boolean): Promise<boolean> {
     if (!choice) return false;
+    playSound("send");
     setError(null);
     const conversationId = selectedId;
     if (conversationId === null) setDraftSending(true);
@@ -448,6 +456,15 @@ export function ChatSection({
   useEffect(() => {
     if (active) living.redraw();
   }, [active]);
+
+  // Remember the open chat, so the next start reopens it (App sends the
+  // restore as an open request). Failing to remember is harmless.
+  const remembering = useRef(restoreId === null);
+  useEffect(() => {
+    if (selectedId === null && !remembering.current) return; // still waiting for the restore
+    remembering.current = true;
+    api.setLastConversation(selectedId).catch(() => undefined);
+  }, [selectedId]);
 
   const handledRequest = useRef(0);
   useEffect(() => {
@@ -639,7 +656,7 @@ export function ChatSection({
             )}
             {blockedReason === null && choice?.provider === "anthropic" && (
               <p className="hint">
-                Replies come from {cloudLabel}, at Anthropic, outside this PC. Before each message OMNIA shows exactly
+                Replies come from {cloudLabel}, at Anthropic, outside this PC. Before each message Kelume shows exactly
                 what would be sent and what it may cost, and sends nothing until you allow it.
               </p>
             )}

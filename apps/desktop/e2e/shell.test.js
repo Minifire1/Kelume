@@ -1,5 +1,5 @@
 // End-to-end checks of the M0 acceptance criteria against the built app.
-// Run with: OMNIA_E2E_EXE=<path to omnia.exe> pnpm e2e
+// Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -11,7 +11,7 @@ import { after, describe, it } from "node:test";
 
 import { launch as launchApp } from "./harness.js";
 
-const STARTUP_BUDGET_MS = Number(process.env.OMNIA_E2E_STARTUP_BUDGET_MS ?? 3000);
+const STARTUP_BUDGET_MS = Number(process.env.KELUME_E2E_STARTUP_BUDGET_MS ?? 3000);
 const created = [];
 
 // Startup time of every launch in this file. Hosted CI runners stall now and
@@ -25,7 +25,7 @@ async function launch(dataDir) {
 }
 
 function freshDataDir() {
-  const dir = mkdtempSync(join(tmpdir(), "omnia-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "kelume-e2e-"));
   created.push(dir);
   return join(dir, "data");
 }
@@ -72,7 +72,7 @@ describe("M0 shell", () => {
       await page.keyboard.press("Control+3");
       assert.equal(await activeText(page), "Settings");
 
-      assert.ok(existsSync(join(dataDir, "omnia.db")), "database created");
+      assert.ok(existsSync(join(dataDir, "kelume.db")), "database created");
       const logs = readdirSync(join(dataDir, "logs")).filter((f) => f.endsWith(".log"));
       assert.equal(logs.length, 1, `log files: ${logs.join(", ")}`);
     } finally {
@@ -163,7 +163,7 @@ describe("M0 shell", () => {
   it("a database from a newer version is reported and left untouched", async () => {
     const dataDir = freshDataDir();
     mkdirSync(dataDir, { recursive: true });
-    const dbPath = join(dataDir, "omnia.db");
+    const dbPath = join(dataDir, "kelume.db");
     const db = new DatabaseSync(dbPath);
     db.exec("CREATE TABLE from_the_future (x INTEGER); INSERT INTO from_the_future VALUES (1); PRAGMA user_version = 999;");
     db.close();
@@ -172,7 +172,7 @@ describe("M0 shell", () => {
 
     const app = await launch(dataDir);
     try {
-      await app.page.getByRole("heading", { name: "This data was saved by a newer OMNIA" }).waitFor();
+      await app.page.getByRole("heading", { name: "This data was saved by a newer Kelume" }).waitFor();
       const alert = await app.page.getByRole("alert").textContent();
       assert.match(alert ?? "", /schema version 999/);
     } finally {
@@ -182,8 +182,8 @@ describe("M0 shell", () => {
     assert.ok(!existsSync(`${dbPath}-wal`), "a WAL file was created");
   });
 
-  it("uses %LOCALAPPDATA%\\OMNIA when no override is set", { skip: !process.env.OMNIA_E2E_DEFAULT_LOCATION }, async () => {
-    const expected = join(process.env.LOCALAPPDATA ?? "", "OMNIA");
+  it("uses %LOCALAPPDATA%\\Kelume when no override is set", { skip: !process.env.KELUME_E2E_DEFAULT_LOCATION }, async () => {
+    const expected = join(process.env.LOCALAPPDATA ?? "", "Kelume");
     const app = await launch(null);
     try {
       await app.page.getByRole("button", { name: /Settings/ }).click();
@@ -191,7 +191,7 @@ describe("M0 shell", () => {
     } finally {
       await app.close();
     }
-    assert.ok(existsSync(join(expected, "omnia.db")));
+    assert.ok(existsSync(join(expected, "kelume.db")));
   });
 
   it("starts within budget (median of every launch above)", () => {

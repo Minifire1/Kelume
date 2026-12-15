@@ -523,7 +523,7 @@ function Outcome({
     case "interrupted":
       return (
         <div className="notice-error turn-error" role="note">
-          <p>This reply was cut off when OMNIA closed.</p>
+          <p>This reply was cut off when Kelume closed.</p>
           {actions}
         </div>
       );

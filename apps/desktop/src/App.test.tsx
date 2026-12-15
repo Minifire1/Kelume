@@ -15,7 +15,7 @@ describe("app shell", () => {
     expect(items.map((b) => b.textContent)).toEqual(["HomeCtrl H", "ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
     expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Chat/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("OMNIA 1.2.0")).toBeInTheDocument();
+    expect(screen.getByText("Kelume 1.2.1")).toBeInTheDocument();
   });
 
   it("switches sections by click and by Ctrl+digit, focusing the heading from the keyboard", async () => {
@@ -148,7 +148,7 @@ describe("app shell", () => {
     render(<App initialSection="chat" />);
 
     expect(
-      await screen.findByRole("heading", { name: "This data was saved by a newer OMNIA" }),
+      await screen.findByRole("heading", { name: "This data was saved by a newer Kelume" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("the database uses schema version 9");
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();

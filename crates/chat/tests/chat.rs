@@ -4,12 +4,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use omnia_ai::Ollama;
-use omnia_ai::testing::{ChatScript, MockOllama};
-use omnia_chat::{Chat, ChatError, Update};
-use omnia_kernel::{Egress, Url};
-use omnia_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
-use omnia_store::{MessageRole, MessageStatus, Store};
+use kelume_ai::Ollama;
+use kelume_ai::testing::{ChatScript, MockOllama};
+use kelume_chat::{Chat, ChatError, Update};
+use kelume_kernel::{Egress, Url};
+use kelume_security::{Action, Answer, Permit, Request, Scope, Security, SecurityError, Subject};
+use kelume_store::{MessageRole, MessageStatus, Store};
 
 struct Fixture {
     mock: MockOllama,
@@ -43,7 +43,7 @@ fn authorize(action: Action, resource: &str) -> Permit {
 }
 
 fn permit() -> Permit {
-    authorize(Action::ProviderSend, omnia_chat::OLLAMA_PROVIDER)
+    authorize(Action::ProviderSend, kelume_chat::OLLAMA_PROVIDER)
 }
 
 fn recorder() -> (Arc<std::sync::Mutex<Vec<Update>>>, impl FnMut(Update) + Send) {
@@ -260,7 +260,7 @@ async fn invalid_input_is_rejected_before_anything_is_saved() {
         Err(ChatError::EmptyMessage)
     ));
     assert!(matches!(f.chat.send(&ollama, &permit(), None, " ", "Hi", &mut sink).await, Err(ChatError::NoModel)));
-    let huge = "x".repeat(omnia_chat::MAX_MESSAGE_CHARS + 1);
+    let huge = "x".repeat(kelume_chat::MAX_MESSAGE_CHARS + 1);
     assert!(matches!(
         f.chat.send(&ollama, &permit(), None, "qwen3:8b", &huge, &mut sink).await,
         Err(ChatError::MessageTooLong { .. })
@@ -317,25 +317,25 @@ async fn replies_cut_off_by_a_restart_become_retryable() {
 #[tokio::test]
 async fn attached_notes_are_sent_with_the_message_and_stay_in_the_history() {
     let f = fixture().await;
-    let attachment = omnia_store::AttachmentRow {
-        kind: omnia_store::AttachmentKind::Note,
+    let attachment = kelume_store::AttachmentRow {
+        kind: kelume_store::AttachmentKind::Note,
         note_id: "n1".into(),
         title: "Trip plan".into(),
         revision: 4,
         body: "Fly to Rome on Friday.".into(),
     };
-    let route = omnia_chat::Route {
-        provider: omnia_chat::OLLAMA_PROVIDER.into(),
+    let route = kelume_chat::Route {
+        provider: kelume_chat::OLLAMA_PROVIDER.into(),
         model: "qwen3:8b".into(),
         reason: "Local: qwen3:8b".into(),
         cloud: false,
     };
-    let outgoing = omnia_chat::Outgoing { text: "When do I leave?", attachments: vec![attachment.clone()] };
+    let outgoing = kelume_chat::Outgoing { text: "When do I leave?", attachments: vec![attachment.clone()] };
     let ollama = f.ollama();
     let (updates, mut sink) = recorder();
     let reply = f
         .chat
-        .send_with(omnia_chat::Backend::Local(&ollama), &permit(), None, &route, outgoing, &mut sink)
+        .send_with(kelume_chat::Backend::Local(&ollama), &permit(), None, &route, outgoing, &mut sink)
         .await
         .unwrap();
     {
@@ -356,13 +356,13 @@ async fn attached_notes_are_sent_with_the_message_and_stay_in_the_history() {
     assert_eq!(sent[2]["content"], "And back?");
 
     // Too many notes is refused before anything is saved.
-    let many = omnia_chat::Outgoing {
+    let many = kelume_chat::Outgoing {
         text: "hi",
-        attachments: (0..=omnia_chat::MAX_ATTACHMENTS).map(|_| attachment.clone()).collect(),
+        attachments: (0..=kelume_chat::MAX_ATTACHMENTS).map(|_| attachment.clone()).collect(),
     };
     let err = f
         .chat
-        .send_with(omnia_chat::Backend::Local(&ollama), &permit(), None, &route, many, &mut |_| {})
+        .send_with(kelume_chat::Backend::Local(&ollama), &permit(), None, &route, many, &mut |_| {})
         .await
         .unwrap_err();
     assert!(matches!(err, ChatError::TooManyAttachments), "{err:?}");
@@ -498,7 +498,7 @@ async fn searching_other_chats_finds_the_best_matching_exchange_of_each() {
         .unwrap();
     assert_eq!(found.len(), 1);
     let excerpt = &found[0];
-    assert_eq!(excerpt.kind, omnia_store::AttachmentKind::Chat);
+    assert_eq!(excerpt.kind, kelume_store::AttachmentKind::Chat);
     assert_eq!(excerpt.note_id, paris.conversation_id);
     assert_eq!(excerpt.title, "Louvre tickets for the Paris trip?");
     assert!(excerpt.body.contains("User: Louvre tickets for the Paris trip?"));
@@ -511,8 +511,8 @@ async fn searching_other_chats_finds_the_best_matching_exchange_of_each() {
     assert!(f.chat.find_in_chats("Louvre tickets", Some(&paris.conversation_id)).unwrap().is_empty());
 
     // The model reads the excerpts in <chat> blocks after a line saying what they are.
-    let text = omnia_chat::model_text("When is the Louvre?", &found);
-    assert!(text.starts_with("The user asked OMNIA to search their other chats"));
+    let text = kelume_chat::model_text("When is the Louvre?", &found);
+    assert!(text.starts_with("The user asked Kelume to search their other chats"));
     assert!(text.contains("<chat title=\"Louvre tickets for the Paris trip?\">"));
     assert!(text.ends_with("When is the Louvre?"));
 }

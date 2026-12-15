@@ -73,7 +73,7 @@ mod tests {
     #[test]
     fn a_snapshot_is_a_complete_database_and_never_replaces_a_file() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = Store::open(&tmp.path().join("omnia.db")).unwrap();
+        let store = Store::open(&tmp.path().join("kelume.db")).unwrap();
         store.set_setting("ui.theme", "dark").unwrap();
         store.create_conversation("c1", "Chat", "ollama", None).unwrap();
 

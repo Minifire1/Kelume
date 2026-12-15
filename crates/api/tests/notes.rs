@@ -1,8 +1,8 @@
 //! M4 through the command API: notes, folders, history, search and export,
 //! the way the UI uses them.
 
-use omnia_api::{Api, ApiError, ApprovalAnswer, ApprovalRequest, AuditFilter, ErrorCode, Scope, Tier};
-use omnia_kernel::DataDir;
+use kelume_api::{Api, ApiError, ApprovalAnswer, ApprovalRequest, AuditFilter, ErrorCode, Scope, Tier};
+use kelume_kernel::DataDir;
 
 /// Text planted in a note; it must never reach the audit log.
 const PLANTED_TITLE: &str = "Planted-Title-91c2";

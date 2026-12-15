@@ -1,12 +1,12 @@
-//! Proves the webview's reach is limited to the OMNIA command API.
+//! Proves the webview's reach is limited to the Kelume command API.
 //!
 //! These tests build the app with its real configuration and capability
 //! files on Tauri's mock runtime and send raw IPC requests, the way a
 //! compromised page would. The end-to-end suite repeats the key checks in
 //! the real WebView2 window on Windows.
 
-use omnia_app::{Core, with_commands};
-use omnia_kernel::DataDir;
+use kelume_app::{Core, with_commands};
+use kelume_kernel::DataDir;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
@@ -64,6 +64,13 @@ fn the_main_window_can_use_the_command_api() {
 
     let list = invoke(&main, APP_ORIGIN, "conversations", json!({ "query": "" })).expect("conversations is allowed");
     assert_eq!(list, json!([]));
+    let zoom = invoke(&main, APP_ORIGIN, "set_zoom", json!({ "zoom": 125 })).expect("set_zoom is allowed");
+    assert_eq!(zoom, 125);
+    let too_far = invoke(&main, APP_ORIGIN, "set_zoom", json!({ "zoom": 400 })).unwrap_err();
+    assert_eq!(too_far["code"], "invalid_input");
+    let missing = invoke(&main, APP_ORIGIN, "set_last_conversation", json!({ "conversationId": "none" })).unwrap_err();
+    assert_eq!(missing["code"], "not_found");
+    invoke(&main, APP_ORIGIN, "set_last_conversation", json!({ "conversationId": null })).expect("a new chat is fine");
     let times = invoke(&main, APP_ORIGIN, "reply_times", json!({ "since": "2026-01-01T00:00:00.000Z" }))
         .expect("reply_times is allowed");
     assert_eq!(times, json!([]));

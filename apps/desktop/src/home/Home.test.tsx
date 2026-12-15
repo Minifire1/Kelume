@@ -43,7 +43,7 @@ describe("Home", () => {
     expect(screen.getByText("No replies yet")).toBeInTheDocument();
   });
 
-  it("is the first screen when OMNIA opens", async () => {
+  it("is the first screen when Kelume opens", async () => {
     fakeCore();
     await openHome();
     expect(screen.getByRole("button", { name: /Home/ })).toHaveAttribute("aria-current", "page");

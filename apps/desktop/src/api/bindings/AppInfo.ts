@@ -6,6 +6,6 @@ import type { AuditChain } from "./AuditChain";
  */
 export type AppInfo = { apiVersion: number, appVersion: string, schemaVersion: number, dataDir: string, logsDir: string, 
 /**
- * The audit chain check made when OMNIA started (or last re-checked).
+ * The audit chain check made when Kelume started (or last re-checked).
  */
 auditChain: AuditChain, };

@@ -2,6 +2,6 @@
 
 export type AuditExport = { 
 /**
- * The CSV file written, in OMNIA's data folder.
+ * The CSV file written, in Kelume's data folder.
  */
 path: string, rows: number, };

@@ -1,5 +1,5 @@
 /*
- * OMNIA design tokens (v1.2 "HUD": Ember on warm black).
+ * Kelume design tokens (v1.2 "HUD": Ember on warm black).
  * docs/design.md explains each choice. Components use only these variables;
  * never hard-code a colour, size or font in a component stylesheet.
  */
@@ -59,6 +59,24 @@
   --duration-settle: 420ms;
   --duration-glide: 560ms;
   --slant: -18deg; /* slanted tags and primary buttons */
+
+  /* Headings follow the strongest ink unless Settings > Appearance > Colors gives them their own (v1.2.1). */
+  --ink-title: var(--ink-strong);
+}
+
+/*
+ * Text size (v1.2.1, Settings > Appearance). Every size above is in rem, so
+ * setting the root size scales all text and the spacing tied to it. Zoom is
+ * separate and done by the window itself.
+ */
+:root[data-text-size="small"] {
+  font-size: 87.5%;
+}
+:root[data-text-size="large"] {
+  font-size: 112.5%;
+}
+:root[data-text-size="larger"] {
+  font-size: 125%;
 }
 
 /* Light: "paper". Warm off-white, near-black ink, one oxide accent. */

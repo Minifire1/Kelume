@@ -1,12 +1,12 @@
-//! The Ollama client against the fake server in `omnia_ai::testing`.
+//! The Ollama client against the fake server in `kelume_ai::testing`.
 //! These tests do not need Ollama installed; the real server is checked by
 //! hand (see docs/verification/m1.md).
 
 use std::time::Duration;
 
-use omnia_ai::testing::{ChatScript, MockOllama};
-use omnia_ai::{AiError, ChatChunk, ChatTurn, Ollama, Role};
-use omnia_kernel::{Egress, Url};
+use kelume_ai::testing::{ChatScript, MockOllama};
+use kelume_ai::{AiError, ChatChunk, ChatTurn, Ollama, Role};
+use kelume_kernel::{Egress, Url};
 
 fn client(mock: &MockOllama) -> Ollama {
     Ollama::new(Egress::new(), mock.url())
@@ -163,7 +163,7 @@ async fn dropping_the_stream_hangs_up_on_ollama() {
 /// v1.1.2: Ollama's own context setting (up to 128k tokens in its app) used
 /// to decide how much memory every model was loaded with. On a 12 GB card
 /// that pushed layers off the GPU and the first token took minutes, so
-/// OMNIA now always says how much context a reply needs.
+/// Kelume now always says how much context a reply needs.
 #[tokio::test]
 async fn every_request_sets_a_context_sized_to_the_conversation() {
     let mock = MockOllama::start().await;
