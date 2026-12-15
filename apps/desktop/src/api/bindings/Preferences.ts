@@ -3,6 +3,7 @@ import type { CustomColors } from "./CustomColors";
 import type { MotionPreference } from "./MotionPreference";
 import type { ReplyLength } from "./ReplyLength";
 import type { SoundPreferences } from "./SoundPreferences";
+import type { TextSize } from "./TextSize";
 import type { ThemePreference } from "./ThemePreference";
 
 export type Preferences = { theme: ThemePreference, 
@@ -42,4 +43,16 @@ colors: CustomColors,
 /**
  * Interface sounds, Settings > Appearance > Sound (v1.2.1).
  */
-sound: SoundPreferences, };
+sound: SoundPreferences, 
+/**
+ * Settings > Appearance > Text size (v1.2.1).
+ */
+textSize: TextSize, 
+/**
+ * Zoom in percent (v1.2.1): Ctrl + mouse wheel, Ctrl + plus/minus, Ctrl+0.
+ */
+zoom: number, 
+/**
+ * The chat that was open when Kelume last closed, if it still exists (v1.2.1).
+ */
+lastConversation: string | null, };

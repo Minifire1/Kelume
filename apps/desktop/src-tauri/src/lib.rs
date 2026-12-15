@@ -6,6 +6,9 @@
 //! so the UI can explain it instead of the app vanishing.
 
 mod commands;
+mod window;
+
+pub use window::{apply_zoom, fits_a_screen};
 
 use kelume_api::{Api, ApiError, CloudConfig};
 use kelume_kernel::{DataDir, LogGuard, Redactor, init_logging};
@@ -44,6 +47,9 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::set_motion,
         commands::set_colors,
         commands::set_sound,
+        commands::set_text_size,
+        commands::set_zoom,
+        commands::set_last_conversation,
         commands::set_ollama_url,
         commands::ollama_status,
         commands::conversations,
@@ -111,10 +117,12 @@ pub fn run() {
 
     with_commands(tauri::Builder::default())
         .manage(core)
-        .setup(move |_| {
+        .setup(move |app| {
+            window::restore_main(app.handle());
             tracing::info!(elapsed_ms = started.elapsed().as_millis() as u64, "shell ready");
             Ok(())
         })
+        .on_window_event(window::on_event)
         .run(context())
         .expect("error while running Kelume");
 }

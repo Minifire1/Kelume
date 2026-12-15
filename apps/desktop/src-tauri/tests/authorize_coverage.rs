@@ -25,6 +25,15 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("set_motion", Audited("settings.write")),
     ("set_colors", Audited("settings.write")),
     ("set_sound", Audited("settings.write")),
+    ("set_text_size", Audited("settings.write")),
+    (
+        "set_zoom",
+        Exempt("view state: remembers a zoom between 50% and 200% and applies it to the window; grants nothing"),
+    ),
+    (
+        "set_last_conversation",
+        Exempt("view state: remembers which existing chat is open, like a title change; grants nothing"),
+    ),
     ("set_ollama_url", Audited("settings.write")),
     (
         "ollama_status",
@@ -155,6 +164,7 @@ async fn every_sensitive_command_records_a_decision() {
             "set_theme" => drop(api.set_theme(kelume_api::ThemePreference::Dark).unwrap()),
             "set_motion" => drop(api.set_motion(kelume_api::MotionPreference::Reduced).unwrap()),
             "set_colors" => drop(api.set_colors(kelume_api::CustomColors::default()).unwrap()),
+            "set_text_size" => drop(api.set_text_size(kelume_api::TextSize::Large).unwrap()),
             "set_sound" => drop(api.set_sound(kelume_api::SoundPreferences { enabled: false, volume: 40 }).unwrap()),
             "set_ollama_url" => drop(api.set_ollama_url(&url).unwrap()),
             "send_message" => {

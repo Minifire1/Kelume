@@ -64,6 +64,21 @@
   --ink-title: var(--ink-strong);
 }
 
+/*
+ * Text size (v1.2.1, Settings > Appearance). Every size above is in rem, so
+ * setting the root size scales all text and the spacing tied to it. Zoom is
+ * separate and done by the window itself.
+ */
+:root[data-text-size="small"] {
+  font-size: 87.5%;
+}
+:root[data-text-size="large"] {
+  font-size: 112.5%;
+}
+:root[data-text-size="larger"] {
+  font-size: 125%;
+}
+
 /* Light: "paper". Warm off-white, near-black ink, one oxide accent. */
 :root,
 :root[data-theme="light"] {

@@ -137,6 +137,12 @@ pub struct Preferences {
     pub colors: CustomColors,
     /// Interface sounds, Settings > Appearance > Sound (v1.2.1).
     pub sound: SoundPreferences,
+    /// Settings > Appearance > Text size (v1.2.1).
+    pub text_size: crate::TextSize,
+    /// Zoom in percent (v1.2.1): Ctrl + mouse wheel, Ctrl + plus/minus, Ctrl+0.
+    pub zoom: u16,
+    /// The chat that was open when Kelume last closed, if it still exists (v1.2.1).
+    pub last_conversation: Option<String>,
 }
 
 /// Interface sounds (v1.2.1). The sounds themselves are made in the window;

@@ -20,6 +20,7 @@ import { useAppliedColors } from "./shell/colors";
 import { useAppliedMotion } from "./shell/motion";
 import { useInterfaceSounds, useSoundWhen } from "./sound";
 import { useAppliedTheme } from "./shell/theme";
+import { useAppliedTextSize, useZoomKeys } from "./shell/view";
 import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { useUpdates } from "./updates/useUpdates";
@@ -65,6 +66,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   useAppliedMotion(prefs?.motion);
   useAppliedColors(prefs?.colors);
   useInterfaceSounds(prefs?.sound);
+  useAppliedTextSize(prefs?.textSize);
   const ollama = useOllamaStatus(boot.state === "ready", prefs?.ollamaUrl);
   const cloud = useCloudStatus(boot.state === "ready");
   const nucleusState = modelState(ollama.status, chatActivity);
@@ -84,6 +86,24 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const setPrefs = useCallback((next: Preferences) => {
     setBoot((current) => (current.state === "ready" ? { ...current, prefs: next } : current));
   }, []);
+
+  /** Applies at once; the shell saves it and zooms the window. Undone if that fails. */
+  const changeZoom = useCallback((zoom: number) => {
+    let before: number | undefined;
+    setBoot((current) => {
+      if (current.state !== "ready") return current;
+      before = current.prefs.zoom;
+      return { ...current, prefs: { ...current.prefs, zoom } };
+    });
+    api.setZoom(zoom).catch(() => {
+      setBoot((current) =>
+        current.state === "ready" && before !== undefined && current.prefs.zoom === zoom
+          ? { ...current, prefs: { ...current.prefs, zoom: before } }
+          : current,
+      );
+    });
+  }, []);
+  useZoomKeys(prefs?.zoom, changeZoom);
 
   const setChain = useCallback((auditChain: AuditChain) => {
     setBoot((current) => (current.state === "ready" ? { ...current, info: { ...current.info, auditChain } } : current));

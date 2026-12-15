@@ -24,6 +24,7 @@ import type { ColorSet } from "./bindings/ColorSet";
 import type { Conversation } from "./bindings/Conversation";
 import type { CustomColors } from "./bindings/CustomColors";
 import type { SoundPreferences } from "./bindings/SoundPreferences";
+import type { TextSize } from "./bindings/TextSize";
 import type { KeyCheck } from "./bindings/KeyCheck";
 import type { Grant } from "./bindings/Grant";
 import type { Message } from "./bindings/Message";
@@ -75,6 +76,7 @@ export type {
   ColorSet,
   CustomColors,
   SoundPreferences,
+  TextSize,
   OllamaStatus,
   Preferences,
   ReplyLength,
@@ -152,6 +154,11 @@ export const api = {
   setMotion: (motion: MotionPreference) => recorded(invoke<Preferences>("set_motion", { motion })),
   setColors: (colors: CustomColors) => recorded(invoke<Preferences>("set_colors", { colors })),
   setSound: (sound: SoundPreferences) => recorded(invoke<Preferences>("set_sound", { sound })),
+  setTextSize: (size: TextSize) => recorded(invoke<Preferences>("set_text_size", { size })),
+  /** Saves the zoom (percent) and applies it to the window. View state: not in the audit log. */
+  setZoom: (zoom: number) => invoke<number>("set_zoom", { zoom }),
+  /** Remembers the open chat (null: a new one) so Chat reopens it next start. Not audited. */
+  setLastConversation: (conversationId: string | null) => invoke<null>("set_last_conversation", { conversationId }),
   setOllamaUrl: (url: string) => recorded(invoke<Preferences>("set_ollama_url", { url })),
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),

@@ -14,6 +14,7 @@ mod notes;
 mod permissions;
 mod types;
 mod updates;
+mod view;
 
 use std::sync::{Arc, Mutex};
 
@@ -44,10 +45,11 @@ pub use types::{
     MessageStatus, MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences, ReplyLength,
     ReplyTime, SoundPreferences, ThemePreference,
 };
+pub use view::{TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Version};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 14;
+pub const API_VERSION: u32 = 15;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -206,6 +208,9 @@ impl Api {
             motion,
             colors,
             sound,
+            text_size: self.stored_text_size()?,
+            zoom: self.zoom()?,
+            last_conversation: self.last_conversation()?,
             ollama_url: self.ollama()?.base_url().as_str().trim_end_matches('/').to_owned(),
             default_model: self.store.get_setting(DEFAULT_MODEL_KEY)?,
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
@@ -768,7 +773,7 @@ impl Api {
 
     /// Writes a setting after authorizing it. Every settings write goes
     /// through here.
-    fn write_setting(&self, key: &str, value: &str) -> Result<(), ApiError> {
+    pub(crate) fn write_setting(&self, key: &str, value: &str) -> Result<(), ApiError> {
         let _permit = self.security.authorize(Request::new(Actor::User, Action::SettingsWrite, key))?;
         self.store.set_setting(key, value)?;
         Ok(())
@@ -860,6 +865,70 @@ mod tests {
             assert_eq!(api.set_theme(ThemePreference::Dark).unwrap().theme, ThemePreference::Dark);
         }
         assert_eq!(api_in(&tmp).preferences().unwrap().theme, ThemePreference::Dark);
+    }
+
+    #[test]
+    fn text_size_defaults_and_persists_and_survives_junk() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().text_size, TextSize::Default);
+            assert_eq!(api.set_text_size(TextSize::Larger).unwrap().text_size, TextSize::Larger);
+        }
+        let api = api_in(&tmp);
+        assert_eq!(api.preferences().unwrap().text_size, TextSize::Larger);
+        api.write_setting(view::TEXT_SIZE_KEY, "huge").unwrap();
+        assert_eq!(api.preferences().unwrap().text_size, TextSize::Default);
+    }
+
+    #[test]
+    fn zoom_is_remembered_within_limits_without_an_audit_row() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.preferences().unwrap().zoom, 100);
+            let before = api.audit_log(AuditFilter::default()).unwrap().entries.len();
+            assert_eq!(api.set_zoom(125).unwrap(), 125);
+            assert_eq!(api.set_zoom(125).unwrap(), 125);
+            assert_eq!(api.audit_log(AuditFilter::default()).unwrap().entries.len(), before);
+            assert_eq!(api.set_zoom(49).unwrap_err().code, ErrorCode::InvalidInput);
+            assert_eq!(api.set_zoom(201).unwrap_err().code, ErrorCode::InvalidInput);
+        }
+        assert_eq!(api_in(&tmp).zoom().unwrap(), 125);
+    }
+
+    #[test]
+    fn window_place_round_trips_and_rejects_impossible_values() {
+        let tmp = tempfile::tempdir().unwrap();
+        let place = WindowPlace { x: -1600, y: 40, width: 1400, height: 900, maximized: true };
+        {
+            let api = api_in(&tmp);
+            assert_eq!(api.window_place().unwrap(), None);
+            api.save_window_place(place).unwrap();
+            let zero = WindowPlace { width: 0, ..place };
+            assert_eq!(api.save_window_place(zero).unwrap_err().code, ErrorCode::InvalidInput);
+            let far = WindowPlace { x: 1_000_000, ..place };
+            assert_eq!(api.save_window_place(far).unwrap_err().code, ErrorCode::InvalidInput);
+        }
+        assert_eq!(api_in(&tmp).window_place().unwrap(), Some(place));
+    }
+
+    #[tokio::test]
+    async fn the_last_open_chat_is_remembered_until_it_is_deleted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (api, _mock) = api_with_mock(&tmp).await;
+        assert_eq!(api.preferences().unwrap().last_conversation, None);
+        let reply = api.send_message(None, "ollama", "qwen3:8b", "Hi", &[], &[], |_| {}).await.unwrap();
+        let id = reply.conversation_id;
+        api.set_last_conversation(Some(&id)).unwrap();
+        assert_eq!(api.preferences().unwrap().last_conversation.as_deref(), Some(id.as_str()));
+        assert_eq!(api.set_last_conversation(Some("missing")).unwrap_err().code, ErrorCode::NotFound);
+        let request = api.delete_conversation(&id).unwrap_err().approval.unwrap();
+        api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
+        api.delete_conversation(&id).unwrap();
+        assert_eq!(api.preferences().unwrap().last_conversation, None);
+        api.set_last_conversation(None).unwrap();
+        assert_eq!(api.preferences().unwrap().last_conversation, None);
     }
 
     #[test]

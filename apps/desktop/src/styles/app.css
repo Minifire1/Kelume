@@ -149,7 +149,7 @@ button {
   background: transparent;
   color: var(--ink-muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.65625rem; /* 10.5px */
   letter-spacing: 0.1em;
   cursor: pointer;
   transition: color var(--duration-fast) linear;
@@ -231,7 +231,7 @@ button {
 
 .rail-version {
   margin: var(--space-3) 0 var(--space-4);
-  font-size: 10px;
+  font-size: 0.625rem; /* 10px */
   letter-spacing: 0.3em;
   color: var(--ink-muted);
   writing-mode: vertical-rl;
@@ -269,7 +269,7 @@ button {
   padding: 0 10px;
   border: var(--border-hairline) solid var(--rule-strong);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.65625rem; /* 10.5px */
   line-height: 1;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -346,7 +346,7 @@ button {
   padding: 3px 5px;
   border: var(--border-hairline) solid var(--rule-strong);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.65625rem; /* 10.5px */
   line-height: 1;
   color: var(--ink-muted);
 }
@@ -394,7 +394,7 @@ button {
 }
 
 .model-chip-state {
-  font-size: 11px;
+  font-size: 0.6875rem; /* 11px */
   color: var(--ink-muted);
 }
 
@@ -410,7 +410,7 @@ button {
   border-top: var(--border-hairline) solid var(--rule);
   background: var(--surface-frame);
   color: var(--ink-muted);
-  font-size: 11.5px;
+  font-size: 0.71875rem; /* 11.5px */
   letter-spacing: 0.03em;
 }
 
@@ -642,7 +642,7 @@ button {
   margin: 8px 0 0;
   max-width: 200px;
   text-align: center;
-  font-size: 10.5px;
+  font-size: 0.65625rem; /* 10.5px */
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-muted);
@@ -674,7 +674,7 @@ button {
 .callout .callout-sub {
   margin-top: 4px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.6875rem; /* 11px */
   font-weight: var(--weight-regular);
   color: var(--ink-muted);
 }
@@ -730,7 +730,7 @@ button {
 .home-heading {
   margin: var(--space-3) 0 0;
   font-family: var(--font-display);
-  font-size: 42px;
+  font-size: 2.625rem; /* 42px */
   font-weight: var(--weight-strong);
   line-height: 1.08;
   color: var(--ink-title);
@@ -819,7 +819,7 @@ button {
   margin: 0 0 var(--space-2);
   border-bottom: var(--border-hairline) solid var(--rule-strong);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.65625rem; /* 10.5px */
   font-weight: var(--weight-medium);
   letter-spacing: 0.16em;
   line-height: 26px;
@@ -1447,7 +1447,7 @@ button {
 .turn-time {
   display: block;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 0.65625rem; /* 10.5px */
   letter-spacing: 0.04em;
   color: var(--ink-muted);
 }

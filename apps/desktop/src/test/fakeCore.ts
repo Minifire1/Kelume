@@ -33,6 +33,7 @@ import type {
   OllamaStatus,
   ReplyLength,
   SoundPreferences,
+  TextSize,
   ThemePreference,
   UpdateStatus,
   UsageEntry,
@@ -180,6 +181,9 @@ export function fakeCore(options: Options = {}) {
   let motion: MotionPreference = "system";
   let colors: CustomColors = { dark: emptyColorSet(), light: emptyColorSet() };
   let sound: SoundPreferences = { enabled: true, volume: 60 };
+  let textSize: TextSize = "default";
+  let zoom = 100;
+  let lastConversation: string | null = null;
   let ollamaUrl = "http://127.0.0.1:11434";
   let defaultModel = options.defaultModel ?? null;
   let welcomeDone = options.welcomeDone ?? true;
@@ -416,6 +420,9 @@ export function fakeCore(options: Options = {}) {
     motion,
     colors,
     sound,
+    textSize,
+    zoom,
+    lastConversation: lastConversation !== null && conversations.has(lastConversation) ? lastConversation : null,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -629,6 +636,25 @@ export function fakeCore(options: Options = {}) {
         sound = { ...next };
         record("settings.write", "ui.sound", "allow", "ordinary");
         return prefs();
+      }
+      case "set_text_size": {
+        const size = args.size as TextSize;
+        if (!["small", "default", "large", "larger"].includes(size)) fail("invalid_input", "Unknown text size.");
+        textSize = size;
+        record("settings.write", "ui.text_size", "allow", "ordinary");
+        return prefs();
+      }
+      case "set_zoom": {
+        const next = Number(args.zoom);
+        if (!Number.isInteger(next) || next < 50 || next > 200) fail("invalid_input", "Zoom must be between 50% and 200%.");
+        zoom = next;
+        return zoom;
+      }
+      case "set_last_conversation": {
+        const id = args.conversationId as string | null;
+        if (id !== null && !conversations.has(id)) fail("not_found", "That conversation no longer exists.");
+        lastConversation = id;
+        return null;
       }
       case "set_ollama_url": {
         const url = String(args.url);
