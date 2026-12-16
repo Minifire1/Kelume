@@ -3009,6 +3009,12 @@ button {
   font-size: var(--text-meta);
   line-height: 1.4;
   transform: skewX(var(--slant));
+  /*
+   * The slant pushes the bottom corner left of the box by half the badge's
+   * height times tan(slant). The gutter clips its overflow, so start the
+   * badge that far in; the corner then lines up with the model name.
+   */
+  margin-left: calc(tan(var(--slant)) * -1 * (0.7em + var(--border-hairline)));
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--ink-muted);
