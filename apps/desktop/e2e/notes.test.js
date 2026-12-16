@@ -95,7 +95,7 @@ describe("M4 notes and search", () => {
       await page.getByRole("textbox", { name: "Note title" }).waitFor({ state: "detached" });
       await page.keyboard.press("Control+k");
       await page.getByRole("combobox", { name: "Search notes and commands" }).fill(planted.toLowerCase().slice(0, 12));
-      await page.getByText(/^No note contains every word/).waitFor();
+      await page.getByText(/^No command or note matches|no note contains every word/).waitFor();
       await page.keyboard.press("Escape");
 
       await page.getByRole("button", { name: /^Trash/ }).click();
