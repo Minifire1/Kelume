@@ -32,6 +32,7 @@ import type {
   Note,
   OllamaStatus,
   ReplyLength,
+  Behaviours,
   SoundPreferences,
   TextSize,
   ThemePreference,
@@ -43,7 +44,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 14,
-  appVersion: "1.2.1",
+  appVersion: "1.2.2",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
@@ -186,6 +187,7 @@ export function fakeCore(options: Options = {}) {
   let motion: MotionPreference = "system";
   let colors: CustomColors = { dark: emptyColorSet(), light: emptyColorSet() };
   let sound: SoundPreferences = { enabled: true, volume: 60 };
+  let behaviours: Behaviours = { idleAnimation: true, soundVariation: true, replyNotice: true };
   let textSize: TextSize = options.textSize ?? "default";
   let zoom = options.zoom ?? 100;
   let lastConversation: string | null = options.lastConversation ?? null;
@@ -425,6 +427,7 @@ export function fakeCore(options: Options = {}) {
     motion,
     colors,
     sound,
+    behaviours,
     textSize,
     zoom,
     lastConversation: lastConversation !== null && conversations.has(lastConversation) ? lastConversation : null,
@@ -640,6 +643,11 @@ export function fakeCore(options: Options = {}) {
         }
         sound = { ...next };
         record("settings.write", "ui.sound", "allow", "ordinary");
+        return prefs();
+      }
+      case "set_behaviours": {
+        behaviours = { ...(args.behaviours as Behaviours) };
+        record("settings.write", "ui.behaviours", "allow", "ordinary");
         return prefs();
       }
       case "set_text_size": {

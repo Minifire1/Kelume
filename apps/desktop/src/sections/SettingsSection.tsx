@@ -21,6 +21,7 @@ import { CloudSettings } from "./CloudSettings";
 import { ColorSettings } from "./ColorSettings";
 import { DataExportSettings, DiagnosticsSettings } from "./DataSettings";
 import { SectionFrame } from "./SectionFrame";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { SoundSettings } from "./SoundSettings";
 import { ViewSettings } from "./ViewSettings";
 import { UpdateSettings } from "../updates/UpdateSettings";
@@ -134,6 +135,7 @@ export function SettingsSection({
         <MotionSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <ViewSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <SoundSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
+        <AdvancedSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
       </div>
 
       <ReplyLengthSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />

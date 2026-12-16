@@ -1452,25 +1452,39 @@ button {
   color: var(--ink-muted);
 }
 
-/* While a reply is written, light runs down its stretch of the spine. */
+/*
+ * While a reply is written, light runs down its stretch of the spine. The
+ * band travels the whole turn, whatever its height, fading in at the top and
+ * out at the bottom, so each pass starts again without a visible jump.
+ */
 .turn[data-status="streaming"]::after {
   content: "";
   position: absolute;
   top: 0;
+  bottom: 0;
   left: -19px;
   width: 3px;
-  height: 64px;
-  background: linear-gradient(transparent, var(--accent), transparent);
-  box-shadow: 0 0 10px var(--accent-glow);
-  animation: spine-light 1.8s var(--ease-glide) infinite;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--accent), transparent) no-repeat;
+  background-size: 3px 64px;
+  filter: drop-shadow(0 0 5px var(--accent-glow));
+  animation: spine-light 2.4s var(--ease-glide) infinite;
 }
 
 @keyframes spine-light {
-  from {
-    transform: translateY(-64px);
+  0% {
+    background-position: 0 -64px;
+    opacity: 0;
   }
-  to {
-    transform: translateY(calc(100% + 100px));
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    background-position: 0 calc(100% + 64px);
+    opacity: 0;
   }
 }
 
@@ -3411,4 +3425,86 @@ button {
   text-align: center;
   font-family: var(--font-mono);
   color: var(--ink-strong);
+}
+
+/* ---- Advanced behaviours (v1.2.2): folded by default ---- */
+
+.advanced-settings {
+  margin-top: var(--space-4);
+}
+
+.advanced-settings summary {
+  cursor: pointer;
+  color: var(--ink-body);
+}
+
+.advanced-list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.advanced-list .check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+/* ---- Reply notice (v1.2.2) ---- */
+
+.reply-notice {
+  position: fixed;
+  right: var(--space-5);
+  bottom: calc(var(--statusbar-height) + var(--space-4));
+  z-index: 20;
+  display: flex;
+  align-items: stretch;
+  max-width: 340px;
+  border: var(--border-hairline) solid var(--rule-strong);
+  border-left: var(--border-marker) solid var(--accent);
+  background: var(--surface-raised);
+  animation: notice-in var(--duration-snap) var(--ease-settle);
+}
+
+.reply-notice-open {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+.reply-notice-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-notice-close {
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+:root[data-motion="reduced"] .reply-notice {
+  animation: none;
 }

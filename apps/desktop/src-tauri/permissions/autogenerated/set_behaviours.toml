@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-behaviours"
+description = "Enables the set_behaviours command without any pre-configured scope."
+commands.allow = ["set_behaviours"]
+
+[[permission]]
+identifier = "deny-set-behaviours"
+description = "Denies the set_behaviours command without any pre-configured scope."
+commands.deny = ["set_behaviours"]

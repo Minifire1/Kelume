@@ -7,9 +7,25 @@ export interface ChatActivity {
   phase: "idle" | "thinking" | "speaking";
   /** The reply comes from a cloud model. */
   cloud: boolean;
+  /** The model writing the reply, for the top bar's name (v1.2.2). */
+  model?: string | null;
 }
 
 export const IDLE: ChatActivity = { phase: "idle", cloud: false };
+
+/**
+ * The model name the top bar shows, from facts only (v1.2.2): the model
+ * writing the reply right now, else the one Ollama holds in memory, else
+ * the last one used if it is installed, else the first installed.
+ */
+export function shownModel(ollama: OllamaStatus | null, activeModel: string | null, defaultModel: string | null): string | null {
+  if (activeModel) return activeModel;
+  if (ollama?.state !== "ready") return null;
+  const installed = ollama.models.map((m) => m.name);
+  const loaded = ollama.loadedModels.find((name) => installed.includes(name));
+  if (loaded) return loaded;
+  return defaultModel && installed.includes(defaultModel) ? defaultModel : (installed[0] ?? null);
+}
 
 /**
  * The state the Nucleus shows, from facts only:

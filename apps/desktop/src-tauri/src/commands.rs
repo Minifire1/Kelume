@@ -2,8 +2,8 @@
 //! Keep logic out of here so it stays testable without a webview.
 
 use kelume_api::{
-    ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, ChatEvent, CloudStatus,
-    CloudUsage, Conversation, CustomColors, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message,
+    ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, Behaviours, ChatEvent,
+    CloudStatus, CloudUsage, Conversation, CustomColors, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message,
     MotionPreference, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences,
     ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TextSize, ThemePreference, UpdateStatus,
 };
@@ -40,6 +40,11 @@ pub fn set_colors(core: State<'_, Core>, colors: CustomColors) -> Result<Prefere
 #[tauri::command]
 pub fn set_sound(core: State<'_, Core>, sound: SoundPreferences) -> Result<Preferences, ApiError> {
     core.api()?.set_sound(sound)
+}
+
+#[tauri::command]
+pub fn set_behaviours(core: State<'_, Core>, behaviours: Behaviours) -> Result<Preferences, ApiError> {
+    core.api()?.set_behaviours(behaviours)
 }
 
 #[tauri::command]

@@ -1,7 +1,7 @@
 import type { OllamaStatus } from "../api/client";
 import { NucleusView } from "../living/Nucleus";
 import type { ModelState } from "../living/nucleusDraw";
-import { stateWord } from "../living/modelState";
+import { shownModel, stateWord } from "../living/modelState";
 import { SECTIONS, type SectionId } from "./sections";
 
 interface Props {
@@ -12,6 +12,8 @@ interface Props {
   cloud: boolean;
   /** The model new conversations start with. */
   defaultModel: string | null;
+  /** The model writing a reply right now, if one is. */
+  activeModel?: string | null;
   onSearch: () => void;
 }
 
@@ -19,7 +21,7 @@ interface Props {
  * The top bar: where you are, the Ctrl+K search, and the local model chip.
  * A ruler runs along its lower edge, continuing the rail's mark cell.
  */
-export function TopBar({ section, ollama, state, cloud, defaultModel, onSearch }: Props) {
+export function TopBar({ section, ollama, state, cloud, defaultModel, activeModel = null, onSearch }: Props) {
   const label = SECTIONS.find((s) => s.id === section)?.label ?? "";
   return (
     <header className="topbar">
@@ -34,15 +36,20 @@ export function TopBar({ section, ollama, state, cloud, defaultModel, onSearch }
         <span>Search notes</span>
         <kbd aria-hidden="true">Ctrl K</kbd>
       </button>
-      <ModelChip ollama={ollama} state={state} cloud={cloud} defaultModel={defaultModel} />
+      <ModelChip ollama={ollama} state={state} cloud={cloud} defaultModel={defaultModel} activeModel={activeModel} />
     </header>
   );
 }
 
 /** What the model is doing, in words: only facts Kelume knows. */
-function ModelChip({ ollama, state, cloud, defaultModel }: Pick<Props, "ollama" | "state" | "cloud" | "defaultModel">) {
-  const installed = ollama?.state === "ready" ? ollama.models.map((m) => m.name) : [];
-  const model = defaultModel && installed.includes(defaultModel) ? defaultModel : installed[0];
+function ModelChip({
+  ollama,
+  state,
+  cloud,
+  defaultModel,
+  activeModel = null,
+}: Pick<Props, "ollama" | "state" | "cloud" | "defaultModel" | "activeModel">) {
+  const model = shownModel(ollama, activeModel, defaultModel);
   return (
     <p className="model-chip" data-state={ollama?.state ?? "checking"}>
       <span className="visually-hidden">{cloud ? "Cloud model" : "Local model"}: </span>

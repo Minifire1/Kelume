@@ -50,6 +50,10 @@ let frameNo = 0;
 /** 1 = full motion, 0 = at rest. Eases down once everything is calm, and back up on the next change, so nothing freezes or starts with a jump. */
 let rest = 1;
 let windingDown = false;
+/** An awake model keeps a slow idle movement (v1.2.2): the level the motion rests at instead of 0. */
+let idleOn = false;
+const IDLE_REST = 0.3;
+let skipFrame = false;
 
 function stateOf(host: HTMLElement): { state: ModelState; cloud: boolean } {
   return { state: (host.dataset.state as ModelState | undefined) ?? "ready", cloud: host.dataset.cloud === "true" };
@@ -61,7 +65,8 @@ function shown(host: HTMLElement): boolean {
 
 function drawFrame(dt: number, reduced: boolean): boolean {
   const now = performance.now();
-  if (dt > 0) rest += ((windingDown ? 0 : 1) - rest) * (1 - Math.exp(-dt * (windingDown ? REST_RATE : REST_RATE * 1.5)));
+  const restLevel = windingDown ? (idleOn ? IDLE_REST : 0) : 1;
+  if (dt > 0) rest += (restLevel - rest) * (1 - Math.exp(-dt * (windingDown ? REST_RATE : REST_RATE * 1.5)));
   field.t += reduced ? 0 : dt * rest;
   // Frame-rate independent easing, and phases that grow by speed times time: changing the energy changes how fast they run, never where they are.
   const ease = reduced || dt === 0 ? 1 : 1 - Math.exp(-dt * 2.2);
@@ -94,6 +99,11 @@ function drawFrame(dt: number, reduced: boolean): boolean {
 
 function loop(now: number): void {
   rafId = requestAnimationFrame(loop);
+  // The idle movement is slow: drawing every other frame (30 a second) is plenty and saves power.
+  if (windingDown && idleOn && rest < IDLE_REST + 0.05) {
+    skipFrame = !skipFrame;
+    if (skipFrame) return;
+  }
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
   lastFrame = now;
   frameNo++;
@@ -103,6 +113,7 @@ function loop(now: number): void {
   } else if ((calm += dt) > CALM_SECONDS) {
     windingDown = true;
     // Rest reached: nothing is visibly moving any more, so the loop can stop without a freeze.
+    // With the idle movement on, it never gets there: the loop keeps running.
     if (rest < 0.02) stop();
   }
 }
@@ -139,6 +150,13 @@ if (typeof document !== "undefined") {
 }
 
 export const living = {
+  /** While true, the motion rests at a slow idle instead of stopping (a model is awake and the setting is on). */
+  setIdle(on: boolean): void {
+    if (idleOn === on) return;
+    idleOn = on;
+    wake();
+  },
+
   /** Draws again, for a change that only the colours show (custom colours, v1.2.1). */
   repaint(): void {
     wake();

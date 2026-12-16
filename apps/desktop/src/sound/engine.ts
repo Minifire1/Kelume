@@ -194,12 +194,12 @@ export class SoundEngine {
     this.master.gain.setTargetAtTime(v * v * HEADROOM, this.ctx.currentTime, 0.01);
   }
 
-  play(name: SoundName): void {
+  play(name: SoundName, variation: Variation = NO_VARIATION): void {
     const ctx = this.ctx;
     if (ctx instanceof AudioContext && ctx.state === "suspended") void ctx.resume();
     const now = ctx.currentTime + 0.005;
     const recipe = RECIPES[name];
-    for (const v of recipe.voices) this.voice(now, v);
+    for (const v of recipe.voices) this.voice(now, v, variation);
     for (const b of recipe.breaths ?? []) this.breath(now, b);
   }
 
@@ -218,9 +218,17 @@ export class SoundEngine {
     }
   }
 
-  private voice(now: number, v: Voice): void {
+  private voice(now: number, v: Voice, variation: Variation): void {
     const ctx = this.ctx;
-    const start = now + (v.at ?? 0);
+    // The whole sound shifts together (pitch, level, glassiness), so it stays itself.
+    const start = now + (v.at ?? 0) + (v.at ? variation.timing : 0);
+    v = {
+      ...v,
+      freq: v.freq * variation.pitch,
+      ...(v.glideTo ? { glideTo: v.glideTo * variation.pitch } : {}),
+      gain: v.gain * variation.level,
+      ...(v.shimmer ? { shimmer: v.shimmer * variation.brightness } : {}),
+    };
     const attack = v.attack ?? 0.005;
     const end = start + attack + v.decay;
 
@@ -272,6 +280,36 @@ export class SoundEngine {
     src.start(start);
     src.stop(start + length + 0.05);
   }
+}
+
+/**
+ * How much one play differs from the recipe (v1.2.2). Kept small so every
+ * sound is still recognisably itself: about a quarter of a semitone either
+ * way, 1.5 dB of level, a little more or less glass, a few milliseconds
+ * between the notes of a sound.
+ */
+export interface Variation {
+  /** Frequency ratio, close to 1. */
+  pitch: number;
+  /** Level ratio, close to 1. */
+  level: number;
+  /** Multiplies the shimmer partial. */
+  brightness: number;
+  /** Seconds added to the offset of every note after the first. */
+  timing: number;
+}
+
+export const NO_VARIATION: Variation = { pitch: 1, level: 1, brightness: 1, timing: 0 };
+
+/** A fresh small variation. `random` returns [0, 1) (Math.random, or a fixed one in tests). */
+export function randomVariation(random: () => number = Math.random): Variation {
+  const around = (spread: number) => (random() * 2 - 1) * spread;
+  return {
+    pitch: 2 ** (around(25) / 1200), // +-25 cents
+    level: 10 ** (around(1.5) / 20), // +-1.5 dB
+    brightness: 1 + around(0.4),
+    timing: around(0.006),
+  };
 }
 
 /** Quick rise, then an exponential-feeling fall to silence. */

@@ -48,6 +48,8 @@ interface Props {
   active?: boolean;
   /** Tells the shell what the chat is doing, for the living graphics. */
   onActivity?: (activity: ChatActivity) => void;
+  /** A reply finished while Chat was not on screen (v1.2.2): for the reply notice. */
+  onReplyFinishedAway?: (conversationId: string, title: string) => void;
 }
 
 /** Text received so far for a reply that is still being written. */
@@ -73,6 +75,7 @@ export function ChatSection({
   focusOnMount,
   active = true,
   onActivity,
+  onReplyFinishedAway,
 }: Props) {
   const withApproval = useApproval();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -88,6 +91,7 @@ export function ChatSection({
   // What the newest reply in progress is doing; only read while one is.
   const [replyPhase, setReplyPhase] = useState<"thinking" | "speaking">("thinking");
   const [replyFromCloud, setReplyFromCloud] = useState(false);
+  const [replyModel, setReplyModel] = useState<string | null>(null);
   /** When the last piece of text arrived, to follow the real token rate. */
   const lastText = useRef<{ at: number; rate: number | null }>({ at: 0, rate: null });
   const [draftSending, setDraftSending] = useState(false);
@@ -143,9 +147,9 @@ export function ChatSection({
 
   const replying = busyIds.size > 0;
   useEffect(() => {
-    onActivity?.(replying ? { phase: replyPhase, cloud: replyFromCloud } : IDLE);
+    onActivity?.(replying ? { phase: replyPhase, cloud: replyFromCloud, model: replyModel } : IDLE);
     if (!replying) living.setTokenRate(null);
-  }, [replying, replyPhase, replyFromCloud, onActivity]);
+  }, [replying, replyPhase, replyFromCloud, replyModel, onActivity]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -244,6 +248,7 @@ export function ChatSection({
           setBusy(conversation.id, true);
           setReplyPhase("thinking");
           setReplyFromCloud(started.provider === "anthropic");
+          setReplyModel(started.model);
           lastText.current = { at: 0, rate: null };
           living.setTokenRate(null);
           setConversations((prev) => [conversation, ...prev.filter((c) => c.id !== conversation.id)]);
@@ -285,11 +290,23 @@ export function ChatSection({
     [scheduleFlush, setBusy, trackTokenRate],
   );
 
+  // Read by stream callbacks that outlive renders.
+  const awayRef = useRef({ active, titles: new Map<string, string>(), notify: onReplyFinishedAway });
+  useLayoutEffect(() => {
+    awayRef.current.active = active;
+    awayRef.current.notify = onReplyFinishedAway;
+    awayRef.current.titles = new Map(conversations.map((c) => [c.id, c.title]));
+  }, [active, onReplyFinishedAway, conversations]);
+
   /** Shows the reply's final state, and forgets its live text. */
   const settle = useCallback(
     (final: Message) => {
       live.current.delete(final.id);
       setBusy(final.conversationId, false);
+      const away = awayRef.current;
+      if (final.status === "complete" && !away.active) {
+        away.notify?.(final.conversationId, away.titles.get(final.conversationId) ?? "Your chat");
+      }
       if (final.status === "complete") playSound("reply");
       else if (final.status === "failed") playSound("error");
       setMessages((prev) => prev.map((m) => (m.id === final.id ? final : m)));
