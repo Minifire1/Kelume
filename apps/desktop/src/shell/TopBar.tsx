@@ -33,7 +33,7 @@ export function TopBar({ section, ollama, state, cloud, defaultModel, activeMode
           <circle cx="11" cy="11" r="6" />
           <path d="m20 20-4.5-4.5" />
         </svg>
-        <span>Search notes</span>
+        <span>Search notes and commands</span>
         <kbd aria-hidden="true">Ctrl K</kbd>
       </button>
       <ModelChip ollama={ollama} state={state} cloud={cloud} defaultModel={defaultModel} activeModel={activeModel} />

@@ -125,8 +125,8 @@ describe("app shell", () => {
     await user.keyboard("{Control>},{/Control}");
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toHaveFocus();
 
-    await user.click(screen.getByRole("button", { name: "Search notes" }));
-    expect(await screen.findByRole("combobox", { name: "Search notes" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Search notes and commands" }));
+    expect(await screen.findByRole("combobox", { name: "Search notes and commands" })).toBeInTheDocument();
   });
 
   it("explains a failed theme save and keeps the previous choice", async () => {

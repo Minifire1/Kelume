@@ -1,0 +1,178 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+
+import { api, toUiError } from "../api/client";
+import { shortDate } from "../chat/format";
+import { rankByName } from "../lib/match";
+
+export interface SwitchTarget {
+  kind: "chat" | "note";
+  id: string;
+  title: string;
+  updatedAt: string;
+}
+
+interface Props {
+  onOpen: (target: SwitchTarget) => void;
+  onClose: () => void;
+}
+
+/** Listed before anything is typed. */
+const RECENT = 12;
+/** Most shown for a typed name. */
+const MAX_SHOWN = 40;
+
+/**
+ * Ctrl+O (v1.2.3): jump to any chat or note by its name. Matches titles
+ * only (Ctrl+K searches inside notes). Arrow keys move, Enter opens.
+ */
+export function QuickSwitcher({ onOpen, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const listId = useId();
+  const [query, setQuery] = useState("");
+  const [items, setItems] = useState<SwitchTarget[] | null>(null);
+  const [active, setActive] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    let cancelled = false;
+    Promise.all([api.conversations(""), api.notes()])
+      .then(([chats, notes]) => {
+        if (cancelled) return;
+        const all: SwitchTarget[] = [
+          ...chats.map((c) => ({
+            kind: "chat" as const,
+            id: c.id,
+            title: c.title,
+            updatedAt: c.updatedAt,
+          })),
+          ...notes.map((n) => ({
+            kind: "note" as const,
+            id: n.id,
+            title: n.title,
+            updatedAt: n.updatedAt,
+          })),
+        ];
+        all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        setItems(all);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(toUiError(e).message);
+      });
+    return () => {
+      cancelled = true;
+      dialog?.close();
+    };
+  }, []);
+
+  const typed = query.trim();
+  const shown = useMemo(() => {
+    if (!items) return null;
+    if (!typed) return items.slice(0, RECENT);
+    return rankByName(items, typed, (item) => [item.title]).slice(0, MAX_SHOWN);
+  }, [items, typed]);
+
+  function onKey(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (!shown?.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => (i + 1) % shown.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => (i - 1 + shown.length) % shown.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = shown[Math.min(active, shown.length - 1)];
+      if (target) onOpen(target);
+    }
+  }
+
+  const optionId = (i: number) => `${listId}-${String(i)}`;
+  const current = shown?.length ? Math.min(active, shown.length - 1) : 0;
+  return (
+    <dialog
+      ref={ref}
+      className="palette"
+      aria-label="Go to a chat or note"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      <div className="palette-field">
+        <span className="label" aria-hidden="true">
+          Go to a chat or note
+        </span>
+        <input
+          className="palette-input"
+          type="search"
+          role="combobox"
+          aria-label="Go to a chat or note"
+          aria-expanded={Boolean(shown?.length)}
+          aria-controls={listId}
+          aria-activedescendant={shown?.length ? optionId(current) : undefined}
+          placeholder="Name of a chat or note"
+          autoFocus
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKey}
+        />
+      </div>
+      {error && (
+        <p className="notice-error" role="alert">
+          {error}
+        </p>
+      )}
+      <ul id={listId} className="palette-results" role="listbox" aria-label="Chats and notes">
+        {shown?.map((item, i) => (
+          <li
+            key={`${item.kind}-${item.id}`}
+            id={optionId(i)}
+            role="option"
+            aria-selected={i === current}
+            className="palette-hit"
+            onMouseEnter={() => {
+              setActive(i);
+            }}
+            onClick={() => {
+              onOpen(item);
+            }}
+          >
+            <span className="palette-hit-title">
+              <span className="palette-kind mono" data-kind={item.kind}>
+                {item.kind === "chat" ? "Chat" : "Note"}
+              </span>
+              {item.title}
+            </span>
+            <span className="palette-hit-meta mono">{shortDate(item.updatedAt)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="palette-foot mono hint" aria-live="polite">
+        {shown === null
+          ? error
+            ? "Chats and notes could not be listed."
+            : "Listing chats and notes…"
+          : shown.length === 0
+            ? typed
+              ? `No chat or note is called “${typed}”. Ctrl+K searches inside notes.`
+              : "No chats or notes yet."
+            : typed
+              ? `${String(shown.length)} found · ↑↓ to move · Enter opens`
+              : "Most recent · type a name · ↑↓ to move · Enter opens"}
+      </p>
+    </dialog>
+  );
+}

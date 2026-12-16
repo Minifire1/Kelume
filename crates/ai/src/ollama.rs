@@ -184,6 +184,37 @@ impl Ollama {
         Ok(names)
     }
 
+    /// Asks Ollama to load an installed model into memory now, so the next
+    /// reply starts without the wait (v1.2.3, Home's model shelf). A chat
+    /// request with no messages is Ollama's documented way to do this; it
+    /// generates nothing. `num_ctx` should match what the next chat request
+    /// will use (see [`context_window`]), or Ollama loads the model again.
+    pub async fn load(&self, model: &str, num_ctx: u64) -> Result<(), AiError> {
+        let body = Request {
+            model,
+            messages: Vec::new(),
+            stream: false,
+            think: None,
+            options: Options { num_ctx, num_predict: None },
+        };
+        let request = self
+            .egress
+            .post(&self.endpoint("api/chat"))?
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(serde_json::to_vec(&body).expect("serializable"));
+        // Loading a large model from disk can take a while: the reply timeout, not the quick one.
+        let response = self.send(request, self.response_timeout).await?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let message = error_message(response).await;
+            if status == reqwest::StatusCode::NOT_FOUND && message.contains("not found") {
+                return Err(AiError::ModelNotFound { model: model.to_owned() });
+            }
+            return Err(self.status_error(status, message));
+        }
+        Ok(())
+    }
+
     /// Starts a streamed chat reply at the default reply length. See
     /// [`Ollama::chat_with`].
     pub async fn chat(&self, model: &str, history: &[ChatTurn]) -> Result<ReplyStream, AiError> {

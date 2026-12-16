@@ -42,6 +42,12 @@ const EFFECTS: &[(&str, Effect)] = &[
             "asks the local Ollama for its version and models; sends no user content, and Egress refuses non-local hosts",
         ),
     ),
+    (
+        "load_model",
+        Exempt(
+            "asks the local Ollama to load a model it lists as installed; sends no user content, and Egress refuses non-local hosts",
+        ),
+    ),
     ("conversations", Exempt("reads the database")),
     ("reply_times", Exempt("reads the database")),
     ("messages", Exempt("reads the database")),

@@ -53,6 +53,7 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::set_last_conversation,
         commands::set_ollama_url,
         commands::ollama_status,
+        commands::load_model,
         commands::conversations,
         commands::reply_times,
         commands::messages,

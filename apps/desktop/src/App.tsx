@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, toUiError, type AppInfo, type AuditChain, type Preferences, type UiError } from "./api/client";
 import { ChatSection } from "./chat/ChatSection";
@@ -7,7 +7,10 @@ import { ApprovalProvider } from "./permissions/ApprovalProvider";
 import { NotesSection, type OpenNote } from "./notes/NotesSection";
 import { SearchPalette } from "./notes/SearchPalette";
 import { SettingsSection } from "./sections/SettingsSection";
+import type { Command } from "./shell/commands";
+import { QuickSwitcher, type SwitchTarget } from "./shell/QuickSwitcher";
 import { SECTIONS, type SectionId } from "./shell/sections";
+import { ShortcutSheet } from "./shell/ShortcutSheet";
 import { Rail } from "./shell/Rail";
 import { ReplyNotice } from "./shell/ReplyNotice";
 import { StartupError } from "./shell/StartupError";
@@ -21,7 +24,7 @@ import { useAppliedColors } from "./shell/colors";
 import { useAppliedMotion } from "./shell/motion";
 import { configureSoundVariation, useInterfaceSounds, useSoundWhen } from "./sound";
 import { useAppliedTheme } from "./shell/theme";
-import { useAppliedTextSize, useZoomKeys } from "./shell/view";
+import { stepZoom, useAppliedTextSize, useZoomKeys, ZOOM_DEFAULT } from "./shell/view";
 import { TopBar } from "./shell/TopBar";
 import { Welcome } from "./shell/Welcome";
 import { useUpdates } from "./updates/useUpdates";
@@ -39,7 +42,10 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const [section, setSection] = useState<SectionId>(initialSection);
   // True only when the section was opened from the keyboard shortcut.
   const [focusHeading, setFocusHeading] = useState(false);
-  const [searching, setSearching] = useState(false);
+  /** The one overlay open from the keyboard or the top bar, if any (v1.2.3). */
+  const [overlay, setOverlay] = useState<"palette" | "switcher" | "shortcuts" | null>(null);
+  /** A new note asked for from the palette; Notes takes it once. */
+  const [newNoteRequest, setNewNoteRequest] = useState<number | null>(null);
   const [openNote, setOpenNote] = useState<OpenNote | null>(null);
   /** Home asked the chat to open a conversation (null: a new one). */
   const [chatRequest, setChatRequest] = useState<{ id: string | null; seq: number } | null>(null);
@@ -148,7 +154,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   }, []);
 
   const showNote = useCallback((noteId: string) => {
-    setSearching(false);
+    setOverlay(null);
     setSection("notes");
     setFocusHeading(false);
     setOpenNote((prev) => ({ noteId, seq: (prev?.seq ?? 0) + 1 }));
@@ -190,13 +196,140 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
       });
   }, [boot, setPrefs]);
 
+  const zoom = prefs?.zoom;
+  const commands = useMemo<Command[]>(
+    () => [
+      ...SECTIONS.map((s) => ({
+        id: `go-${s.id}`,
+        label: `Go to ${s.label}`,
+        keywords: s.id === "settings" ? ["preferences", "options"] : [],
+        shortcut: `Ctrl+${s.key.toUpperCase()}`,
+        run: () => {
+          select(s.id, true);
+        },
+      })),
+      {
+        id: "new-chat",
+        label: "New chat",
+        keywords: ["start", "conversation", "ask"],
+        run: () => {
+          openChat(null);
+        },
+      },
+      {
+        id: "new-note",
+        label: "New note",
+        keywords: ["write", "create"],
+        run: () => {
+          setSection("notes");
+          setFocusHeading(false);
+          setNewNoteRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
+        id: "switcher",
+        label: "Go to a chat or note by name",
+        keywords: ["open", "jump", "switch", "quick"],
+        shortcut: "Ctrl+O",
+        run: () => {
+          setOverlay("switcher");
+        },
+      },
+      {
+        id: "shortcuts",
+        label: "Keyboard shortcuts",
+        keywords: ["keys", "hotkeys", "help", "cheat sheet"],
+        shortcut: "F1",
+        run: () => {
+          setOverlay("shortcuts");
+        },
+      },
+      ...(zoom === undefined
+        ? []
+        : [
+            {
+              id: "zoom-in",
+              label: "Zoom in",
+              keywords: ["bigger", "larger"],
+              shortcut: "Ctrl+=",
+              run: () => {
+                changeZoom(stepZoom(zoom, 1));
+              },
+            },
+            {
+              id: "zoom-out",
+              label: "Zoom out",
+              keywords: ["smaller"],
+              shortcut: "Ctrl+−",
+              run: () => {
+                changeZoom(stepZoom(zoom, -1));
+              },
+            },
+            {
+              id: "zoom-reset",
+              label: "Reset zoom",
+              keywords: ["actual size", "100"],
+              shortcut: "Ctrl+0",
+              run: () => {
+                changeZoom(ZOOM_DEFAULT);
+              },
+            },
+          ]),
+      {
+        id: "whats-new",
+        label: "What's new in this version",
+        keywords: ["release notes", "changes", "version"],
+        run: () => {
+          setWhatsNewOpen(true);
+        },
+      },
+      {
+        id: "updates",
+        label: "Check for updates",
+        keywords: ["version", "upgrade", "new release"],
+        run: showUpdate,
+      },
+    ],
+    [select, openChat, showUpdate, changeZoom, zoom],
+  );
+
+  const runCommand = useCallback((command: Command) => {
+    // Closed first, so a command that opens another overlay replaces this one.
+    setOverlay(null);
+    command.run();
+  }, []);
+
+  const openSwitchTarget = useCallback(
+    (target: SwitchTarget) => {
+      setOverlay(null);
+      if (target.kind === "note") showNote(target.id);
+      else openChat(target.id);
+    },
+    [showNote, openChat],
+  );
+
+  const closeOverlay = useCallback(() => {
+    setOverlay(null);
+  }, []);
+
+  const takeNewNote = useCallback(() => {
+    setNewNoteRequest(null);
+  }, []);
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (welcoming) return;
-      if (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
-      if (event.key.toLowerCase() === "k") {
+      // F1 too: on many layouts (Italian, German) "/" needs Shift.
+      const sheet =
+        (event.key === "F1" && !event.ctrlKey && !event.altKey && !event.metaKey) ||
+        (event.ctrlKey && !event.altKey && !event.metaKey && (event.key === "/" || event.code === "Slash"));
+      if (!sheet && (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      const opens = sheet ? "shortcuts" : key === "k" ? "palette" : key === "o" ? "switcher" : null;
+      if (opens) {
         event.preventDefault();
-        setSearching(true);
+        // The same keys again close what they opened.
+        setOverlay((current) => (current === opens ? null : opens));
         return;
       }
       const target = SECTIONS.find((s) => s.key === event.key.toLowerCase() || s.alias === event.key);
@@ -249,7 +382,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           defaultModel={prefs?.defaultModel ?? null}
           activeModel={chatActivity.phase === "idle" ? null : (chatActivity.model ?? null)}
           onSearch={() => {
-            if (boot.state === "ready") setSearching(true);
+            if (boot.state === "ready") setOverlay("palette");
           }}
         />
         <Field />
@@ -292,7 +425,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               }}
               onOpenNote={showNote}
               onSearch={() => {
-                setSearching(true);
+                setOverlay("palette");
               }}
             />
           ) : section === "notes" ? (
@@ -301,6 +434,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               focusOnMount={focusHeading}
               open={openNote}
               onAttachToChat={attachToChat}
+              createRequest={newNoteRequest}
+              onCreateTaken={takeNewNote}
             />
           ) : (
             <SettingsSection
@@ -320,16 +455,20 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
             />
           )}
         </main>
-        {searching && boot.state === "ready" && (
+        {overlay === "palette" && boot.state === "ready" && (
           <SearchPalette
-            onClose={() => {
-              setSearching(false);
-            }}
+            onClose={closeOverlay}
             onOpen={(note) => {
               showNote(note.id);
             }}
+            commands={commands}
+            onRun={runCommand}
           />
         )}
+        {overlay === "switcher" && boot.state === "ready" && (
+          <QuickSwitcher onClose={closeOverlay} onOpen={openSwitchTarget} />
+        )}
+        {overlay === "shortcuts" && <ShortcutSheet onClose={closeOverlay} />}
         {boot.state === "ready" && (boot.prefs.showWhatsNew || whatsNewOpen) && (
           <WhatsNew
             current={boot.info.appVersion}

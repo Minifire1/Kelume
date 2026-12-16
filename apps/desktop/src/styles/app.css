@@ -2884,6 +2884,117 @@ button {
   font-size: var(--text-meta);
 }
 
+/* v1.2.3: what a row is (a command, a chat, a note), as a small slanted tag. */
+.palette-kind {
+  display: inline-block;
+  min-width: 4.5ch;
+  margin-right: var(--space-3);
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--rule-strong);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.palette-kind[data-kind="command"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.palette-hit kbd.palette-hit-meta {
+  align-self: center;
+  font-family: var(--font-mono);
+}
+
+/* The cheat sheet (F1 or Ctrl+/): groups side by side, keys right-aligned. */
+.shortcut-sheet {
+  width: min(880px, calc(100vw - 2 * var(--space-6)));
+  max-height: 80vh;
+}
+
+.shortcut-sheet-head {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.shortcut-sheet-head h2 {
+  margin: 0;
+}
+
+.shortcut-sheet-close {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: var(--border-hairline) solid var(--rule-strong);
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.shortcut-sheet-close:hover,
+.shortcut-sheet-close:focus-visible {
+  border-color: var(--accent);
+  color: var(--ink-strong);
+}
+
+.shortcut-sheet-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-5);
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.shortcut-group-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.shortcut-group dl {
+  margin: 0;
+}
+
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.shortcut-row dt {
+  font-size: var(--text-small);
+  color: var(--ink-body);
+}
+
+.shortcut-row dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.shortcut-row kbd {
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--ink-strong);
+}
+
+.shortcut-or {
+  font-size: var(--text-meta);
+  color: var(--ink-muted);
+}
+
 @media (max-width: 960px) {
   .history {
     width: 240px;

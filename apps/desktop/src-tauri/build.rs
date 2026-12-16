@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "set_last_conversation",
     "set_ollama_url",
     "ollama_status",
+    "load_model",
     "conversations",
     "reply_times",
     "messages",

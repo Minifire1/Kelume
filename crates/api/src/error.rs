@@ -42,6 +42,10 @@ pub enum ErrorCode {
     /// The note was saved from somewhere else since it was loaded. Nothing
     /// was written: load the note again, or save over it on purpose.
     Conflict,
+    /// Ollama could not do what was asked (not running, or it refused);
+    /// the message says why. Used outside chat replies, which keep their
+    /// own error on the message.
+    Ollama,
 }
 
 /// The only error shape that crosses into the UI.

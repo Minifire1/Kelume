@@ -49,7 +49,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 16;
+pub const API_VERSION: u32 = 17;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -369,6 +369,23 @@ impl Api {
 
     /// Asks Ollama for its version and installed models. Never fails because
     /// Ollama is missing: that is a state to show, not an error.
+    /// Loads an installed local model into memory now (v1.2.3, Home's model
+    /// shelf), at the context size a new chat would use, so the first reply
+    /// does not wait for it. Sends no user content. A name Ollama does not
+    /// list is refused before anything is sent.
+    pub async fn load_model(&self, model: &str) -> Result<(), ApiError> {
+        let ollama = self.ollama()?;
+        let failed = |e: kelume_ai::AiError| ApiError::new(ErrorCode::Ollama, e.to_string());
+        let installed = ollama.models().await.map_err(failed)?;
+        if !installed.iter().any(|m| m.name == model) {
+            return Err(ApiError::new(ErrorCode::NotFound, format!("Ollama has no model called {model}.")));
+        }
+        let num_ctx = kelume_ai::context_window(self.chat.reply_length()?, &[]);
+        ollama.load(model, num_ctx).await.map_err(failed)?;
+        tracing::info!(model, "model loaded from Home");
+        Ok(())
+    }
+
     pub async fn ollama_status(&self) -> Result<OllamaStatus, ApiError> {
         let ollama = self.ollama()?;
         let address = ollama.base_url().as_str().trim_end_matches('/').to_owned();
@@ -1067,6 +1084,20 @@ mod tests {
         assert_eq!(api.preferences().unwrap().ollama_url, "http://127.0.0.1:11434", "unchanged");
 
         assert_eq!(api.set_ollama_url(" localhost:11500 ").unwrap().ollama_url, "http://localhost:11500");
+    }
+
+    #[tokio::test]
+    async fn load_model_loads_an_installed_model_and_refuses_others() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (api, mock) = api_with_mock(&tmp).await;
+        api.load_model("qwen3:8b").await.unwrap();
+        assert_eq!(api.ollama_status().await.unwrap().loaded_models, ["qwen3:8b"]);
+        let load = &mock.chat_requests()[0];
+        assert_eq!(load["messages"], serde_json::json!([]), "nothing is generated");
+        assert!(load["options"]["num_ctx"].as_u64().unwrap() > 0);
+        let err = api.load_model("nope:1b").await.unwrap_err();
+        assert_eq!(mock.chat_requests().len(), 1, "an unknown name is refused before sending");
+        assert_eq!(err.code, ErrorCode::NotFound);
     }
 
     #[tokio::test]

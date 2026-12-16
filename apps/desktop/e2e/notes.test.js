@@ -34,7 +34,7 @@ async function openNotes(page) {
 /** Ctrl+K, type, Enter: opens the best match. */
 async function search(page, words) {
   await page.keyboard.press("Control+k");
-  const box = page.getByRole("combobox", { name: "Search notes" });
+  const box = page.getByRole("combobox", { name: "Search notes and commands" });
   await box.fill(words);
   await page.getByRole("listbox", { name: "Matching notes" }).getByRole("option").first().waitFor();
   await page.keyboard.press("Enter");
@@ -94,7 +94,7 @@ describe("M4 notes and search", () => {
       await page.getByRole("button", { name: "Move to trash" }).click();
       await page.getByRole("textbox", { name: "Note title" }).waitFor({ state: "detached" });
       await page.keyboard.press("Control+k");
-      await page.getByRole("combobox", { name: "Search notes" }).fill(planted.toLowerCase().slice(0, 12));
+      await page.getByRole("combobox", { name: "Search notes and commands" }).fill(planted.toLowerCase().slice(0, 12));
       await page.getByText(/^No note contains every word/).waitFor();
       await page.keyboard.press("Escape");
 

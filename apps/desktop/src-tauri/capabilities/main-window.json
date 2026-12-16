@@ -18,6 +18,7 @@
     "allow-set-last-conversation",
     "allow-set-ollama-url",
     "allow-ollama-status",
+    "allow-load-model",
     "allow-conversations",
     "allow-reply-times",
     "allow-messages",
