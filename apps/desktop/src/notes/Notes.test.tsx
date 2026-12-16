@@ -111,7 +111,7 @@ describe("notes", () => {
     await screen.findByRole("heading", { name: "New conversation" });
 
     await user.keyboard("{Control>}k{/Control}");
-    const box = await screen.findByRole("combobox", { name: "Search notes" });
+    const box = await screen.findByRole("combobox", { name: "Search notes and commands" });
     await user.type(box, "passp");
     const option = await screen.findByRole("option", { name: /Trip/ });
     expect(option).toHaveAttribute("aria-selected", "true");
@@ -119,7 +119,7 @@ describe("notes", () => {
     await user.keyboard("{Enter}");
 
     expect(await screen.findByRole("textbox", { name: "Note title" })).toHaveValue("Trip");
-    expect(screen.queryByRole("combobox", { name: "Search notes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Search notes and commands" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Notes/ })).toHaveAttribute("aria-current", "page");
   });
 
@@ -129,10 +129,10 @@ describe("notes", () => {
     render(<App initialSection="chat" />);
     await screen.findByRole("heading", { name: "New conversation" });
     await user.keyboard("{Control>}k{/Control}");
-    await user.type(await screen.findByRole("combobox", { name: "Search notes" }), "zebra");
-    expect(await screen.findByText("No note contains every word of “zebra”.")).toBeInTheDocument();
+    await user.type(await screen.findByRole("combobox", { name: "Search notes and commands" }), "zebra");
+    expect(await screen.findByText("No command or note matches “zebra”.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("combobox", { name: "Search notes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Search notes and commands" })).not.toBeInTheDocument();
   });
 
   it("moves a note to the trash, can undo it, and asks before deleting it for good", async () => {

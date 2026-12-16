@@ -17,6 +17,10 @@ interface Props {
   focusOnMount: boolean;
   open: OpenNote | null;
   onAttachToChat: (note: { id: string; title: string }) => void;
+  /** A new note was asked for from outside, e.g. the Ctrl+K palette (v1.2.3). */
+  createRequest?: number | null;
+  /** Called once that request is taken, so a later visit does not repeat it. */
+  onCreateTaken?: () => void;
 }
 
 interface Notice {
@@ -42,7 +46,7 @@ function byRecent(a: NoteSummary, b: NoteSummary) {
   return b.updatedAt.localeCompare(a.updatedAt);
 }
 
-export function NotesSection({ focusOnMount, open, onAttachToChat }: Props) {
+export function NotesSection({ focusOnMount, open, onAttachToChat, createRequest = null, onCreateTaken }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const withApproval = useApproval();
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
@@ -131,6 +135,14 @@ export function NotesSection({ focusOnMount, open, onAttachToChat }: Props) {
     },
     [upsert],
   );
+
+  const takenCreate = useRef<number | null>(null);
+  useEffect(() => {
+    if (createRequest === null || takenCreate.current === createRequest) return;
+    takenCreate.current = createRequest;
+    onCreateTaken?.();
+    void create(null);
+  }, [createRequest, create, onCreateTaken]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

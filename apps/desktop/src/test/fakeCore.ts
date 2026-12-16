@@ -44,7 +44,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 14,
-  appVersion: "1.2.2",
+  appVersion: "1.2.3",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
@@ -680,6 +680,13 @@ export function fakeCore(options: Options = {}) {
       }
       case "ollama_status":
         return status;
+      case "load_model": {
+        const model = String(args.model);
+        if (status.state !== "ready") fail("ollama", status.message ?? "Ollama is not running.");
+        if (!status.models.some((m) => m.name === model)) fail("not_found", `Ollama has no model called ${model}.`);
+        if (!status.loadedModels.includes(model)) status = { ...status, loadedModels: [...status.loadedModels, model] };
+        return null;
+      }
       case "finish_welcome":
         if (!welcomeDone) record("settings.write", "app.welcome_done", "allow", "ordinary");
         welcomeDone = true;

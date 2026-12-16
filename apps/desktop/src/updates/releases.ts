@@ -14,6 +14,18 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.2.3",
+    summary: "A command palette, a quick switcher, a shortcut list, and a fuller Home.",
+    notes: `- **Command palette.** **Ctrl+K** now lists every command (go to a section, new chat, new note, zoom, updates) above the note search. Type a few letters and press Enter.
+- **Quick switcher.** **Ctrl+O** jumps to any chat or note by its name.
+- **Shortcut list.** **F1** (or **Ctrl+/**) shows every keyboard shortcut, grouped by where it works.
+- **Home: This week.** Replies, chats started and notes written over the last seven days, with today lined up with the dial.
+- **Home: models on this PC.** Your installed models with their size, which ones are in memory, and a **Load** button to wake one before you need it.
+- **Chat scrollbars.** The chat and the chat list have a thin Kelume scrollbar instead of the Windows one.
+- **Fixed:** the Local or Cloud tag under a reply's model name was clipped on its left edge.
+- **Fixed:** a sideways scrollbar flashed along the bottom of Home (and other sections) while they slid in.`,
+  },
+  {
     version: "1.2.2",
     summary: "Smoother lights, sounds that vary a little, a notice when a reply is ready, and the right model name.",
     notes: `- **A smoother spine.** The light that runs down a reply while it is written now travels the whole message and fades in and out, instead of jumping back to the top.

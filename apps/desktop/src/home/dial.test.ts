@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arc, greeting, hourBuckets, polar, segments, startOfToday } from "./dial";
+import { arc, greeting, hourBuckets, polar, segments, startOfToday, weekBuckets } from "./dial";
 
 describe("dial geometry", () => {
   it("puts 0 degrees at the top and 90 degrees at the right", () => {
@@ -51,5 +51,50 @@ describe("hour buckets", () => {
     expect(greeting(new Date(2026, 11, 15, 9))).toBe("Good morning.");
     expect(greeting(now)).toBe("Good afternoon.");
     expect(greeting(new Date(2026, 11, 15, 21))).toBe("Good evening.");
+  });
+});
+
+describe("This week", () => {
+  // Wednesday 16 December 2026, 16:40 on this PC.
+  const now = new Date(2026, 11, 16, 16, 40);
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).toISOString();
+
+  it("gives seven days, today last", () => {
+    const days = weekBuckets([], [], [], now);
+    expect(days).toHaveLength(7);
+    expect(days[6]?.day).toEqual(new Date(2026, 11, 16));
+    expect(days[0]?.day).toEqual(new Date(2026, 11, 10));
+  });
+
+  it("counts replies, chats and notes on the day they happened", () => {
+    const days = weekBuckets(
+      [
+        { at: at(16, 9), cloud: false },
+        { at: at(16, 10), cloud: true },
+        { at: at(14, 23), cloud: false },
+        { at: at(10, 0), cloud: false },
+      ],
+      [at(16, 8), at(15, 8), at(15, 9)],
+      [at(13, 12)],
+      now,
+    );
+    expect(days.map((d) => d.local)).toEqual([1, 0, 0, 0, 1, 0, 1]);
+    expect(days.map((d) => d.cloud)).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    expect(days.map((d) => d.chats)).toEqual([0, 0, 0, 0, 0, 2, 1]);
+    expect(days.map((d) => d.notes)).toEqual([0, 0, 0, 1, 0, 0, 0]);
+  });
+
+  it("ignores older, future and unreadable times", () => {
+    const days = weekBuckets(
+      [
+        { at: at(9, 23), cloud: false },
+        { at: at(17, 1), cloud: false },
+        { at: "yesterday", cloud: false },
+      ],
+      [],
+      [],
+      now,
+    );
+    expect(days.every((d) => d.local + d.cloud === 0)).toBe(true);
   });
 });

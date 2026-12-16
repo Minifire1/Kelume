@@ -166,6 +166,8 @@ export const api = {
   /** Applies to every reply written from now on, local and cloud. */
   setReplyLength: (length: ReplyLength) => recorded(invoke<Preferences>("set_reply_length", { length })),
   ollamaStatus: () => invoke<OllamaStatus>("ollama_status"),
+  /** Loads an installed local model into memory now, so the next reply starts sooner (v1.2.3). Sends no user content. */
+  loadModel: (model: string) => invoke<null>("load_model", { model }),
   /** Records that the welcome screen was closed; it is not shown again. */
   finishWelcome: () => recorded(invoke<Preferences>("finish_welcome")),
 

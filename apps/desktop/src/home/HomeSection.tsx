@@ -14,7 +14,9 @@ import { shortDate, usd } from "../chat/format";
 import { Threads } from "../living/Threads";
 import type { ModelState } from "../living/nucleusDraw";
 import { CoreDial } from "./CoreDial";
-import { greeting, hourBuckets, startOfToday } from "./dial";
+import { greeting, hourBuckets, startOfDay, WEEK_DAYS, weekBuckets } from "./dial";
+import { ModelShelf } from "./ModelShelf";
+import { WeekStrip } from "./WeekStrip";
 
 interface Props {
   ollama: OllamaStatus | null;
@@ -28,6 +30,8 @@ interface Props {
   onOpenNotes: () => void;
   onOpenNote: (id: string) => void;
   onSearch: () => void;
+  /** Asks for a fresh look at Ollama, e.g. after a model was loaded. */
+  onRefreshOllama: () => void;
 }
 
 const RECENT = 5;
@@ -43,11 +47,13 @@ export function HomeSection({
   onOpenNotes,
   onOpenNote,
   onSearch,
+  onRefreshOllama,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [chats, setChats] = useState<Conversation[] | null>(null);
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
-  const [replies, setReplies] = useState<ReplyTime[]>([]);
+  /** Every reply of the last seven days; the dial and "Today" use today's. */
+  const [weekReplies, setWeekReplies] = useState<ReplyTime[]>([]);
   const [error, setError] = useState<UiError | null>(null);
   const [now] = useState(() => new Date());
 
@@ -57,12 +63,13 @@ export function HomeSection({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.conversations(""), api.notes(), api.replyTimes(startOfToday())])
+    const weekStart = startOfDay(new Date(), WEEK_DAYS - 1).toISOString();
+    Promise.all([api.conversations(""), api.notes(), api.replyTimes(weekStart)])
       .then(([c, n, r]) => {
         if (cancelled) return;
         setChats(c);
         setNotes(n.filter((note) => note.trashedAt === null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
-        setReplies(r);
+        setWeekReplies(r);
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(toUiError(e));
@@ -75,7 +82,15 @@ export function HomeSection({
   const installed = ollama?.state === "ready" ? ollama.models : [];
   const loaded = new Set(ollama?.loadedModels ?? []);
   const models = installed.map((m) => ({ name: m.name, loaded: loaded.has(m.name) }));
-  const hours = hourBuckets(replies, now);
+  const week = weekBuckets(
+    weekReplies,
+    (chats ?? []).map((c) => c.createdAt),
+    (notes ?? []).map((n) => n.createdAt),
+    now,
+  );
+  const today = week[week.length - 1];
+  const todayReplies = (today?.local ?? 0) + (today?.cloud ?? 0);
+  const hours = hourBuckets(weekReplies, now);
   const activeHours = hours.filter((h) => h.local + h.cloud > 0).length;
   const capNano = (cloud?.budget.capCents ?? 0) * 1e7;
   const spendShare = cloud?.keySaved && capNano > 0 ? cloud.budget.spentNanoUsd / capNano : null;
@@ -106,11 +121,11 @@ export function HomeSection({
             <div className="callout callout-today">
               <dt className="label">Today</dt>
               <dd>
-                {replies.length === 0
+                {todayReplies === 0
                   ? "No replies yet"
                   : `${activeHours} active ${activeHours === 1 ? "hour" : "hours"}`}
               </dd>
-              {replies.length > 0 && <dd className="callout-sub mono">{replies.length} {replies.length === 1 ? "reply" : "replies"}</dd>}
+              {todayReplies > 0 && <dd className="callout-sub mono">{todayReplies} {todayReplies === 1 ? "reply" : "replies"}</dd>}
             </div>
             <div className="callout callout-cloud">
               <dt className="label">Cloud spend</dt>
@@ -204,6 +219,11 @@ export function HomeSection({
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="home-foot">
+        <WeekStrip days={week} loaded={chats !== null && notes !== null} />
+        <ModelShelf ollama={ollama} onChanged={onRefreshOllama} />
       </div>
     </section>
   );

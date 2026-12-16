@@ -146,6 +146,25 @@ async fn serve(mut socket: TcpStream, state: Arc<Mutex<State>>) {
         ("POST", "/api/chat") => {
             let request: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
             let model = request["model"].as_str().unwrap_or_default().to_owned();
+            // No messages: Ollama only loads the model, and says so.
+            if request["messages"].as_array().is_some_and(Vec::is_empty) {
+                let known = {
+                    let mut s = state.lock().unwrap();
+                    s.chat_requests.push(request.clone());
+                    let known = s.models.contains(&model);
+                    if known && !s.loaded.contains(&model) {
+                        s.loaded.push(model.clone());
+                    }
+                    known
+                };
+                let _ = if known {
+                    respond_json(&mut socket, 200, &json!({ "model": model, "done": true, "done_reason": "load" }))
+                        .await
+                } else {
+                    respond_json(&mut socket, 404, &json!({ "error": format!("model '{model}' not found") })).await
+                };
+                return;
+            }
             let script = {
                 let mut s = state.lock().unwrap();
                 s.chat_requests.push(request);

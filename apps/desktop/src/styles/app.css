@@ -73,7 +73,13 @@ button {
   grid-column: 2;
   grid-row: 2;
   min-height: 0;
-  overflow: auto;
+  /*
+   * Sections never scroll sideways. Without this, the arrival animation
+   * below (22px to the right) briefly made every section wider than the
+   * window, and a horizontal scrollbar flashed along the bottom (v1.2.3).
+   */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* A section arrives from the right and settles (every time it is shown,
@@ -725,6 +731,232 @@ button {
 
 .home-side {
   min-width: 0;
+}
+
+/* ---- Home foot (v1.2.3): This week, and the models on this PC ---- */
+
+.home-foot {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: var(--space-6);
+  max-width: 1180px;
+  margin: var(--space-6) auto 0;
+}
+
+@media (max-width: 1060px) {
+  .home-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.week-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.week-table th,
+.week-table td {
+  padding: var(--space-1) 0;
+  font-weight: var(--weight-regular);
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.week-table thead th {
+  font-size: var(--text-meta);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.week-table tbody th {
+  width: 4.5rem;
+  font-size: var(--text-meta);
+  letter-spacing: var(--tracking-label);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.week-table th:first-child,
+.week-table td:first-child {
+  width: 4.5rem;
+}
+
+.week-table .week-total {
+  width: 3rem;
+  text-align: right;
+  color: var(--ink-body);
+}
+
+.week-table tbody tr {
+  border-top: var(--border-hairline) solid var(--rule);
+}
+
+.week-table [data-today] {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.week-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  height: calc(34px + 1.4em);
+}
+
+.week-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 14px;
+  background: var(--accent);
+  transform-origin: bottom;
+  animation: week-grow var(--duration-settle) var(--ease-settle) both;
+}
+
+.week-table tr[data-kind="chats"] .week-bar {
+  background: var(--ink-body);
+}
+
+.week-table tr[data-kind="notes"] .week-bar {
+  background: var(--ink-muted);
+}
+
+.week-bar[data-empty] {
+  background: var(--rule-strong);
+}
+
+.week-bar-cloud {
+  display: block;
+  width: 100%;
+  background: var(--cloud);
+}
+
+.week-n {
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  color: var(--ink-body);
+}
+
+@keyframes week-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+:root[data-motion="reduced"] .week-bar {
+  animation: none;
+}
+
+.week-foot {
+  margin: var(--space-2) 0 0;
+}
+
+.shelf-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name action"
+    "facts action";
+  align-items: center;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) var(--space-1);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.shelf-row[data-loaded] .shelf-name {
+  color: var(--accent);
+}
+
+.shelf-name {
+  grid-area: name;
+  overflow: hidden;
+  color: var(--ink-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelf-facts {
+  grid-area: facts;
+  font-size: var(--text-meta);
+  color: var(--ink-muted);
+}
+
+.shelf-row > :last-child {
+  grid-area: action;
+}
+
+.shelf-load {
+  min-width: 5.5rem;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: var(--border-hairline) solid var(--rule-strong);
+  background: transparent;
+  color: var(--ink-body);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) linear,
+    border-color var(--duration-fast) linear;
+}
+
+.shelf-load:hover:not(:disabled),
+.shelf-load:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--ink-strong);
+}
+
+.shelf-load:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* ---- Chat scrollbars (v1.2.3): thin, square, Kelume's own ---- */
+
+@media not (forced-colors: active) {
+  .chat ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .chat ::-webkit-scrollbar-track {
+    background: transparent;
+    border-left: var(--border-hairline) solid var(--rule);
+  }
+
+  /* A 4px bar centred in the 10px track: drawn as a border so it stays slim. */
+  .chat ::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    border: 3px solid transparent;
+    border-radius: 0;
+    background: var(--rule-strong);
+    background-clip: padding-box;
+  }
+
+  .chat ::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-muted);
+    background-clip: padding-box;
+  }
+
+  .chat ::-webkit-scrollbar-thumb:active {
+    background: var(--accent);
+    background-clip: padding-box;
+  }
+
+  .chat ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 .home-heading {
@@ -2884,6 +3116,117 @@ button {
   font-size: var(--text-meta);
 }
 
+/* v1.2.3: what a row is (a command, a chat, a note), as a small slanted tag. */
+.palette-kind {
+  display: inline-block;
+  min-width: 4.5ch;
+  margin-right: var(--space-3);
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--rule-strong);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-label);
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.palette-kind[data-kind="command"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.palette-hit kbd.palette-hit-meta {
+  align-self: center;
+  font-family: var(--font-mono);
+}
+
+/* The cheat sheet (F1 or Ctrl+/): groups side by side, keys right-aligned. */
+.shortcut-sheet {
+  width: min(880px, calc(100vw - 2 * var(--space-6)));
+  max-height: 80vh;
+}
+
+.shortcut-sheet-head {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.shortcut-sheet-head h2 {
+  margin: 0;
+}
+
+.shortcut-sheet-close {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: var(--border-hairline) solid var(--rule-strong);
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.shortcut-sheet-close:hover,
+.shortcut-sheet-close:focus-visible {
+  border-color: var(--accent);
+  color: var(--ink-strong);
+}
+
+.shortcut-sheet-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-5);
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.shortcut-group-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.shortcut-group dl {
+  margin: 0;
+}
+
+.shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.shortcut-row dt {
+  font-size: var(--text-small);
+  color: var(--ink-body);
+}
+
+.shortcut-row dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.shortcut-row kbd {
+  padding: 0 var(--space-1);
+  border: var(--border-hairline) solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--ink-strong);
+}
+
+.shortcut-or {
+  font-size: var(--text-meta);
+  color: var(--ink-muted);
+}
+
 @media (max-width: 960px) {
   .history {
     width: 240px;
@@ -3009,6 +3352,12 @@ button {
   font-size: var(--text-meta);
   line-height: 1.4;
   transform: skewX(var(--slant));
+  /*
+   * The slant pushes the bottom corner left of the box by half the badge's
+   * height times tan(slant). The gutter clips its overflow, so start the
+   * badge that far in; the corner then lines up with the model name.
+   */
+  margin-left: calc(tan(var(--slant)) * -1 * (0.7em + var(--border-hairline)));
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--ink-muted);

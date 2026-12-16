@@ -106,6 +106,11 @@ pub async fn ollama_status(core: State<'_, Core>) -> Result<OllamaStatus, ApiErr
 }
 
 #[tauri::command]
+pub async fn load_model(core: State<'_, Core>, model: String) -> Result<(), ApiError> {
+    core.api()?.load_model(&model).await
+}
+
+#[tauri::command]
 pub fn conversations(core: State<'_, Core>, query: String) -> Result<Vec<Conversation>, ApiError> {
     core.api()?.conversations(&query)
 }

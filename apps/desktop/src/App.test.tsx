@@ -15,7 +15,7 @@ describe("app shell", () => {
     expect(items.map((b) => b.textContent)).toEqual(["HomeCtrl H", "ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
     expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Chat/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Kelume 1.2.2")).toBeInTheDocument();
+    expect(screen.getByText("Kelume 1.2.3")).toBeInTheDocument();
   });
 
   it("switches sections by click and by Ctrl+digit, focusing the heading from the keyboard", async () => {
@@ -125,8 +125,8 @@ describe("app shell", () => {
     await user.keyboard("{Control>},{/Control}");
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toHaveFocus();
 
-    await user.click(screen.getByRole("button", { name: "Search notes" }));
-    expect(await screen.findByRole("combobox", { name: "Search notes" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Search notes and commands" }));
+    expect(await screen.findByRole("combobox", { name: "Search notes and commands" })).toBeInTheDocument();
   });
 
   it("explains a failed theme save and keeps the previous choice", async () => {

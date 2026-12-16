@@ -2,6 +2,8 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { api, toUiError, type Folder, type NoteSummary, type SearchHit } from "../api/client";
 import { shortDate } from "../chat/format";
+import { rankByName } from "../lib/match";
+import type { Command } from "../shell/commands";
 
 interface Props {
   onOpen: (note: NoteSummary) => void;
@@ -13,7 +15,16 @@ interface Props {
    */
   mode?: "open" | "attach";
   skip?: readonly string[];
+  /**
+   * Open mode only (v1.2.3): commands listed above the notes. All of them
+   * while the box is empty, the best few once something is typed.
+   */
+  commands?: readonly Command[];
+  onRun?: (command: Command) => void;
 }
+
+/** Commands shown under a typed query, above the notes. */
+const MAX_COMMANDS = 5;
 
 /** Recent notes listed in attach mode before anything is typed. */
 const RECENT_NOTES = 8;
@@ -22,13 +33,14 @@ const RECENT_NOTES = 8;
 const SEARCH_DELAY_MS = 120;
 
 /**
- * Ctrl+K: full-text search over every note, from anywhere in Kelume. Every
- * word typed must appear (as a word or the start of one); titles count more
- * than text. Arrow keys move, Enter opens, Escape closes.
+ * Ctrl+K: every command, and full-text search over every note, from
+ * anywhere in Kelume. Every word typed must appear (as a word or the start
+ * of one); titles count more than text. Arrow keys move, Enter opens or
+ * runs, Escape closes.
  */
-export function SearchPalette({ onOpen, onClose, mode = "open", skip = [] }: Props) {
+export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], commands = [], onRun }: Props) {
   const attach = mode === "attach";
-  const title = attach ? "Attach a note" : "Search notes";
+  const title = attach ? "Attach a note" : "Search notes and commands";
   const verb = attach ? "attaches" : "opens";
   const ref = useRef<HTMLDialogElement>(null);
   const listId = useId();
@@ -87,6 +99,13 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [] }: Pro
   // Results stay hidden while the box is empty, except recent notes when attaching.
   const found = query.trim() ? hits : recent;
   const shown = found?.filter((h) => !skip.includes(h.note.id)).slice(0, query.trim() ? undefined : RECENT_NOTES) ?? null;
+  const typed = query.trim();
+  const commandRows = attach ? [] : typed ? rankByName(commands, typed, commandNames).slice(0, MAX_COMMANDS) : commands;
+  const rows: Row[] = [
+    ...commandRows.map((command) => ({ kind: "command" as const, command })),
+    ...(shown ?? []).map((hit) => ({ kind: "note" as const, hit })),
+  ];
+  const current = rows.length ? Math.min(active, rows.length - 1) : 0;
   const words = query.split(/\s+/).filter(Boolean);
   const folderName = (id: string | null) => folders.find((f) => f.id === id)?.name;
 
@@ -96,19 +115,23 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [] }: Pro
       onClose();
       return;
     }
-    const hits = shown;
-    if (!hits?.length) return;
+    if (!rows.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((i) => (i + 1) % hits.length);
+      setActive((current + 1) % rows.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => (i - 1 + hits.length) % hits.length);
+      setActive((current - 1 + rows.length) % rows.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const hit = hits[active];
-      if (hit) onOpen(hit.note);
+      const row = rows[current];
+      if (row) choose(row);
     }
+  }
+
+  function choose(row: Row) {
+    if (row.kind === "command") onRun?.(row.command);
+    else onOpen(row.hit.note);
   }
 
   const optionId = (i: number) => `${listId}-${String(i)}`;
@@ -134,14 +157,15 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [] }: Pro
           type="search"
           role="combobox"
           aria-label={title}
-          aria-expanded={Boolean(shown?.length)}
+          aria-expanded={rows.length > 0}
           aria-controls={listId}
-          aria-activedescendant={shown?.length ? optionId(active) : undefined}
-          placeholder="Words from a title or text"
+          aria-activedescendant={rows.length ? optionId(current) : undefined}
+          placeholder={attach ? "Words from a title or text" : "Words from a note, or a command"}
           autoFocus
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
+            setActive(0);
           }}
           onKeyDown={onKey}
         />
@@ -151,41 +175,78 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [] }: Pro
           {error}
         </p>
       )}
-      <ul id={listId} className="palette-results" role="listbox" aria-label="Matching notes">
-        {shown?.map((hit, i) => (
+      <ul
+        id={listId}
+        className="palette-results"
+        role="listbox"
+        aria-label={attach ? "Matching notes" : "Commands and matching notes"}
+      >
+        {commandRows.map((command, i) => (
           <li
-            key={hit.note.id}
+            key={`command-${command.id}`}
             id={optionId(i)}
             role="option"
-            aria-selected={i === active}
-            className="palette-hit"
+            aria-selected={i === current}
+            className="palette-hit palette-command"
             onMouseEnter={() => {
               setActive(i);
             }}
             onClick={() => {
-              onOpen(hit.note);
+              onRun?.(command);
             }}
           >
             <span className="palette-hit-title">
-              <Highlight text={hit.note.title} words={words} />
-            </span>
-            <span className="palette-hit-meta mono">
-              {folderName(hit.note.folderId) ?? "No folder"} · {shortDate(hit.note.updatedAt)}
-            </span>
-            {hit.snippet && (
-              <span className="palette-hit-snippet">
-                <Highlight text={hit.snippet} words={words} />
+              <span className="palette-kind mono" data-kind="command">
+                Do
               </span>
-            )}
+              {command.label}
+            </span>
+            {command.shortcut && <kbd className="palette-hit-meta mono">{command.shortcut}</kbd>}
           </li>
         ))}
+        {shown?.map((hit, n) => {
+          const i = commandRows.length + n;
+          return (
+            <li
+              key={hit.note.id}
+              id={optionId(i)}
+              role="option"
+              aria-selected={i === current}
+              className="palette-hit"
+              onMouseEnter={() => {
+                setActive(i);
+              }}
+              onClick={() => {
+                onOpen(hit.note);
+              }}
+            >
+              <span className="palette-hit-title">
+                <Highlight text={hit.note.title} words={words} />
+              </span>
+              <span className="palette-hit-meta mono">
+                {folderName(hit.note.folderId) ?? "No folder"} · {shortDate(hit.note.updatedAt)}
+              </span>
+              {hit.snippet && (
+                <span className="palette-hit-snippet">
+                  <Highlight text={hit.snippet} words={words} />
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <p className="palette-foot mono hint" aria-live="polite">
         {shown === null
-          ? `Type to search every note · Enter ${verb} · Esc closes`
+          ? attach
+            ? `Type to search every note · Enter ${verb} · Esc closes`
+            : typed
+              ? "Searching notes…"
+              : "Every command · type to search notes too · F1 lists shortcuts"
           : shown.length === 0
             ? query.trim()
-              ? `No note contains every word of “${query.trim()}”.`
+              ? commandRows.length
+                ? `${String(commandRows.length)} ${commandRows.length === 1 ? "command" : "commands"} · no note contains every word`
+                : `No command or note matches “${query.trim()}”.`
               : "No notes to attach yet. Write one in Notes first."
             : query.trim()
               ? `${String(shown.length)} ${shown.length === 1 ? "note" : "notes"} · ↑↓ to move · Enter ${verb}`
@@ -193,6 +254,12 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [] }: Pro
       </p>
     </dialog>
   );
+}
+
+type Row = { kind: "command"; command: Command } | { kind: "note"; hit: SearchHit };
+
+function commandNames(command: Command): string[] {
+  return [command.label, ...(command.keywords ?? [])];
 }
 
 /** Marks the start of each word that begins with a searched word. */
@@ -203,10 +270,6 @@ function Highlight({ text, words }: { text: string; words: string[] }) {
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${escaped.join("|")})`, "giu");
   const parts = text.split(pattern);
   return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? <mark key={i}>{part}</mark> : <Fragment key={i}>{part}</Fragment>,
-      )}
-    </>
+    <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : <Fragment key={i}>{part}</Fragment>))}</>
   );
 }
