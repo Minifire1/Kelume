@@ -57,3 +57,70 @@ export function greeting(now: Date = new Date()): string {
   if (hour < 18) return "Good afternoon.";
   return "Good evening.";
 }
+
+/** Midnight, `daysAgo` days before `now`, on this PC. */
+export function startOfDay(now: Date, daysAgo: number): Date {
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  day.setDate(day.getDate() - daysAgo);
+  return day;
+}
+
+/** One day of "This week" on Home (v1.2.3). */
+export interface DayBucket {
+  /** Midnight at the start of the day, on this PC. */
+  day: Date;
+  local: number;
+  cloud: number;
+  /** Chats started this day. */
+  chats: number;
+  /** Notes written this day (not counting ones now in the trash). */
+  notes: number;
+}
+
+/** How many days "This week" shows, today last. */
+export const WEEK_DAYS = 7;
+
+/**
+ * Counts the last seven days, today last: replies (split local and cloud),
+ * chats started and notes written. Times that fail to parse or fall outside
+ * the week are ignored.
+ */
+export function weekBuckets(
+  replies: readonly ReplyTime[],
+  chatTimes: readonly string[],
+  noteTimes: readonly string[],
+  now: Date = new Date(),
+): DayBucket[] {
+  const days: DayBucket[] = Array.from({ length: WEEK_DAYS }, (_, i) => ({
+    day: startOfDay(now, WEEK_DAYS - 1 - i),
+    local: 0,
+    cloud: 0,
+    chats: 0,
+    notes: 0,
+  }));
+  const first = days[0]?.day;
+  const indexOf = (iso: string): number => {
+    const at = new Date(iso);
+    if (!first || Number.isNaN(at.getTime()) || at < first || at > now) return -1;
+    // Calendar days, not 24-hour blocks, so a clock change cannot shift a reply.
+    let i = days.length - 1;
+    while (i > 0 && at < (days[i]?.day ?? at)) i -= 1;
+    return i;
+  };
+  for (const reply of replies) {
+    const day = days[indexOf(reply.at)];
+    if (!day) continue;
+    if (reply.cloud) day.cloud += 1;
+    else day.local += 1;
+  }
+  for (const iso of chatTimes) {
+    const day = days[indexOf(iso)];
+    if (day) day.chats += 1;
+  }
+  for (const iso of noteTimes) {
+    const day = days[indexOf(iso)];
+    if (day) day.notes += 1;
+  }
+  return days;
+}

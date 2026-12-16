@@ -319,10 +319,11 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (welcoming) return;
-      // F1 too: on many layouts (Italian, German) "/" needs Shift.
+      // F1 too: on many layouts (Italian, German) "/" needs Shift. The key
+      // code is not used: on an Italian keyboard that key is "-" (zoom out).
       const sheet =
         (event.key === "F1" && !event.ctrlKey && !event.altKey && !event.metaKey) ||
-        (event.ctrlKey && !event.altKey && !event.metaKey && (event.key === "/" || event.code === "Slash"));
+        (event.ctrlKey && !event.altKey && !event.metaKey && event.key === "/");
       if (!sheet && (!event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)) return;
       const key = event.key.toLowerCase();
       const opens = sheet ? "shortcuts" : key === "k" ? "palette" : key === "o" ? "switcher" : null;
@@ -427,6 +428,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onSearch={() => {
                 setOverlay("palette");
               }}
+              onRefreshOllama={refreshOllama}
             />
           ) : section === "notes" ? (
             <NotesSection
