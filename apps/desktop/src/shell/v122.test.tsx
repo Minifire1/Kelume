@@ -30,6 +30,7 @@ describe("the model name in the top bar", () => {
     message: null,
     models: [{ name: "gemma4:e4b" }, { name: "qwen4:8b" }] as never,
     loadedModels: ["qwen4:8b"],
+    unloadTimes: [],
   };
   it("shows the model writing, else the one loaded, else the last used, else the first installed", () => {
     expect(shownModel(status, "qwen4:8b", "gemma4:e4b")).toBe("qwen4:8b");

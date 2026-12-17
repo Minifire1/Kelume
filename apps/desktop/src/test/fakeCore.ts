@@ -44,7 +44,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 14,
-  appVersion: "1.2.4",
+  appVersion: "1.2.5",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
@@ -58,6 +58,7 @@ export function readyStatus(models: string[] = ["qwen3:8b", "llama3.2:3b"]): Oll
     version: "0.13.0",
     models: models.map((name) => ({ name, sizeBytes: 5_200_000_000, parameterSize: "8.2B", quantization: "Q4_K_M" })),
     loadedModels: models.slice(0, 1),
+    unloadTimes: [],
     message: null,
   };
 }
@@ -68,6 +69,7 @@ export const UNREACHABLE: OllamaStatus = {
   version: null,
   models: [],
   loadedModels: [],
+  unloadTimes: [],
   message: "Ollama is not running at http://127.0.0.1:11434. Start Ollama (it runs in the Windows tray).",
 };
 
@@ -196,6 +198,7 @@ export function fakeCore(options: Options = {}) {
   let welcomeDone = options.welcomeDone ?? true;
   let replyLength: ReplyLength = "normal";
   let updateCheck = options.updateCheck ?? true;
+  let closeToTray = false;
   let lastSeenVersion = options.lastSeenVersion === undefined ? INFO.appVersion : options.lastSeenVersion;
   let latestRelease = options.latestRelease === undefined ? INFO.appVersion : options.latestRelease;
   /** The last check, as crates/api keeps it in memory, and how many requests GitHub got. */
@@ -437,6 +440,7 @@ export function fakeCore(options: Options = {}) {
     welcomeDone,
     replyLength,
     updateCheck,
+    closeToTray,
     lastSeenVersion,
     showWhatsNew: welcomeDone && (lastSeenVersion === null || compareVersions(INFO.appVersion, lastSeenVersion) > 0),
   });
@@ -688,6 +692,17 @@ export function fakeCore(options: Options = {}) {
         if (!status.loadedModels.includes(model)) status = { ...status, loadedModels: [...status.loadedModels, model] };
         return null;
       }
+      case "unload_model": {
+        const model = String(args.model);
+        if (status.state !== "ready") fail("ollama", status.message ?? "Ollama is not running.");
+        if (!status.models.some((m) => m.name === model)) fail("not_found", `Ollama has no model called ${model}.`);
+        status = { ...status, loadedModels: status.loadedModels.filter((name) => name !== model) };
+        return null;
+      }
+      case "set_close_to_tray":
+        closeToTray = Boolean(args.enabled);
+        record("settings.write", "window.close_to_tray", "allow", "ordinary");
+        return prefs();
       case "finish_welcome":
         if (!welcomeDone) record("settings.write", "app.welcome_done", "allow", "ordinary");
         welcomeDone = true;

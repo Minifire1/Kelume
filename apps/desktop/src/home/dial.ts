@@ -43,6 +43,48 @@ export function hourBuckets(replies: readonly ReplyTime[], now: Date = new Date(
   return buckets;
 }
 
+/** Today's replies on Home's "Today" callout (v1.2.5). */
+export interface TodaySpan {
+  count: number;
+  /** The first and last reply today, or null when there were none. */
+  first: Date | null;
+  last: Date | null;
+}
+
+/**
+ * How many replies were written today and when the first and last came.
+ * Real clock times, not a duration: v1.2.4 showed the number of hours of the
+ * day that had a reply ("1 active hour"), which read like time spent.
+ */
+export function todaySpan(replies: readonly ReplyTime[], now: Date = new Date()): TodaySpan {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  let count = 0;
+  let first: Date | null = null;
+  let last: Date | null = null;
+  for (const reply of replies) {
+    const at = new Date(reply.at);
+    if (Number.isNaN(at.getTime()) || at < midnight || at > now) continue;
+    count += 1;
+    if (!first || at < first) first = at;
+    if (!last || at > last) last = at;
+  }
+  return { count, first, last };
+}
+
+/** A clock time on this PC, 24-hour: "09:05". */
+export function clockTime(at: Date): string {
+  return at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+/** The line under the reply count: "at 17:55", or "17:55 to 18:40" once there are several. */
+export function spanLine(span: TodaySpan): string {
+  if (!span.first || !span.last) return "";
+  const first = clockTime(span.first);
+  const last = clockTime(span.last);
+  return span.count === 1 || first === last ? `at ${first}` : `${first} to ${last}`;
+}
+
 /** Start of today on this PC, as the ISO time `reply_times` expects. */
 export function startOfToday(now: Date = new Date()): string {
   const midnight = new Date(now);

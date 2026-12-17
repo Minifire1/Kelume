@@ -98,6 +98,11 @@ pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
     if window.label() != MAIN || !matches!(event, WindowEvent::CloseRequested { .. }) {
         return;
     }
+    // Hidden in the tray (v1.2.5 close to tray): the place was saved when
+    // it was hidden, and a hidden window's place is not one to come back to.
+    if !window.is_visible().unwrap_or(true) {
+        return;
+    }
     let Ok(api) = window.state::<Core>().inner().api() else {
         return;
     };

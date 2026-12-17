@@ -24,6 +24,7 @@ import { SectionFrame } from "./SectionFrame";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { SoundSettings } from "./SoundSettings";
 import { ViewSettings } from "./ViewSettings";
+import { WindowSettings } from "./WindowSettings";
 import { UpdateSettings } from "../updates/UpdateSettings";
 import type { UpdateCheck } from "../updates/useUpdates";
 
@@ -137,6 +138,8 @@ export function SettingsSection({
         <SoundSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
         <AdvancedSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
       </div>
+
+      <WindowSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
 
       <ReplyLengthSettings prefs={prefs} onPreferencesSaved={onPreferencesSaved} />
 

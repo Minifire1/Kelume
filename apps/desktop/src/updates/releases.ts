@@ -14,6 +14,15 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.2.5",
+    summary: "A clearer Today on Home, the right model name, Unload, and an option to close to the tray.",
+    notes: `- **Close to tray.** Turn on **Settings › Window › Close to tray** and the close button hides Kelume next to the Windows clock instead of quitting. Click the icon to bring it back; **Quit Kelume** in its menu still quits. Off unless you turn it on.
+- **Unload.** A model in memory on Home's **Models on this PC** now has an **Unload** button that frees its memory straight away.
+- **Always up to date.** Kelume now looks at Ollama again the moment it unloads a model by itself, so "in memory", the dial and the top bar no longer go stale.
+- **Fixed:** Home's **Today** said "1 active hour" after a single reply, which read like time spent. It now gives the number of replies and when they came, for example "3 replies" with "09:05 to 18:00" under it.
+- **Fixed:** the model name under the light on Home showed the first model in Ollama's list (for example gemma) while another was in use. It now shows the same model as the top bar: the one writing, else the one you used last.`,
+  },
+  {
     version: "1.2.4",
     summary: "A Kelume icon in the notification area, and lighter lights when nothing is happening.",
     notes: `- **Notification-area icon.** Kelume now has an icon next to the Windows clock. Click it to bring Kelume back; right-click for **New chat**, **New note**, **Hide or Show Kelume** and **Quit Kelume**.
