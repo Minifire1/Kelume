@@ -121,6 +121,9 @@ fn toggle<R: Runtime>(app: &AppHandle<R>) {
     let visible = window.is_visible().unwrap_or(true);
     let minimized = window.is_minimized().unwrap_or(false);
     if visible && !minimized {
+        // The webview too: hiding only the window leaves WebView2 thinking it
+        // is on screen, so the page would keep drawing in the tray.
+        let _ = AsRef::<tauri::Webview<R>>::as_ref(&window).hide();
         if let Err(err) = window.hide() {
             tracing::warn!(error = %err, "could not hide the main window");
         }
@@ -139,6 +142,7 @@ pub fn show<R: Runtime>(app: &AppHandle<R>) {
     if let Err(err) = window.show() {
         tracing::warn!(error = %err, "could not show the main window");
     }
+    let _ = AsRef::<tauri::Webview<R>>::as_ref(&window).show();
     let _ = window.set_focus();
     set_toggle_label(app, true);
 }
