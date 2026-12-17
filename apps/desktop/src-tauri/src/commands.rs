@@ -448,3 +448,10 @@ fn forward(channel: Channel<ChatEvent>) -> impl FnMut(ChatEvent) + Send {
         let _ = channel.send(event);
     }
 }
+
+/// Opens the channel the notification-area menu sends New chat and New note
+/// through (v1.2.4). Calling it again, after a reload, replaces the old one.
+#[tauri::command]
+pub fn watch_tray(inbox: State<'_, crate::TrayInbox>, on_action: Channel<crate::TrayAction>) {
+    inbox.subscribe(on_action);
+}

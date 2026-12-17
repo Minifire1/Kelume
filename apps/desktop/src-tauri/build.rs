@@ -71,6 +71,7 @@ const COMMANDS: &[&str] = &[
     "check_for_update",
     "open_release_page",
     "finish_whats_new",
+    "watch_tray",
 ];
 
 fn main() {
