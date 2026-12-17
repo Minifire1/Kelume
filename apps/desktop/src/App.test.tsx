@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +6,25 @@ import { App } from "./App";
 import { fakeCore, INFO, UNREACHABLE } from "./test/fakeCore";
 
 describe("app shell", () => {
+  it("opens a new note or a new chat when the notification-area menu asks", async () => {
+    const core = fakeCore();
+    render(<App initialSection="settings" />);
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    await waitFor(() => {
+      expect(core.calls.some((c) => c.cmd === "watch_tray")).toBe(true);
+    });
+
+    act(() => {
+      core.tray("newNote");
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Notes" })).toBeInTheDocument();
+
+    act(() => {
+      core.tray("newChat");
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
+  });
+
   it("opens on Chat with the four sections in the rail", async () => {
     fakeCore();
     render(<App initialSection="chat" />);
@@ -15,7 +34,7 @@ describe("app shell", () => {
     expect(items.map((b) => b.textContent)).toEqual(["HomeCtrl H", "ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
     expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Chat/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Kelume 1.2.3")).toBeInTheDocument();
+    expect(screen.getByText("Kelume 1.2.4")).toBeInTheDocument();
   });
 
   it("switches sections by click and by Ctrl+digit, focusing the heading from the keyboard", async () => {

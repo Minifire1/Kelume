@@ -44,7 +44,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 14,
-  appVersion: "1.2.3",
+  appVersion: "1.2.4",
   schemaVersion: 8,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
@@ -217,6 +217,7 @@ export function fakeCore(options: Options = {}) {
   /** Conversations the user renamed: never titled automatically again. */
   const typedTitles = new Set<string>();
   const calls: { cmd: string; args: Record<string, unknown> }[] = [];
+  let trayChannel: Channel<string> | null = null;
   /** Release pages "opened in the browser" (null: all releases). */
   const openedPages: (string | null)[] = [];
   const held = new Map<string, () => void>();
@@ -712,6 +713,9 @@ export function fakeCore(options: Options = {}) {
         openedPages.push(version);
         return null;
       }
+      case "watch_tray":
+        trayChannel = args.onAction as Channel<string>;
+        return null;
       case "finish_whats_new":
         if (lastSeenVersion !== INFO.appVersion) record("settings.write", "app.last_seen_version", "allow", "ordinary");
         lastSeenVersion = INFO.appVersion;
@@ -1204,6 +1208,10 @@ export function fakeCore(options: Options = {}) {
 
   return {
     calls,
+    /** Picks an item of the notification-area menu. */
+    tray: (action: "newChat" | "newNote") => {
+      trayChannel?.onmessage(action);
+    },
     script: (s: ReplyScript) => scripts.push(s),
     /** The title the model gives the next conversation it names. */
     nameNext: (title: string) => titles.push(title),

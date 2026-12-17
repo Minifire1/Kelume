@@ -74,6 +74,7 @@
     "allow-set-update-check",
     "allow-check-for-update",
     "allow-open-release-page",
-    "allow-finish-whats-new"
+    "allow-finish-whats-new",
+    "allow-watch-tray"
   ]
 }

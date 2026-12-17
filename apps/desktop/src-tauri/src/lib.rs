@@ -6,8 +6,10 @@
 //! so the UI can explain it instead of the app vanishing.
 
 mod commands;
+mod tray;
 mod window;
 
+pub use tray::{TrayAction, TrayInbox};
 pub use window::{apply_zoom, fits_a_screen};
 
 use kelume_api::{Api, ApiError, CloudConfig};
@@ -40,7 +42,7 @@ impl Core {
 
 /// Registers the command handlers. Shared by the real app and the tests.
 pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
-    builder.invoke_handler(tauri::generate_handler![
+    builder.manage(TrayInbox::default()).invoke_handler(tauri::generate_handler![
         commands::app_info,
         commands::preferences,
         commands::set_theme,
@@ -110,6 +112,7 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::check_for_update,
         commands::open_release_page,
         commands::finish_whats_new,
+        commands::watch_tray,
     ])
 }
 
@@ -121,10 +124,14 @@ pub fn run() {
         .manage(core)
         .setup(move |app| {
             window::restore_main(app.handle());
+            tray::install(app.handle());
             tracing::info!(elapsed_ms = started.elapsed().as_millis() as u64, "shell ready");
             Ok(())
         })
-        .on_window_event(window::on_event)
+        .on_window_event(|window, event| {
+            window::on_event(window, event);
+            tray::on_window_event(window, event);
+        })
         .run(context())
         .expect("error while running Kelume");
 }

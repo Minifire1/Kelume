@@ -19,6 +19,10 @@ enum Effect {
 use Effect::*;
 
 const EFFECTS: &[(&str, Effect)] = &[
+    (
+        "watch_tray",
+        Exempt("opens a channel the tray menu sends New chat and New note through; reads and writes nothing"),
+    ),
     ("app_info", Exempt("reads installation facts")),
     ("preferences", Exempt("reads settings")),
     ("set_theme", Audited("settings.write")),

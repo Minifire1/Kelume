@@ -312,6 +312,25 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     setOverlay(null);
   }, []);
 
+  // The notification-area menu's New chat and New note (v1.2.4). Subscribed
+  // once boot is done, so an action picked while loading is delivered then.
+  const trayReady = boot.state === "ready" && !welcoming;
+  useEffect(() => {
+    if (!trayReady) return;
+    api
+      .watchTray((action) => {
+        if (action === "newChat") openChat(null);
+        else {
+          setSection("notes");
+          setFocusHeading(false);
+          setNewNoteRequest((n) => (n ?? 0) + 1);
+        }
+      })
+      .catch(() => {
+        // No tray (or a browser preview): nothing to listen to.
+      });
+  }, [trayReady, openChat]);
+
   const takeNewNote = useCallback(() => {
     setNewNoteRequest(null);
   }, []);

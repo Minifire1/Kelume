@@ -39,7 +39,7 @@
   --radius-control: 2px;
   --radius-none: 0;
 
-  --rail-width: 84px;
+  --rail-width: 5.25rem; /* 84px at the default text size; grows with it so "Settings" always fits */
   --topbar-height: 60px; /* the rail's mark cell has the same height, so the rulers line up */
   --statusbar-height: 30px;
   --content-max: 720px;

@@ -53,7 +53,8 @@ let windingDown = false;
 /** An awake model keeps a slow idle movement (v1.2.2): the level the motion rests at instead of 0. */
 let idleOn = false;
 const IDLE_REST = 0.3;
-let skipFrame = false;
+/** At idle rest the motion is slow, so it is drawn at most this often (v1.2.4: was every other frame, 30 a second). */
+const IDLE_FRAME_MS = 50;
 
 function stateOf(host: HTMLElement): { state: ModelState; cloud: boolean } {
   return { state: (host.dataset.state as ModelState | undefined) ?? "ready", cloud: host.dataset.cloud === "true" };
@@ -99,11 +100,9 @@ function drawFrame(dt: number, reduced: boolean): boolean {
 
 function loop(now: number): void {
   rafId = requestAnimationFrame(loop);
-  // The idle movement is slow: drawing every other frame (30 a second) is plenty and saves power.
-  if (windingDown && idleOn && rest < IDLE_REST + 0.05) {
-    skipFrame = !skipFrame;
-    if (skipFrame) return;
-  }
+  // The idle movement is slow: 20 draws a second is plenty and saves power. (A frame is
+  // let through a little early so a 60 Hz screen settles on every third one.)
+  if (windingDown && idleOn && rest < IDLE_REST + 0.05 && now - lastFrame < IDLE_FRAME_MS - 4) return;
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
   lastFrame = now;
   frameNo++;
