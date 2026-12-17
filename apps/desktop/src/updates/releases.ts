@@ -14,6 +14,13 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.2.4",
+    summary: "A Kelume icon in the notification area, and lighter lights when nothing is happening.",
+    notes: `- **Notification-area icon.** Kelume now has an icon next to the Windows clock. Click it to bring Kelume back; right-click for **New chat**, **New note**, **Hide or Show Kelume** and **Quit Kelume**.
+- **Lighter at rest.** The slow idle movement of a loaded model now draws 20 times a second instead of 30, so it uses less power. With no model loaded, nothing is drawn at all.
+- **Fixed:** at the Larger text size the "Settings" label sat tight against the edge of the side rail; the rail now grows with the text.`,
+  },
+  {
     version: "1.2.3",
     summary: "A command palette, a quick switcher, a shortcut list, and a fuller Home.",
     notes: `- **Command palette.** **Ctrl+K** now lists every command (go to a section, new chat, new note, zoom, updates) above the note search. Type a few letters and press Enter.
