@@ -149,7 +149,16 @@ function channel(onEvent: (event: ChatEvent) => void): Channel<ChatEvent> {
   return ch;
 }
 
+/** What the notification-area menu asks for (v1.2.4). */
+export type TrayAction = "newChat" | "newNote";
+
 export const api = {
+  /** Listens to the notification-area menu's New chat and New note. Returns nothing to stop: it lasts as long as the window. */
+  watchTray: (onAction: (action: TrayAction) => void) => {
+    const ch = new Channel<TrayAction>();
+    ch.onmessage = onAction;
+    return invoke<null>("watch_tray", { onAction: ch });
+  },
   appInfo: () => invoke<AppInfo>("app_info"),
   preferences: () => invoke<Preferences>("preferences"),
   setTheme: (theme: ThemePreference) => recorded(invoke<Preferences>("set_theme", { theme })),
