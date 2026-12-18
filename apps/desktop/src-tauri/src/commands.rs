@@ -349,6 +349,11 @@ pub fn save_note(
 }
 
 #[tauri::command]
+pub fn move_folder(core: State<'_, Core>, folder_id: String, parent_id: Option<String>) -> Result<Folder, ApiError> {
+    core.api()?.move_folder(&folder_id, parent_id.as_deref())
+}
+
+#[tauri::command]
 pub fn move_note(core: State<'_, Core>, note_id: String, folder_id: Option<String>) -> Result<Note, ApiError> {
     core.api()?.move_note(&note_id, folder_id.as_deref())
 }

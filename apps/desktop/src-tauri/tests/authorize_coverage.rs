@@ -91,6 +91,7 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("folders", Exempt("reads the database")),
     ("create_folder", Audited("note.write")),
     ("rename_folder", Audited("note.write")),
+    ("move_folder", Audited("note.write")),
     ("delete_folder", Audited("folder.delete")),
     ("notes", Exempt("reads the database")),
     ("note", Exempt("reads the database")),
@@ -246,6 +247,11 @@ async fn every_sensitive_command_records_a_decision() {
             "rename_folder" => {
                 let folder = api.create_folder(None, "Before").unwrap();
                 api.rename_folder(&folder.id, "After").unwrap();
+            }
+            "move_folder" => {
+                let outer = api.create_folder(None, "Outer").unwrap();
+                let inner = api.create_folder(None, "Inner").unwrap();
+                api.move_folder(&inner.id, Some(&outer.id)).unwrap();
             }
             "create_note" => drop(api.create_note(None, "Made").unwrap()),
             "save_note" => {

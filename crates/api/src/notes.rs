@@ -203,7 +203,9 @@ impl From<NotesError> for ApiError {
         let code = match err {
             NotesError::Store(inner) => return inner.into(),
             NotesError::NotFound | NotesError::FolderNotFound | NotesError::VersionNotFound => ErrorCode::NotFound,
-            NotesError::InTrash | NotesError::NotInTrash | NotesError::FolderTooDeep => ErrorCode::InvalidInput,
+            NotesError::InTrash | NotesError::NotInTrash | NotesError::FolderTooDeep | NotesError::FolderIntoItself => {
+                ErrorCode::InvalidInput
+            }
             NotesError::Conflict(_) => ErrorCode::Conflict,
             NotesError::NotAuthorized => ErrorCode::NotAllowed,
             NotesError::TitleTooLong
@@ -240,6 +242,14 @@ impl Api {
         self.notes.folder(folder_id)?;
         let permit = self.note_write(folder_id)?;
         Ok(self.notes.rename_folder(&permit, folder_id, name)?.into())
+    }
+
+    /// Moves a folder, with everything in it, into `parent_id` (or to the
+    /// top with `None`).
+    pub fn move_folder(&self, folder_id: &str, parent_id: Option<&str>) -> Result<Folder, ApiError> {
+        self.notes.folder(folder_id)?;
+        let permit = self.note_write(folder_id)?;
+        Ok(self.notes.move_folder(&permit, folder_id, parent_id)?.into())
     }
 
     /// Deletes a folder with no notes or folders in it. Recorded in the

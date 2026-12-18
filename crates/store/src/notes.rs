@@ -186,6 +186,13 @@ impl Store {
         Ok(self.conn().execute("UPDATE folders SET name = ?2 WHERE id = ?1", params![id, name])? > 0)
     }
 
+    /// Moves a folder (with everything in it) into another folder, or to the
+    /// top with `None`. The caller checks for loops and depth. Returns false
+    /// if the folder does not exist.
+    pub fn move_folder(&self, id: &str, parent_id: Option<&str>) -> Result<bool> {
+        Ok(self.conn().execute("UPDATE folders SET parent_id = ?2 WHERE id = ?1", params![id, parent_id])? > 0)
+    }
+
     /// Deletes a folder. Notes in the trash that came from it lose their
     /// folder (restoring them puts them outside any folder). Returns false if
     /// it does not exist. A folder that still holds notes or folders is

@@ -14,6 +14,12 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.1",
+    summary: "Folders you can fold and drag, and a sorted, filterable chat list.",
+    notes: `- **Folder tree.** Click a folder's name in Notes to fold it shut or open it. Drag a note or a whole folder onto another folder to move it there, or drop it on empty space to take it out of its folder. **move** beside a folder's name does the same from a list.
+- **Sort and filter chats.** Above the chat list, **Sort and filter** sorts by newest, oldest, title or model, and narrows the list to a date range or one model.`,
+  },
+  {
     version: "1.3.0",
     summary: "Pin, color-mark and tag your chats and notes, and filter by them.",
     notes: `- **Pin.** Open the **⋯** menu at the end of a chat or note and choose **Pin to top**. Pinned items sit in a **Pinned** group at the top of their list, most recently pinned first, even when a note is inside a folder.
