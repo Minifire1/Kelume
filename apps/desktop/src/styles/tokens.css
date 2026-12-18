@@ -106,6 +106,13 @@
   --code-title: #6a4a12;
   --code-type: #2a6464;
   --code-comment: #6b665d;
+  /* Color marks (v1.3.0): small fills, each at least 3:1 on --surface-frame. */
+  --mark-red: #c0392b;
+  --mark-orange: #b5560d;
+  --mark-yellow: #8f6d00;
+  --mark-green: #3b7d3a;
+  --mark-blue: #2f6fb0;
+  --mark-violet: #7c4fb0;
 }
 
 /* Dark: "HUD". Warm black, Ember for local/active/primary, Ice for cloud and cost.
@@ -134,6 +141,12 @@
   --code-title: #f0cf86;
   --code-type: #8fd6c8;
   --code-comment: #988b80;
+  --mark-red: #ff6b6b;
+  --mark-orange: #ff9f43;
+  --mark-yellow: #f2d04f;
+  --mark-green: #6fd08c;
+  --mark-blue: #6fb4ff;
+  --mark-violet: #b79bff;
 }
 
 /*

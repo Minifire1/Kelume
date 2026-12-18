@@ -14,6 +14,17 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.0",
+    summary: "Pin, color-mark and tag your chats and notes, and filter by them.",
+    notes: `- **Pin.** Open the **⋯** menu at the end of a chat or note and choose **Pin to top**. Pinned items sit in a **Pinned** group at the top of their list, most recently pinned first, even when a note is inside a folder.
+- **Color marks.** Pick one of six colors in the same menu. A small colored square shows in the list and in **Ctrl+O**.
+- **Tags.** Type a tag in the menu and press Enter. A chat or note can carry up to 12 tags, and chats and notes share the same tags. Tags show under the title.
+- **Filter.** Once something is tagged or colored, a line under the search box lets you show only one tag or one color. In Notes, a filter shows the matches as one flat list.
+- **Ctrl+O** lists pinned items first and also finds items by tag (type #work).
+- **Settings › Tags** lists every tag with how many chats and notes use it. Rename one (onto another tag's name it joins the two) or delete it; your chats and notes always stay.
+- Renaming stays where it was: the chat's header and the note's title.`,
+  },
+  {
     version: "1.2.5",
     summary: "A clearer Today on Home, the right model name, Unload, and an option to close to the tray.",
     notes: `- **Close to tray.** Turn on **Settings › Window › Close to tray** and the close button hides Kelume next to the Windows clock instead of quitting. Click the icon to bring it back; **Quit Kelume** in its menu still quits. Off unless you turn it on.

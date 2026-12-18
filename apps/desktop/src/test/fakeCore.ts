@@ -26,6 +26,10 @@ import type {
   Grant,
   Conversation,
   Folder,
+  ItemColor,
+  ItemKind,
+  ItemLabels,
+  TagInfo,
   Message,
   MotionPreference,
   MessageAttachment,
@@ -43,9 +47,9 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 14,
+  apiVersion: 19,
   appVersion: "1.2.5",
-  schemaVersion: 8,
+  schemaVersion: 9,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -115,6 +119,8 @@ interface Options {
   /** Notes and folders that exist at startup. */
   notes?: Note[];
   folders?: Folder[];
+  /** Pins, color marks and tags that exist at startup (v1.3.0). */
+  labels?: ItemLabels[];
   /** The chat that was open when Kelume last closed. */
   lastConversation?: string;
   /** Text size and zoom saved from an earlier run. */
@@ -424,6 +430,46 @@ export function fakeCore(options: Options = {}) {
     notes.set(id, next);
     versions.get(id)?.unshift({ id: nextId(), noteId: id, revision: next.revision, title: next.title, body, savedAt: next.updatedAt });
     return { ...next };
+  };
+
+  // ---- Pins, color marks and tags, as crates/api keeps them (v1.3.0) ----
+  const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l }]));
+  const itemExists = (kind: ItemKind, id: string) =>
+    kind === "chat" ? conversations.has(id) : notes.get(id)?.trashedAt === null;
+  const labelsOf = (kind: ItemKind, id: string): ItemLabels =>
+    labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [] };
+  const storeLabels = (next: ItemLabels): ItemLabels => {
+    if (next.pinnedAt === null && next.color === null && next.tags.length === 0) labelMap.delete(`${next.kind}:${next.id}`);
+    else labelMap.set(`${next.kind}:${next.id}`, next);
+    return next;
+  };
+  const labeled = (args: Record<string, unknown>) => {
+    const kind = args.kind as ItemKind;
+    const id = String(args.id);
+    if (!itemExists(kind, id)) fail("not_found", "That item no longer exists.");
+    return labelsOf(kind, id);
+  };
+  const tagName = (typed: string) => {
+    const name = typed.trim().replace(/^#+/, "").split(/\s+/).filter(Boolean).join("-");
+    if (!name) fail("invalid_input", "A tag needs a name.");
+    if (name.length > 32) fail("invalid_input", "A tag can be at most 32 characters long.");
+    if (!/^[\p{L}\p{N}_-]+$/u.test(name)) fail("invalid_input", "A tag can hold letters, digits, - and _ only.");
+    return name;
+  };
+  /** Tags in use, spelled as first typed, with how many items carry each. */
+  const tagList = (): TagInfo[] => {
+    const found = new Map<string, TagInfo>();
+    for (const l of labelMap.values()) {
+      if (!itemExists(l.kind, l.id) && !(l.kind === "note" && notes.has(l.id))) continue;
+      for (const t of l.tags) {
+        const key = t.toLowerCase();
+        const entry = found.get(key) ?? { id: `tag-${key}`, name: t, chats: 0, notes: 0 };
+        if (l.kind === "chat") entry.chats += 1;
+        else if (itemExists("note", l.id)) entry.notes += 1;
+        found.set(key, entry);
+      }
+    }
+    return [...found.values()].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   };
 
   const prefs = () => ({
@@ -1117,6 +1163,49 @@ export function fakeCore(options: Options = {}) {
         record("folder.delete", folder.id, "allow", "ordinary");
         folders.delete(folder.id);
         return null;
+      }
+      case "labels":
+        return [...labelMap.values()].map((l) => ({ ...l }));
+      case "tags":
+        return tagList();
+      case "set_pinned": {
+        const current = labeled(args);
+        const pinned = Boolean(args.pinned);
+        return storeLabels({ ...current, pinnedAt: pinned ? (current.pinnedAt ?? now()) : null });
+      }
+      case "set_color": {
+        const current = labeled(args);
+        return storeLabels({ ...current, color: (args.color as ItemColor | null) ?? null });
+      }
+      case "set_tags": {
+        const current = labeled(args);
+        const names: string[] = [];
+        for (const typed of args.tags as string[]) {
+          const name = tagName(typed);
+          const known = tagList().find((t) => t.name.toLowerCase() === name.toLowerCase())?.name ?? name;
+          if (!names.some((n) => n.toLowerCase() === known.toLowerCase())) names.push(known);
+        }
+        if (names.length > 12) fail("invalid_input", "An item can carry at most 12 tags.");
+        names.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+        return storeLabels({ ...current, tags: names });
+      }
+      case "rename_tag": {
+        const tag = tagList().find((t) => t.id === String(args.tagId)) ?? fail("not_found", "That tag no longer exists.");
+        const name = tagName(String(args.name));
+        const target = tagList().find((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== tag.id)?.name ?? name;
+        for (const l of [...labelMap.values()]) {
+          if (!l.tags.some((t) => t.toLowerCase() === tag.name.toLowerCase())) continue;
+          const tags = [...new Set(l.tags.map((t) => (t.toLowerCase() === tag.name.toLowerCase() ? target : t)))];
+          storeLabels({ ...l, tags: tags.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())) });
+        }
+        return tagList();
+      }
+      case "delete_tag": {
+        const tag = tagList().find((t) => t.id === String(args.tagId)) ?? fail("not_found", "That tag no longer exists.");
+        for (const l of [...labelMap.values()]) {
+          storeLabels({ ...l, tags: l.tags.filter((t) => t.toLowerCase() !== tag.name.toLowerCase()) });
+        }
+        return tagList();
       }
       case "notes":
         return live().map(summary).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

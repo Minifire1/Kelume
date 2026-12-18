@@ -1,4 +1,10 @@
+import { useState } from "react";
+
 import type { Conversation } from "../api/client";
+import { ItemMenu } from "../organize/ItemMenu";
+import { ListFilter } from "../organize/ListFilter";
+import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
+import { ColorMark, TagLine } from "../organize/marks";
 import { shortDate } from "./format";
 
 interface Props {
@@ -13,6 +19,35 @@ interface Props {
 }
 
 export function ConversationList({ conversations, query, onQuery, selectedId, onSelect, onNew, busyIds }: Props) {
+  const labels = useLabels();
+  const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
+  const { pinned, rest } = organize(conversations, "chat", labels.get, filter);
+  const shown = [...pinned, ...rest];
+  const row = (c: Conversation) => (
+    <li key={c.id} className="item-row">
+      <button
+        type="button"
+        className="conversation-item"
+        aria-current={c.id === selectedId ? "true" : undefined}
+        onClick={() => {
+          onSelect(c.id);
+        }}
+      >
+        <span className="conversation-text">
+          <span className="conversation-title" id={`title-chat-${c.id}`}>
+            <ColorMark labels={labels.get("chat", c.id)} />
+            {c.title}
+          </span>
+          <TagLine labels={labels.get("chat", c.id)} />
+        </span>
+        <span className="conversation-meta mono">
+          {busyIds.has(c.id) ? <span className="busy-dot" aria-label="writing" /> : null}
+          {shortDate(c.updatedAt)}
+        </span>
+      </button>
+      <ItemMenu kind="chat" id={c.id} title={c.title} titleId={`title-chat-${c.id}`} />
+    </li>
+  );
   return (
     <div className="conversations">
       <div className="conversations-tools">
@@ -39,31 +74,37 @@ export function ConversationList({ conversations, query, onQuery, selectedId, on
           </span>
         </button>
       </div>
-      {conversations.length === 0 ? (
+      <ListFilter
+        kind="chat"
+        filter={filter}
+        onChange={setFilter}
+        ids={conversations.map((c) => c.id)}
+      />
+      {shown.length === 0 ? (
         <p className="conversations-empty hint">
-          {query.trim() ? `No titles contain “${query.trim()}”.` : "Conversations you start appear here."}
+          {isFiltering(filter)
+            ? "No conversation matches this filter."
+            : query.trim()
+              ? `No titles contain “${query.trim()}”.`
+              : "Conversations you start appear here."}
         </p>
       ) : (
-        <ul className="conversation-list" aria-label="Conversations">
-          {conversations.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                className="conversation-item"
-                aria-current={c.id === selectedId ? "true" : undefined}
-                onClick={() => {
-                  onSelect(c.id);
-                }}
-              >
-                <span className="conversation-title">{c.title}</span>
-                <span className="conversation-meta mono">
-                  {busyIds.has(c.id) ? <span className="busy-dot" aria-label="writing" /> : null}
-                  {shortDate(c.updatedAt)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="conversation-groups">
+          {pinned.length > 0 && (
+            <>
+              <h2 className="list-group-label label">Pinned</h2>
+              <ul className="conversation-list pinned-list" aria-label="Pinned conversations">
+                {pinned.map(row)}
+              </ul>
+              {rest.length > 0 && <h2 className="list-group-label label">Conversations</h2>}
+            </>
+          )}
+          {rest.length > 0 && (
+            <ul className="conversation-list" aria-label="Conversations">
+              {rest.map(row)}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

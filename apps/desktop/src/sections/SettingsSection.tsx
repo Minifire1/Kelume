@@ -13,6 +13,7 @@ import {
 } from "../api/client";
 import { fileSize } from "../chat/format";
 import { NotesSettings } from "../notes/NotesSettings";
+import { TagSettings } from "../organize/TagSettings";
 import { AuditLog } from "../permissions/AuditLog";
 import { PermissionsSettings } from "../permissions/PermissionsSettings";
 import type { CloudCheck } from "../shell/cloud";
@@ -148,6 +149,8 @@ export function SettingsSection({
       <CloudSettings cloud={cloud} />
 
       <NotesSettings />
+
+      <TagSettings />
 
       <PermissionsSettings />
 
