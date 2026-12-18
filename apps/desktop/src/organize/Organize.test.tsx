@@ -144,6 +144,8 @@ describe("Settings › Tags", () => {
     expect(tags.getByText(/2 notes/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Delete tag later" }));
+    expect(core.calls.some((c) => c.cmd === "delete_tag")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Delete tag" }));
     await waitFor(() => {
       expect(screen.queryByText("#later")).not.toBeInTheDocument();
     });

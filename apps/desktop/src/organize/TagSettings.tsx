@@ -10,6 +10,7 @@ import { useLabels } from "./labels";
 export function TagSettings() {
   const labels = useLabels();
   const [editing, setEditing] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [name, setName] = useState("");
 
   return (
@@ -59,6 +60,32 @@ export function TagSettings() {
                     Cancel
                   </button>
                 </form>
+              ) : confirming === t.id ? (
+                <>
+                  <span>
+                    Take <span className="tag-name">#{t.name}</span> off {t.chats + t.notes}{" "}
+                    {t.chats + t.notes === 1 ? "item" : "items"}? They stay; only the tag goes.
+                  </span>
+                  <button
+                    type="button"
+                    className="button button-danger"
+                    onClick={() => {
+                      setConfirming(null);
+                      void labels.deleteTag(t.id);
+                    }}
+                  >
+                    Delete tag
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    onClick={() => {
+                      setConfirming(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </>
               ) : (
                 <>
                   <span className="tag-name">#{t.name}</span>
@@ -80,7 +107,9 @@ export function TagSettings() {
                     type="button"
                     className="link-button"
                     aria-label={`Delete tag ${t.name}`}
-                    onClick={() => void labels.deleteTag(t.id)}
+                    onClick={() => {
+                      setConfirming(t.id);
+                    }}
                   >
                     delete
                   </button>
