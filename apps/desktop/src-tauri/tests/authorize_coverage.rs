@@ -135,6 +135,13 @@ const EFFECTS: &[(&str, Effect)] = &[
         ),
     ),
     ("finish_whats_new", Audited("settings.write")),
+    ("labels", Exempt("reads the database")),
+    ("tags", Exempt("reads the database")),
+    ("set_pinned", Exempt("changes a pin in the database only, like a title change")),
+    ("set_color", Exempt("changes a color mark in the database only, like a title change")),
+    ("set_tags", Exempt("changes an item's tags in the database only, like a title change")),
+    ("rename_tag", Exempt("changes a tag's name in the database only; no chat or note is changed or removed")),
+    ("delete_tag", Exempt("takes a label off items in the database; no chat or note is changed or removed")),
 ];
 
 /// The command names declared in build.rs.

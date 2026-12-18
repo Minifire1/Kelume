@@ -3,9 +3,10 @@
 
 use kelume_api::{
     ApiError, AppInfo, ApprovalAnswer, AuditChain, AuditExport, AuditFilter, AuditPage, Behaviours, ChatEvent,
-    CloudStatus, CloudUsage, Conversation, CustomColors, DataExport, Diagnostics, Folder, Grant, KeyCheck, Message,
-    MotionPreference, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, OllamaStatus, Preferences,
-    ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TextSize, ThemePreference, UpdateStatus,
+    CloudStatus, CloudUsage, Conversation, CustomColors, DataExport, Diagnostics, Folder, Grant, ItemColor, ItemKind,
+    ItemLabels, KeyCheck, Message, MotionPreference, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport,
+    OllamaStatus, Preferences, ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TagInfo,
+    TextSize, ThemePreference, UpdateStatus,
 };
 use tauri::State;
 use tauri::ipc::Channel;
@@ -464,4 +465,44 @@ fn forward(channel: Channel<ChatEvent>) -> impl FnMut(ChatEvent) + Send {
 #[tauri::command]
 pub fn watch_tray(inbox: State<'_, crate::TrayInbox>, on_action: Channel<crate::TrayAction>) {
     inbox.subscribe(on_action);
+}
+
+#[tauri::command]
+pub fn labels(core: State<'_, Core>) -> Result<Vec<ItemLabels>, ApiError> {
+    core.api()?.labels()
+}
+
+#[tauri::command]
+pub fn set_pinned(core: State<'_, Core>, kind: ItemKind, id: String, pinned: bool) -> Result<ItemLabels, ApiError> {
+    core.api()?.set_pinned(kind, &id, pinned)
+}
+
+#[tauri::command]
+pub fn set_color(
+    core: State<'_, Core>,
+    kind: ItemKind,
+    id: String,
+    color: Option<ItemColor>,
+) -> Result<ItemLabels, ApiError> {
+    core.api()?.set_color(kind, &id, color)
+}
+
+#[tauri::command]
+pub fn set_tags(core: State<'_, Core>, kind: ItemKind, id: String, tags: Vec<String>) -> Result<ItemLabels, ApiError> {
+    core.api()?.set_tags(kind, &id, &tags)
+}
+
+#[tauri::command]
+pub fn tags(core: State<'_, Core>) -> Result<Vec<TagInfo>, ApiError> {
+    core.api()?.tags()
+}
+
+#[tauri::command]
+pub fn rename_tag(core: State<'_, Core>, tag_id: String, name: String) -> Result<Vec<TagInfo>, ApiError> {
+    core.api()?.rename_tag(&tag_id, &name)
+}
+
+#[tauri::command]
+pub fn delete_tag(core: State<'_, Core>, tag_id: String) -> Result<Vec<TagInfo>, ApiError> {
+    core.api()?.delete_tag(&tag_id)
 }

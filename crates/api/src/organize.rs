@@ -1,0 +1,249 @@
+//! Organize commands (v1.3.0): pin, color-mark and tag chats and notes.
+//!
+//! Labels are kept apart from conversations and notes, so none of the chat
+//! or note commands change: the UI loads every label once with
+//! [`Api::labels`] and keeps it up to date from what each change returns.
+//! Nothing here sends or deletes content, so nothing asks for approval.
+
+use kelume_security::iso_utc;
+use kelume_store::{ItemKind as StoreKind, LabelRow, TagRow};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{Api, ApiError, ErrorCode};
+
+/// The most tags one item can carry.
+pub const MAX_TAGS_PER_ITEM: usize = 12;
+/// The longest tag name, in characters.
+pub const MAX_TAG_CHARS: usize = 32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ItemKind {
+    Chat,
+    Note,
+}
+
+impl From<ItemKind> for StoreKind {
+    fn from(kind: ItemKind) -> Self {
+        match kind {
+            ItemKind::Chat => Self::Chat,
+            ItemKind::Note => Self::Note,
+        }
+    }
+}
+
+impl From<StoreKind> for ItemKind {
+    fn from(kind: StoreKind) -> Self {
+        match kind {
+            StoreKind::Chat => Self::Chat,
+            StoreKind::Note => Self::Note,
+        }
+    }
+}
+
+/// The six color marks. The UI picks the shade for the theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ItemColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+}
+
+impl ItemColor {
+    const ALL: [Self; 6] = [Self::Red, Self::Orange, Self::Yellow, Self::Green, Self::Blue, Self::Violet];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Blue => "blue",
+            Self::Violet => "violet",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.as_str() == value)
+    }
+}
+
+/// A chat's or note's pin, color mark and tags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ItemLabels {
+    pub kind: ItemKind,
+    pub id: String,
+    /// When it was pinned; null if it is not.
+    pub pinned_at: Option<String>,
+    pub color: Option<ItemColor>,
+    /// Tag names, in alphabetical order.
+    pub tags: Vec<String>,
+}
+
+impl ItemLabels {
+    fn from_row(kind: StoreKind, id: String, row: LabelRow) -> Self {
+        Self {
+            kind: kind.into(),
+            id,
+            pinned_at: row.pinned_at_ms.map(iso_utc),
+            color: row.color.as_deref().and_then(ItemColor::parse),
+            tags: row.tags,
+        }
+    }
+}
+
+/// A tag, with how many chats and notes (not in the trash) carry it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TagInfo {
+    pub id: String,
+    pub name: String,
+    pub chats: u32,
+    pub notes: u32,
+}
+
+impl From<TagRow> for TagInfo {
+    fn from(t: TagRow) -> Self {
+        Self { id: t.id, name: t.name, chats: t.chats, notes: t.notes }
+    }
+}
+
+/// Turns what was typed into a tag name: spaces around it and leading `#`
+/// go, spaces inside become `-`. Letters, digits, `-` and `_` only.
+pub fn tag_name(typed: &str) -> Result<String, ApiError> {
+    let name = typed.trim().trim_start_matches('#').split_whitespace().collect::<Vec<_>>().join("-");
+    if name.is_empty() {
+        return Err(ApiError::new(ErrorCode::InvalidInput, "A tag needs a name."));
+    }
+    if name.chars().count() > MAX_TAG_CHARS {
+        return Err(ApiError::new(
+            ErrorCode::InvalidInput,
+            format!("A tag can be at most {MAX_TAG_CHARS} characters long."),
+        ));
+    }
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+        return Err(ApiError::new(ErrorCode::InvalidInput, "A tag can hold letters, digits, - and _ only."));
+    }
+    Ok(name)
+}
+
+impl Api {
+    /// Every chat and note that has a pin, a color or a tag. Labels of
+    /// notes in the trash are included, so they show again on restore.
+    pub fn labels(&self) -> Result<Vec<ItemLabels>, ApiError> {
+        Ok(self.store.labels()?.into_iter().map(|((kind, id), row)| ItemLabels::from_row(kind, id, row)).collect())
+    }
+
+    pub fn set_pinned(&self, kind: ItemKind, id: &str, pinned: bool) -> Result<ItemLabels, ApiError> {
+        self.existing_item(kind, id)?;
+        let at = pinned.then(|| self.security.now_ms());
+        // Pinning an item that is already pinned keeps its place.
+        let current = self.store.label(kind.into(), id)?;
+        if pinned != current.pinned_at_ms.is_some() {
+            self.store.set_pinned(kind.into(), id, at)?;
+        }
+        self.item_labels(kind, id)
+    }
+
+    pub fn set_color(&self, kind: ItemKind, id: &str, color: Option<ItemColor>) -> Result<ItemLabels, ApiError> {
+        self.existing_item(kind, id)?;
+        self.store.set_color(kind.into(), id, color.map(ItemColor::as_str))?;
+        self.item_labels(kind, id)
+    }
+
+    /// Replaces the item's tags. Names are cleaned up as [`tag_name`]
+    /// says; the same name twice (whatever its case) counts once.
+    pub fn set_tags(&self, kind: ItemKind, id: &str, names: &[String]) -> Result<ItemLabels, ApiError> {
+        self.existing_item(kind, id)?;
+        let mut tags: Vec<(String, String)> = Vec::new();
+        for typed in names {
+            let name = tag_name(typed)?;
+            if !tags.iter().any(|(_, n)| n.to_lowercase() == name.to_lowercase()) {
+                tags.push((uuid::Uuid::now_v7().to_string(), name));
+            }
+        }
+        if tags.len() > MAX_TAGS_PER_ITEM {
+            return Err(ApiError::new(
+                ErrorCode::InvalidInput,
+                format!("An item can carry at most {MAX_TAGS_PER_ITEM} tags."),
+            ));
+        }
+        self.store.set_tags(kind.into(), id, &tags, self.security.now_ms())?;
+        self.item_labels(kind, id)
+    }
+
+    pub fn tags(&self) -> Result<Vec<TagInfo>, ApiError> {
+        Ok(self.store.tags()?.into_iter().map(Into::into).collect())
+    }
+
+    /// Renames a tag everywhere. Renaming it to the name of another tag
+    /// joins the two. Returns the tags as they are now.
+    pub fn rename_tag(&self, tag_id: &str, name: &str) -> Result<Vec<TagInfo>, ApiError> {
+        let name = tag_name(name)?;
+        if self.store.rename_tag(tag_id, &name)?.is_none() {
+            return Err(ApiError::new(ErrorCode::NotFound, "That tag no longer exists."));
+        }
+        tracing::info!(tag = tag_id, "tag renamed");
+        self.tags()
+    }
+
+    /// Takes a tag off every chat and note. The chats and notes stay.
+    pub fn delete_tag(&self, tag_id: &str) -> Result<Vec<TagInfo>, ApiError> {
+        if !self.store.delete_tag(tag_id)? {
+            return Err(ApiError::new(ErrorCode::NotFound, "That tag no longer exists."));
+        }
+        tracing::info!(tag = tag_id, "tag deleted");
+        self.tags()
+    }
+
+    fn existing_item(&self, kind: ItemKind, id: &str) -> Result<(), ApiError> {
+        if self.store.item_exists(kind.into(), id)? {
+            Ok(())
+        } else {
+            Err(ApiError::new(
+                ErrorCode::NotFound,
+                match kind {
+                    ItemKind::Chat => "That conversation no longer exists.",
+                    ItemKind::Note => "That note no longer exists, or it is in the trash.",
+                },
+            ))
+        }
+    }
+
+    fn item_labels(&self, kind: ItemKind, id: &str) -> Result<ItemLabels, ApiError> {
+        Ok(ItemLabels::from_row(kind.into(), id.to_owned(), self.store.label(kind.into(), id)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tag_names_are_cleaned_up_or_refused() {
+        assert_eq!(tag_name("  #Work ").unwrap(), "Work");
+        assert_eq!(tag_name("road trip  2027").unwrap(), "road-trip-2027");
+        assert_eq!(tag_name("été_notes").unwrap(), "été_notes");
+        for bad in ["", " # ", "a/b", "x".repeat(MAX_TAG_CHARS + 1).as_str(), "c++"] {
+            assert_eq!(tag_name(bad).unwrap_err().code, ErrorCode::InvalidInput, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn colors_round_trip_through_their_stored_form() {
+        for c in ItemColor::ALL {
+            assert_eq!(ItemColor::parse(c.as_str()), Some(c));
+            assert_eq!(serde_json::to_value(c).unwrap(), c.as_str());
+        }
+    }
+}

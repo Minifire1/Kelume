@@ -11,6 +11,7 @@ mod diagnostics;
 mod error;
 mod export;
 mod notes;
+mod organize;
 mod permissions;
 mod types;
 mod updates;
@@ -36,6 +37,7 @@ pub use notes::{
     Folder, NOTES_EXPORT_RESOURCE, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, SearchHit,
     SearchIndexStatus,
 };
+pub use organize::{ItemColor, ItemKind, ItemLabels, MAX_TAG_CHARS, MAX_TAGS_PER_ITEM, TagInfo, tag_name};
 pub use permissions::{
     ApprovalAnswer, ApprovalChoice, ApprovalRequest, AuditChain, AuditEntry, AuditExport, AuditFilter, AuditPage,
     Grant, Scope, Subject, Tier,
@@ -49,7 +51,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 18;
+pub const API_VERSION: u32 = 19;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;

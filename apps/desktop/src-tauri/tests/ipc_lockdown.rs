@@ -53,7 +53,7 @@ fn the_main_window_can_use_the_command_api() {
     let main = window(&app, "main");
 
     let info = invoke(&main, APP_ORIGIN, "app_info", json!({})).expect("app_info is allowed");
-    assert_eq!(info["schemaVersion"], 8);
+    assert_eq!(info["schemaVersion"], 9);
     assert_eq!(info["auditChain"]["intact"], true);
 
     let prefs = invoke(&main, APP_ORIGIN, "set_theme", json!({ "theme": "dark" })).expect("set_theme is allowed");
@@ -77,6 +77,20 @@ fn the_main_window_can_use_the_command_api() {
     let stopped =
         invoke(&main, APP_ORIGIN, "stop_reply", json!({ "conversationId": "none" })).expect("stop is allowed");
     assert_eq!(stopped, false);
+
+    let note = invoke(&main, APP_ORIGIN, "create_note", json!({ "folderId": null, "title": "Tagged" }))
+        .expect("create_note is allowed");
+    let labels = invoke(&main, APP_ORIGIN, "set_tags", json!({ "kind": "note", "id": note["id"], "tags": ["#Work"] }))
+        .expect("set_tags is allowed");
+    assert_eq!(labels["tags"], json!(["Work"]));
+    let labels = invoke(&main, APP_ORIGIN, "set_color", json!({ "kind": "note", "id": note["id"], "color": "violet" }))
+        .expect("set_color is allowed");
+    assert_eq!(labels["color"], "violet");
+    let bad = invoke(&main, APP_ORIGIN, "set_color", json!({ "kind": "note", "id": note["id"], "color": "pink" }))
+        .unwrap_err();
+    assert!(bad.is_string() || bad.is_object(), "an unknown color does not reach the database: {bad}");
+    let all = invoke(&main, APP_ORIGIN, "labels", json!({})).expect("labels is allowed");
+    assert_eq!(all.as_array().map(Vec::len), Some(1));
 }
 
 #[test]
