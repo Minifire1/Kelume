@@ -84,9 +84,9 @@ describe("v1.3.1 chat list sort and filter", () => {
     const user = userEvent.setup();
     render(<App initialSection="chat" />);
     const titles = async () =>
-      within(await screen.findByRole("list", { name: "Conversations" }))
-        .getAllByRole("button")
-        .map((b) => b.querySelector(".conversation-title")?.textContent);
+      [...(await screen.findByRole("list", { name: "Conversations" })).querySelectorAll(".conversation-title")].map(
+        (t) => t.textContent,
+      );
 
     expect(await titles()).toEqual([
       "Fresh cloud chat",

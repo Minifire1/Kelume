@@ -98,6 +98,17 @@ folder), or use **move** beside a folder's name to pick where it goes. **History
 version too. **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
 or all notes can be exported as `.md` files.
 
+## Pins, colors and tags
+
+Every chat and note has a **⋯** menu at the end of its row (it shows when you point at the row or tab
+to it). There you can **pin** it to the top of its list, give it one of six **color marks**, and add
+**tags**. Chats and notes share the same tags, up to 12 per item. A tag is letters, digits, `-` and
+`_`; spaces become `-` and a leading `#` is dropped. Once anything is tagged or colored, a line under
+the search box shows only one tag or one color. **Ctrl+O** lists pinned items first and also finds items
+by tag (type `#work`). **Settings › Tags** lists every tag, renames it (onto another tag's name it
+joins the two) or deletes it. Deleting a tag, or a color mark, never deletes a chat or note.
+Renaming a chat is in the conversation header, a note's title is in the note.
+
 ## Notes and chat together
 
 - **Attach note** under the message box picks notes to send with the next message (up to 10).

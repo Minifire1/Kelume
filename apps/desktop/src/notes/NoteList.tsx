@@ -2,6 +2,10 @@ import { useState, type DragEvent } from "react";
 
 import type { Folder, NoteSummary } from "../api/client";
 import { shortDate } from "../chat/format";
+import { ItemMenu } from "../organize/ItemMenu";
+import { ListFilter } from "../organize/ListFilter";
+import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
+import { ColorMark, TagLine } from "../organize/marks";
 
 interface Props {
   notes: NoteSummary[];
@@ -76,7 +80,8 @@ function treeOrder(
  * recently changed note comes first.
  */
 export function NoteList(props: Props) {
-  const { notes, folders, selectedId, onSelect, onNew } = props;
+  const { folders, selectedId, onSelect, onNew } = props;
+  const labels = useLabels();
   const [creating, setCreating] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -93,6 +98,12 @@ export function NoteList(props: Props) {
       });
     },
   };
+  const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
+  const filtering = isFiltering(filter);
+  // Pinned notes sit at the top whatever their folder; with a filter on, the
+  // folder tree gives way to a flat list of what matches.
+  const { pinned, rest: unpinned } = organize(props.notes, "note", labels.get, filter);
+  const notes = unpinned;
   const known = new Set(folders.map((f) => f.id));
   const loose = notes.filter(
     (n) => n.folderId === null || !known.has(n.folderId),
@@ -141,6 +152,7 @@ export function NoteList(props: Props) {
           </button>
         )}
       </div>
+      <ListFilter kind="note" filter={filter} onChange={setFilter} ids={props.notes.map((n) => n.id)} />
       <div
         className="notes-groups"
         data-drop={overTop ? "top" : undefined}
@@ -160,28 +172,39 @@ export function NoteList(props: Props) {
           dropOn(drag, null, props);
         }}
       >
-        {notes.length === 0 && folders.length === 0 ? (
-          <p className="conversations-empty hint">
-            Notes you write appear here.
-          </p>
+        {props.notes.length === 0 && folders.length === 0 ? (
+          <p className="conversations-empty hint">Notes you write appear here.</p>
         ) : null}
-        {loose.length > 0 && (
-          <NoteItems
-            label="Notes"
-            notes={loose}
-            selectedId={selectedId}
-            onSelect={onSelect}
-            tree={tree}
-          />
+        {filtering && pinned.length + notes.length === 0 && (
+          <p className="conversations-empty hint">No note matches this filter.</p>
         )}
-        {top.map((folder) => (
-          <FolderGroup key={folder.id} folder={folder} {...props} tree={tree} />
-        ))}
-        {drag && (
-          <p className="folder-drop-hint hint">
-            Drop on a folder to put it there, or on empty space here to take it
-            out of its folder.
-          </p>
+        {pinned.length > 0 && (
+          <>
+            <h2 className="list-group-label label">Pinned</h2>
+            <NoteItems label="Pinned notes" notes={pinned} selectedId={selectedId} onSelect={onSelect} tree={tree} />
+          </>
+        )}
+        {filtering ? (
+          notes.length > 0 && (
+            <>
+              <h2 className="list-group-label label">Matching notes</h2>
+              <NoteItems label="Matching notes" notes={notes} selectedId={selectedId} onSelect={onSelect} tree={tree} />
+            </>
+          )
+        ) : (
+          <>
+            {loose.length > 0 && (
+              <NoteItems label="Notes" notes={loose} selectedId={selectedId} onSelect={onSelect} tree={tree} />
+            )}
+            {top.map((folder) => (
+              <FolderGroup key={folder.id} folder={folder} {...props} notes={notes} tree={tree} />
+            ))}
+            {drag && (
+              <p className="folder-drop-hint hint">
+                Drop on a folder to put it there, or on empty space here to take it out of its folder.
+              </p>
+            )}
+          </>
         )}
       </div>
       <button
@@ -212,11 +235,13 @@ function NoteItems({
   onSelect: (id: string) => void;
   tree: Tree;
 }) {
+  const labels = useLabels();
   return (
     <ul className="conversation-list notes-items" aria-label={label}>
       {notes.map((n) => (
         <li
           key={n.id}
+          className="item-row"
           draggable
           data-dragging={tree.drag?.id === n.id ? "true" : undefined}
           onDragStart={(e) => {
@@ -235,11 +260,16 @@ function NoteItems({
               onSelect(n.id);
             }}
           >
-            <span className="conversation-title">{n.title}</span>
-            <span className="conversation-meta mono">
-              {shortDate(n.updatedAt)}
+            <span className="conversation-text">
+              <span className="conversation-title" id={`title-note-${n.id}`}>
+                <ColorMark labels={labels.get("note", n.id)} />
+                {n.title}
+              </span>
+              <TagLine labels={labels.get("note", n.id)} />
             </span>
+            <span className="conversation-meta mono">{shortDate(n.updatedAt)}</span>
           </button>
+          <ItemMenu kind="note" id={n.id} title={n.title} titleId={`title-note-${n.id}`} />
         </li>
       ))}
     </ul>
@@ -270,7 +300,7 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
   const canDrop = tree.drag !== null && !blocked?.has(folder.id);
   const inside = notes.filter((n) => n.folderId === folder.id);
   const children = folders.filter((f) => f.parentId === folder.id);
-  const empty = inside.length === 0 && children.length === 0;
+  const empty = folder.notes === 0 && folder.folders === 0;
   const tool = (label: string, name: string, run: () => void) => (
     <button
       type="button"

@@ -10,6 +10,7 @@ mod grants;
 mod maintenance;
 mod migrations;
 mod notes;
+mod organize;
 mod search;
 mod settings;
 mod usage;
@@ -30,6 +31,7 @@ pub use grants::GrantRow;
 pub use maintenance::StoreCounts;
 pub use migrations::LATEST_SCHEMA_VERSION;
 pub use notes::{FolderRow, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote, SaveOutcome};
+pub use organize::{ItemKind, LabelRow, TagRow};
 pub use search::{IndexStatus, SearchRow, fts_query};
 pub use usage::UsageRow;
 

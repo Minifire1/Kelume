@@ -78,6 +78,13 @@
     "allow-check-for-update",
     "allow-open-release-page",
     "allow-finish-whats-new",
-    "allow-watch-tray"
+    "allow-watch-tray",
+    "allow-labels",
+    "allow-set-pinned",
+    "allow-set-color",
+    "allow-set-tags",
+    "allow-tags",
+    "allow-rename-tag",
+    "allow-delete-tag"
   ]
 }

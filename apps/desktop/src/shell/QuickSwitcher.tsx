@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api, toUiError } from "../api/client";
 import { shortDate } from "../chat/format";
 import { rankByName } from "../lib/match";
+import { ColorMark } from "../organize/marks";
+import { useLabels } from "../organize/labels";
 
 export interface SwitchTarget {
   kind: "chat" | "note";
@@ -27,6 +29,7 @@ const MAX_SHOWN = 40;
  */
 export function QuickSwitcher({ onOpen, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const labels = useLabels();
   const listId = useId();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SwitchTarget[] | null>(null);
@@ -69,9 +72,20 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
   const typed = query.trim();
   const shown = useMemo(() => {
     if (!items) return null;
-    if (!typed) return items.slice(0, RECENT);
-    return rankByName(items, typed, (item) => [item.title]).slice(0, MAX_SHOWN);
-  }, [items, typed]);
+    // Pinned items come first, then the most recent (v1.3.0). Typing also
+    // matches a tag: "#work" or "work".
+    if (!typed) {
+      const pinned = items
+        .filter((i) => labels.get(i.kind, i.id)?.pinnedAt)
+        .sort((a, b) => (labels.get(b.kind, b.id)?.pinnedAt ?? "").localeCompare(labels.get(a.kind, a.id)?.pinnedAt ?? ""));
+      const others = items.filter((i) => !labels.get(i.kind, i.id)?.pinnedAt);
+      return [...pinned, ...others].slice(0, Math.max(RECENT, pinned.length));
+    }
+    return rankByName(items, typed, (item) => [
+      item.title,
+      ...(labels.get(item.kind, item.id)?.tags.map((t) => `#${t}`) ?? []),
+    ]).slice(0, MAX_SHOWN);
+  }, [items, typed, labels]);
 
   function onKey(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
@@ -154,7 +168,9 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
               <span className="palette-kind mono" data-kind={item.kind}>
                 {item.kind === "chat" ? "Chat" : "Note"}
               </span>
+              <ColorMark labels={labels.get(item.kind, item.id)} />
               {item.title}
+              {labels.get(item.kind, item.id)?.pinnedAt ? <span className="palette-pin mono"> · pinned</span> : null}
             </span>
             <span className="palette-hit-meta mono">{shortDate(item.updatedAt)}</span>
           </li>

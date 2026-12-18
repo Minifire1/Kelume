@@ -50,6 +50,10 @@ import type { DataCounts } from "./bindings/DataCounts";
 import type { DataExport } from "./bindings/DataExport";
 import type { Diagnostics } from "./bindings/Diagnostics";
 import type { MessageAttachment } from "./bindings/MessageAttachment";
+import type { ItemColor } from "./bindings/ItemColor";
+import type { ItemKind } from "./bindings/ItemKind";
+import type { ItemLabels } from "./bindings/ItemLabels";
+import type { TagInfo } from "./bindings/TagInfo";
 
 export type {
   ApiError,
@@ -98,6 +102,10 @@ export type {
   DataExport,
   Diagnostics,
   MessageAttachment,
+  ItemColor,
+  ItemKind,
+  ItemLabels,
+  TagInfo,
 };
 
 /** Where replies come from: `ollama` on this PC, `anthropic` in the cloud. */
@@ -303,6 +311,18 @@ export const api = {
   /** Raising the cap is critical: rejects with `approval_required` every time. */
   setSpendCap: (cents: number) => recorded(invoke<CloudStatus>("set_spend_cap", { cents })),
   cloudUsage: () => invoke<CloudUsage>("cloud_usage"),
+
+  /** Pins, color marks and tags of every chat and note that has any (v1.3.0). */
+  labels: () => invoke<ItemLabels[]>("labels"),
+  tags: () => invoke<TagInfo[]>("tags"),
+  setPinned: (kind: ItemKind, id: string, pinned: boolean) => invoke<ItemLabels>("set_pinned", { kind, id, pinned }),
+  setColor: (kind: ItemKind, id: string, color: ItemColor | null) => invoke<ItemLabels>("set_color", { kind, id, color }),
+  /** Replaces the item's tags; names are cleaned up by the core ("#Work" becomes "Work"). */
+  setTags: (kind: ItemKind, id: string, tags: string[]) => invoke<ItemLabels>("set_tags", { kind, id, tags }),
+  /** Renames a tag everywhere; onto another tag's name it joins the two. */
+  renameTag: (tagId: string, name: string) => invoke<TagInfo[]>("rename_tag", { tagId, name }),
+  /** Takes the tag off every chat and note; they stay. */
+  deleteTag: (tagId: string) => invoke<TagInfo[]>("delete_tag", { tagId }),
 
   folders: () => invoke<Folder[]>("folders"),
   createFolder: (parentId: string | null, name: string) =>

@@ -3258,6 +3258,15 @@ button {
  * the system highlight instead.
  */
 @media (forced-colors: active) {
+  .mark,
+  .swatch {
+    forced-color-adjust: none;
+  }
+
+  .swatch[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+
   .new-conversation,
   .conversation-item,
   .history-item,
@@ -3863,6 +3872,235 @@ button {
 
 :root[data-motion="reduced"] .reply-notice {
   animation: none;
+}
+
+/* ---- Organize (v1.3.0): pins, color marks, tags ---- */
+
+.conversation-groups {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.conversation-groups .conversation-list {
+  flex: none;
+  overflow: visible;
+}
+
+.list-group-label {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  font-weight: var(--weight-regular);
+}
+
+.item-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.item-row > .conversation-item {
+  flex: 1;
+  min-width: 0;
+  padding-right: var(--space-5);
+}
+
+.conversation-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.conversation-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mark,
+.swatch {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--mark-color);
+}
+
+.mark[data-color="red"],
+.swatch[data-color="red"] {
+  --mark-color: var(--mark-red);
+}
+.mark[data-color="orange"],
+.swatch[data-color="orange"] {
+  --mark-color: var(--mark-orange);
+}
+.mark[data-color="yellow"],
+.swatch[data-color="yellow"] {
+  --mark-color: var(--mark-yellow);
+}
+.mark[data-color="green"],
+.swatch[data-color="green"] {
+  --mark-color: var(--mark-green);
+}
+.mark[data-color="blue"],
+.swatch[data-color="blue"] {
+  --mark-color: var(--mark-blue);
+}
+.mark[data-color="violet"],
+.swatch[data-color="violet"] {
+  --mark-color: var(--mark-violet);
+}
+
+.tag-line {
+  display: flex;
+  gap: var(--space-2);
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.item-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.item-menu-button {
+  width: var(--space-5);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.item-row:hover .item-menu-button,
+.item-row:focus-within .item-menu-button,
+.item-menu-button[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.item-menu-button:hover {
+  color: var(--ink-strong);
+}
+
+.item-menu-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 220px;
+  padding: var(--space-2);
+  border: var(--border-hairline) solid var(--rule-strong);
+  background: var(--surface-raised);
+  text-align: left;
+}
+
+.item-menu-row {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-menu-row:hover {
+  background: var(--surface-frame);
+}
+
+.item-menu-group,
+.list-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.list-filter {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.list-filter .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.swatch {
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: var(--border-marker) solid transparent;
+  cursor: pointer;
+}
+
+.swatch[aria-pressed="true"] {
+  border-color: var(--ink-strong);
+}
+
+.item-menu-tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  background: var(--accent-wash);
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+}
+
+.tag-chips button {
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.tag-chips button:hover {
+  color: var(--ink-strong);
+}
+
+.tag-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-settings-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tag-settings-list .tag-name {
+  min-width: 8rem;
+  font-family: var(--font-mono);
 }
 
 /* v1.3.1: the folder tree folds, and notes and folders can be dragged into folders. */

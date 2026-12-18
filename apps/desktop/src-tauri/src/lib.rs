@@ -116,6 +116,13 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::open_release_page,
         commands::finish_whats_new,
         commands::watch_tray,
+        commands::labels,
+        commands::set_pinned,
+        commands::set_color,
+        commands::set_tags,
+        commands::tags,
+        commands::rename_tag,
+        commands::delete_tag,
     ])
 }
 

@@ -75,6 +75,13 @@ const COMMANDS: &[&str] = &[
     "open_release_page",
     "finish_whats_new",
     "watch_tray",
+    "labels",
+    "set_pinned",
+    "set_color",
+    "set_tags",
+    "tags",
+    "rename_tag",
+    "delete_tag",
 ];
 
 fn main() {
