@@ -42,17 +42,13 @@ export function modelLabel(c: Conversation): string {
 }
 
 /** The models the conversations use, for the filter's choices. */
-export function modelChoices(
-  conversations: Conversation[],
-): { key: string; label: string }[] {
+export function modelChoices(conversations: Conversation[]): { key: string; label: string }[] {
   const seen = new Map<string, string>();
   for (const c of conversations) {
     const key = modelKey(c);
     if (key) seen.set(key, modelLabel(c));
   }
-  return [...seen]
-    .map(([key, label]) => ({ key, label }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  return [...seen].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export function isFiltered(view: ListView): boolean {
@@ -60,16 +56,8 @@ export function isFiltered(view: ListView): boolean {
 }
 
 /** Applies the date and model filters, then the sort. Does not change the input. */
-export function applyView(
-  conversations: Conversation[],
-  view: ListView,
-  now: Date = new Date(),
-): Conversation[] {
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  ).getTime();
+export function applyView(conversations: Conversation[], view: ListView, now: Date = new Date()): Conversation[] {
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const since =
     view.range === "today"
       ? startOfToday
@@ -80,11 +68,9 @@ export function applyView(
           : null;
   const kept = conversations.filter(
     (c) =>
-      (since === null || new Date(c.updatedAt).getTime() >= since) &&
-      (view.model === "" || modelKey(c) === view.model),
+      (since === null || new Date(c.updatedAt).getTime() >= since) && (view.model === "" || modelKey(c) === view.model),
   );
-  const byDate = (a: Conversation, b: Conversation) =>
-    b.updatedAt.localeCompare(a.updatedAt);
+  const byDate = (a: Conversation, b: Conversation) => b.updatedAt.localeCompare(a.updatedAt);
   const sorted = [...kept];
   switch (view.sort) {
     case "recent":
@@ -92,14 +78,8 @@ export function applyView(
     case "oldest":
       return sorted.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
     case "title":
-      return sorted.sort(
-        (a, b) =>
-          a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
-          byDate(a, b),
-      );
+      return sorted.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || byDate(a, b));
     case "model":
-      return sorted.sort(
-        (a, b) => modelLabel(a).localeCompare(modelLabel(b)) || byDate(a, b),
-      );
+      return sorted.sort((a, b) => modelLabel(a).localeCompare(modelLabel(b)) || byDate(a, b));
   }
 }

@@ -7,13 +7,7 @@ import { ListFilter } from "../organize/ListFilter";
 import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
 import { ColorMark, TagLine } from "../organize/marks";
 import { shortDate } from "./format";
-import {
-  DEFAULT_VIEW,
-  applyView,
-  isFiltered,
-  modelLabel,
-  type ListView,
-} from "./listView";
+import { DEFAULT_VIEW, applyView, isFiltered, modelLabel, type ListView } from "./listView";
 
 interface Props {
   conversations: Conversation[];
@@ -87,7 +81,7 @@ export function ConversationList({ conversations, query, onQuery, selectedId, on
       </div>
       <ListFilter kind="chat" filter={filter} onChange={setFilter} ids={conversations.map((c) => c.id)} />
       {conversations.length > 0 || isFiltered(view) ? (
-        <ChatListSort conversations={conversations} view={view} onView={setView} shown={viewed.length} />
+        <ChatListSort conversations={conversations} view={view} onView={setView} shown={shown.length} />
       ) : null}
       {shown.length === 0 ? (
         <p className="conversations-empty hint">

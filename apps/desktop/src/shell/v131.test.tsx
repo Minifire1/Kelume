@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -16,15 +10,9 @@ import { fakeCore, note } from "../test/fakeCore";
 const transfer = () => ({
   dataTransfer: { effectAllowed: "", setData: () => undefined },
 });
-const sorter = () =>
-  within(screen.getByRole("group", { name: "Sort and filter conversations" }));
-const stamp = (daysAgo: number) =>
-  new Date(Date.now() - daysAgo * 86_400_000).toISOString();
-const folder = (
-  id: string,
-  name: string,
-  parentId: string | null = null,
-): Folder => ({
+const sorter = () => within(screen.getByRole("group", { name: "Sort and filter conversations" }));
+const stamp = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+const folder = (id: string, name: string, parentId: string | null = null): Folder => ({
   id,
   parentId,
   name,
@@ -88,34 +76,20 @@ describe("v1.3.1 chat list sort and filter", () => {
         (t) => t.textContent,
       );
 
-    expect(await titles()).toEqual([
-      "Fresh cloud chat",
-      "Apple recipes",
-      "Old local chat",
-    ]);
+    expect(await titles()).toEqual(["Fresh cloud chat", "Apple recipes", "Old local chat"]);
 
     await user.click(screen.getByRole("button", { name: /Sort and filter/ }));
     await user.selectOptions(sorter().getByLabelText("Sort"), "title");
-    expect(await titles()).toEqual([
-      "Apple recipes",
-      "Fresh cloud chat",
-      "Old local chat",
-    ]);
+    expect(await titles()).toEqual(["Apple recipes", "Fresh cloud chat", "Old local chat"]);
 
     await user.selectOptions(sorter().getByLabelText("Date"), "month");
     expect(await titles()).toEqual(["Apple recipes", "Fresh cloud chat"]);
     expect(screen.getByRole("status")).toHaveTextContent("2 of 3 shown");
 
-    await user.selectOptions(
-      sorter().getByLabelText("Model"),
-      "ollama:qwen3:8b",
-    );
+    await user.selectOptions(sorter().getByLabelText("Model"), "ollama:qwen3:8b");
     expect(await titles()).toEqual(["Apple recipes"]);
 
-    await user.selectOptions(
-      sorter().getByLabelText("Model"),
-      "anthropic:claude-opus-5-5",
-    );
+    await user.selectOptions(sorter().getByLabelText("Model"), "anthropic:claude-opus-5-5");
     await user.selectOptions(sorter().getByLabelText("Date"), "any");
     expect(await titles()).toEqual(["Fresh cloud chat"]);
 
@@ -132,35 +106,19 @@ describe("v1.3.1 note folder tree", () => {
     });
     const user = await openNotes();
     const work = await screen.findByRole("region", { name: "Folder Work" });
-    expect(
-      await within(work).findByRole("button", { name: /Plan/ }),
-    ).toBeInTheDocument();
+    expect(await within(work).findByRole("button", { name: /Plan/ })).toBeInTheDocument();
 
-    await user.click(
-      within(work).getByRole("button", { name: "Fold folder Work" }),
-    );
-    expect(
-      within(work).queryByRole("button", { name: /Plan/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(work).getByRole("button", { name: "Open folder Work" }),
-    ).toHaveAttribute("aria-expanded", "false");
+    await user.click(within(work).getByRole("button", { name: "Fold folder Work" }));
+    expect(within(work).queryByRole("button", { name: /Plan/ })).not.toBeInTheDocument();
+    expect(within(work).getByRole("button", { name: "Open folder Work" })).toHaveAttribute("aria-expanded", "false");
 
-    await user.click(
-      within(work).getByRole("button", { name: "Open folder Work" }),
-    );
-    expect(
-      within(work).getByRole("button", { name: /Plan/ }),
-    ).toBeInTheDocument();
+    await user.click(within(work).getByRole("button", { name: "Open folder Work" }));
+    expect(within(work).getByRole("button", { name: /Plan/ })).toBeInTheDocument();
   });
 
   it("moves a folder with everything in it by the Move list, and offers no folder inside itself", async () => {
     const { calls } = fakeCore({
-      folders: [
-        folder("f1", "Work"),
-        folder("f2", "Clients", "f1"),
-        folder("f3", "Home"),
-      ],
+      folders: [folder("f1", "Work"), folder("f2", "Clients", "f1"), folder("f3", "Home")],
       notes: [note({ id: "n1", title: "Brief", folderId: "f2" })],
     });
     const user = await openNotes();
@@ -183,12 +141,8 @@ describe("v1.3.1 note folder tree", () => {
     const moved = await within(home).findByRole("region", {
       name: "Folder Work",
     });
-    expect(
-      within(moved).getByRole("region", { name: "Folder Clients" }),
-    ).toBeInTheDocument();
-    expect(
-      within(moved).getByRole("button", { name: /Brief/ }),
-    ).toBeInTheDocument();
+    expect(within(moved).getByRole("region", { name: "Folder Clients" })).toBeInTheDocument();
+    expect(within(moved).getByRole("button", { name: /Brief/ })).toBeInTheDocument();
   });
 
   it("moves a note into a folder and out again by dragging", async () => {
@@ -198,9 +152,7 @@ describe("v1.3.1 note folder tree", () => {
     });
     await openNotes();
     const work = await screen.findByRole("region", { name: "Folder Work" });
-    const item = (
-      await screen.findByRole("button", { name: /Loose idea/ })
-    ).closest("li") as HTMLElement;
+    const item = (await screen.findByRole("button", { name: /Loose idea/ })).closest("li") as HTMLElement;
 
     fireEvent.dragStart(item, transfer());
     fireEvent.dragOver(work.querySelector(".folder-head") as HTMLElement);
@@ -237,10 +189,7 @@ describe("v1.3.1 note folder tree", () => {
     const clients = within(work).getByRole("region", {
       name: "Folder Clients",
     });
-    fireEvent.dragStart(
-      work.querySelector(".folder-head") as HTMLElement,
-      transfer(),
-    );
+    fireEvent.dragStart(work.querySelector(".folder-head") as HTMLElement, transfer());
     const head = clients.querySelector(".folder-head") as HTMLElement;
     expect(fireEvent.dragOver(head)).toBe(true); // not cancelled: not a drop target
     fireEvent.drop(head);

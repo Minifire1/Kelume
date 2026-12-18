@@ -56,22 +56,11 @@ function withinFolder(folders: Folder[], id: string): Set<string> {
 }
 
 /** Folders in tree order with their depth, for a "move to" list. */
-function treeOrder(
-  folders: Folder[],
-  parentId: string | null = null,
-  depth = 0,
-): { folder: Folder; depth: number }[] {
+function treeOrder(folders: Folder[], parentId: string | null = null, depth = 0): { folder: Folder; depth: number }[] {
   const known = new Set(folders.map((f) => f.id));
   return folders
-    .filter((f) =>
-      parentId === null
-        ? f.parentId === null || !known.has(f.parentId)
-        : f.parentId === parentId,
-    )
-    .flatMap((folder) => [
-      { folder, depth },
-      ...treeOrder(folders, folder.id, depth + 1),
-    ]);
+    .filter((f) => (parentId === null ? f.parentId === null || !known.has(f.parentId) : f.parentId === parentId))
+    .flatMap((folder) => [{ folder, depth }, ...treeOrder(folders, folder.id, depth + 1)]);
 }
 
 /**
@@ -105,12 +94,8 @@ export function NoteList(props: Props) {
   const { pinned, rest: unpinned } = organize(props.notes, "note", labels.get, filter);
   const notes = unpinned;
   const known = new Set(folders.map((f) => f.id));
-  const loose = notes.filter(
-    (n) => n.folderId === null || !known.has(n.folderId),
-  );
-  const top = folders.filter(
-    (f) => f.parentId === null || !known.has(f.parentId),
-  );
+  const loose = notes.filter((n) => n.folderId === null || !known.has(n.folderId));
+  const top = folders.filter((f) => f.parentId === null || !known.has(f.parentId));
 
   return (
     <div className="conversations notes-list">
@@ -214,9 +199,7 @@ export function NoteList(props: Props) {
         onClick={props.onOpenTrash}
       >
         <span className="conversation-title">Trash</span>
-        <span className="conversation-meta mono">
-          {props.trashCount > 0 ? props.trashCount : ""}
-        </span>
+        <span className="conversation-meta mono">{props.trashCount > 0 ? props.trashCount : ""}</span>
       </button>
     </div>
   );
@@ -289,25 +272,17 @@ function startDrag(e: DragEvent, drag: Drag) {
 
 function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
   const { folder, notes, folders, selectedId, onSelect, onNew, tree } = props;
-  const [form, setForm] = useState<"rename" | "subfolder" | "move" | null>(
-    null,
-  );
+  const [form, setForm] = useState<"rename" | "subfolder" | "move" | null>(null);
   const [over, setOver] = useState(false);
   const open = !tree.closed.has(folder.id);
   // A folder cannot go into itself or into what it holds.
-  const blocked =
-    tree.drag?.kind === "folder" ? withinFolder(folders, tree.drag.id) : null;
+  const blocked = tree.drag?.kind === "folder" ? withinFolder(folders, tree.drag.id) : null;
   const canDrop = tree.drag !== null && !blocked?.has(folder.id);
   const inside = notes.filter((n) => n.folderId === folder.id);
   const children = folders.filter((f) => f.parentId === folder.id);
   const empty = folder.notes === 0 && folder.folders === 0;
   const tool = (label: string, name: string, run: () => void) => (
-    <button
-      type="button"
-      className="link-button"
-      aria-label={`${name} ${folder.name}`}
-      onClick={run}
-    >
+    <button type="button" className="link-button" aria-label={`${name} ${folder.name}`} onClick={run}>
       {label}
     </button>
   );
@@ -373,9 +348,7 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
                 </span>
                 {folder.name}
                 <span className="folder-count mono" aria-hidden="true">
-                  {folder.notes + folder.folders > 0
-                    ? folder.notes + folder.folders
-                    : ""}
+                  {folder.notes + folder.folders > 0 ? folder.notes + folder.folders : ""}
                 </span>
               </button>
             </h2>
@@ -414,8 +387,7 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
             onChange={(e) => {
               const target = e.target.value || null;
               setForm(null);
-              if (target !== folder.parentId)
-                void props.onMoveFolder(folder.id, target);
+              if (target !== folder.parentId) void props.onMoveFolder(folder.id, target);
             }}
             onBlur={() => {
               setForm(null);
@@ -423,9 +395,7 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
           >
             <option value="">Top level</option>
             {treeOrder(folders)
-              .filter(
-                ({ folder: f }) => !withinFolder(folders, folder.id).has(f.id),
-              )
+              .filter(({ folder: f }) => !withinFolder(folders, folder.id).has(f.id))
               .map(({ folder: f, depth }) => (
                 <option key={f.id} value={f.id}>
                   {"\u2003".repeat(depth)}
@@ -452,18 +422,9 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
       )}
       {open && empty ? <p className="folder-empty hint">Empty</p> : null}
       {open && inside.length > 0 && (
-        <NoteItems
-          label={folder.name}
-          notes={inside}
-          selectedId={selectedId}
-          onSelect={onSelect}
-          tree={tree}
-        />
+        <NoteItems label={folder.name} notes={inside} selectedId={selectedId} onSelect={onSelect} tree={tree} />
       )}
-      {open &&
-        children.map((child) => (
-          <FolderGroup key={child.id} {...props} folder={child} />
-        ))}
+      {open && children.map((child) => <FolderGroup key={child.id} {...props} folder={child} />)}
     </section>
   );
 }

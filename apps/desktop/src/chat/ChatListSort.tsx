@@ -26,14 +26,11 @@ export function ChatListSort({ conversations, view, onView, shown }: Props) {
   const models = modelChoices(conversations);
   const filtered = isFiltered(view);
   // A model that no conversation uses any more cannot stay selected unseen.
-  const hasModel =
-    view.model === "" || models.some((m) => m.key === view.model);
+  const hasModel = view.model === "" || models.some((m) => m.key === view.model);
   const summary = [
     view.sort !== "recent" ? SORT_LABELS[view.sort] : "",
     view.range !== "any" ? RANGE_LABELS[view.range] : "",
-    view.model !== ""
-      ? (models.find((m) => m.key === view.model)?.label ?? "")
-      : "",
+    view.model !== "" ? (models.find((m) => m.key === view.model)?.label ?? "") : "",
   ].filter(Boolean);
   return (
     <div className="list-sort">
@@ -47,17 +44,10 @@ export function ChatListSort({ conversations, view, onView, shown }: Props) {
         }}
       >
         <span aria-hidden="true">{open ? "▾" : "▸"} </span>Sort and filter
-        {summary.length > 0 && (
-          <span className="mono"> · {summary.join(" · ")}</span>
-        )}
+        {summary.length > 0 && <span className="mono"> · {summary.join(" · ")}</span>}
       </button>
       {open && (
-        <div
-          id="list-sort-panel"
-          className="list-sort-panel"
-          role="group"
-          aria-label="Sort and filter conversations"
-        >
+        <div id="list-sort-panel" className="list-sort-panel" role="group" aria-label="Sort and filter conversations">
           <label className="list-sort-field">
             <span className="label">Sort</span>
             <select
