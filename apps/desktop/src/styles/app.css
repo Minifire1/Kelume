@@ -3864,3 +3864,65 @@ button {
 :root[data-motion="reduced"] .reply-notice {
   animation: none;
 }
+
+/* v1.3.1: the folder tree folds, and notes and folders can be dragged into folders. */
+.folder-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.folder-chevron {
+  color: var(--ink-muted);
+}
+
+.folder-count {
+  color: var(--ink-muted);
+}
+
+.folder-head[draggable="true"] {
+  cursor: grab;
+}
+
+.folder-head[data-drop="true"],
+.notes-groups[data-drop="top"] {
+  outline: var(--border-hairline) dashed var(--accent, currentColor);
+  outline-offset: -2px;
+}
+
+.notes-items > li[data-dragging="true"] {
+  opacity: 0.45;
+}
+
+.folder-drop-hint {
+  padding: var(--space-3);
+}
+
+/* v1.3.1: sort order and date/model filters above the conversation list. */
+.list-sort {
+  padding-bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.list-sort-field {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.list-sort-note {
+  margin: 0;
+}

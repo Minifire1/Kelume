@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 
 import type { Folder, NoteSummary } from "../api/client";
 import { shortDate } from "../chat/format";
@@ -16,6 +16,58 @@ interface Props {
   onRenameFolder: (id: string, name: string) => Promise<boolean>;
   onDeleteFolder: (id: string) => void;
   onExportFolder: (id: string) => void;
+  /** Moves a folder, with all it holds, into another (null: to the top). */
+  onMoveFolder: (id: string, parentId: string | null) => Promise<boolean>;
+  /** Moves a note into a folder (null: out of every folder). */
+  onMoveNote: (id: string, folderId: string | null) => Promise<boolean>;
+}
+
+/** What is being dragged, shared down the tree. */
+interface Drag {
+  kind: "note" | "folder";
+  id: string;
+}
+
+/** Folders and notes hold their drag state and the folders that are folded shut. */
+interface Tree {
+  drag: Drag | null;
+  setDrag: (drag: Drag | null) => void;
+  closed: ReadonlySet<string>;
+  toggle: (id: string) => void;
+}
+
+/** The folder with every folder inside it, at any depth. */
+function withinFolder(folders: Folder[], id: string): Set<string> {
+  const found = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const f of folders) {
+      if (f.parentId !== null && found.has(f.parentId) && !found.has(f.id)) {
+        found.add(f.id);
+        grew = true;
+      }
+    }
+  }
+  return found;
+}
+
+/** Folders in tree order with their depth, for a "move to" list. */
+function treeOrder(
+  folders: Folder[],
+  parentId: string | null = null,
+  depth = 0,
+): { folder: Folder; depth: number }[] {
+  const known = new Set(folders.map((f) => f.id));
+  return folders
+    .filter((f) =>
+      parentId === null
+        ? f.parentId === null || !known.has(f.parentId)
+        : f.parentId === parentId,
+    )
+    .flatMap((folder) => [
+      { folder, depth },
+      ...treeOrder(folders, folder.id, depth + 1),
+    ]);
 }
 
 /**
@@ -26,9 +78,28 @@ interface Props {
 export function NoteList(props: Props) {
   const { notes, folders, selectedId, onSelect, onNew } = props;
   const [creating, setCreating] = useState(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [overTop, setOverTop] = useState(false);
+  const tree: Tree = {
+    drag,
+    setDrag,
+    closed,
+    toggle: (id) => {
+      setClosed((was) => {
+        const next = new Set(was);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      });
+    },
+  };
   const known = new Set(folders.map((f) => f.id));
-  const loose = notes.filter((n) => n.folderId === null || !known.has(n.folderId));
-  const top = folders.filter((f) => f.parentId === null || !known.has(f.parentId));
+  const loose = notes.filter(
+    (n) => n.folderId === null || !known.has(n.folderId),
+  );
+  const top = folders.filter(
+    (f) => f.parentId === null || !known.has(f.parentId),
+  );
 
   return (
     <div className="conversations notes-list">
@@ -70,14 +141,48 @@ export function NoteList(props: Props) {
           </button>
         )}
       </div>
-      <div className="notes-groups">
+      <div
+        className="notes-groups"
+        data-drop={overTop ? "top" : undefined}
+        onDragOver={(e) => {
+          if (drag && e.target === e.currentTarget) {
+            e.preventDefault();
+            setOverTop(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (e.target === e.currentTarget) setOverTop(false);
+        }}
+        onDrop={(e) => {
+          if (!drag || e.target !== e.currentTarget) return;
+          e.preventDefault();
+          setOverTop(false);
+          dropOn(drag, null, props);
+        }}
+      >
         {notes.length === 0 && folders.length === 0 ? (
-          <p className="conversations-empty hint">Notes you write appear here.</p>
+          <p className="conversations-empty hint">
+            Notes you write appear here.
+          </p>
         ) : null}
-        {loose.length > 0 && <NoteItems label="Notes" notes={loose} selectedId={selectedId} onSelect={onSelect} />}
+        {loose.length > 0 && (
+          <NoteItems
+            label="Notes"
+            notes={loose}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            tree={tree}
+          />
+        )}
         {top.map((folder) => (
-          <FolderGroup key={folder.id} folder={folder} {...props} />
+          <FolderGroup key={folder.id} folder={folder} {...props} tree={tree} />
         ))}
+        {drag && (
+          <p className="folder-drop-hint hint">
+            Drop on a folder to put it there, or on empty space here to take it
+            out of its folder.
+          </p>
+        )}
       </div>
       <button
         type="button"
@@ -86,7 +191,9 @@ export function NoteList(props: Props) {
         onClick={props.onOpenTrash}
       >
         <span className="conversation-title">Trash</span>
-        <span className="conversation-meta mono">{props.trashCount > 0 ? props.trashCount : ""}</span>
+        <span className="conversation-meta mono">
+          {props.trashCount > 0 ? props.trashCount : ""}
+        </span>
       </button>
     </div>
   );
@@ -97,16 +204,29 @@ function NoteItems({
   notes,
   selectedId,
   onSelect,
+  tree,
 }: {
   label: string;
   notes: NoteSummary[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  tree: Tree;
 }) {
   return (
     <ul className="conversation-list notes-items" aria-label={label}>
       {notes.map((n) => (
-        <li key={n.id}>
+        <li
+          key={n.id}
+          draggable
+          data-dragging={tree.drag?.id === n.id ? "true" : undefined}
+          onDragStart={(e) => {
+            startDrag(e, { kind: "note", id: n.id });
+            tree.setDrag({ kind: "note", id: n.id });
+          }}
+          onDragEnd={() => {
+            tree.setDrag(null);
+          }}
+        >
           <button
             type="button"
             className="conversation-item"
@@ -116,7 +236,9 @@ function NoteItems({
             }}
           >
             <span className="conversation-title">{n.title}</span>
-            <span className="conversation-meta mono">{shortDate(n.updatedAt)}</span>
+            <span className="conversation-meta mono">
+              {shortDate(n.updatedAt)}
+            </span>
           </button>
         </li>
       ))}
@@ -124,21 +246,74 @@ function NoteItems({
   );
 }
 
-function FolderGroup(props: Props & { folder: Folder }) {
-  const { folder, notes, folders, selectedId, onSelect, onNew } = props;
-  const [form, setForm] = useState<"rename" | "subfolder" | null>(null);
+/** What a drop of `drag` on folder `target` (null: the top) does. */
+function dropOn(drag: Drag, target: string | null, props: Props) {
+  if (drag.kind === "note") void props.onMoveNote(drag.id, target);
+  else void props.onMoveFolder(drag.id, target);
+}
+
+function startDrag(e: DragEvent, drag: Drag) {
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", `${drag.kind}:${drag.id}`);
+}
+
+function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
+  const { folder, notes, folders, selectedId, onSelect, onNew, tree } = props;
+  const [form, setForm] = useState<"rename" | "subfolder" | "move" | null>(
+    null,
+  );
+  const [over, setOver] = useState(false);
+  const open = !tree.closed.has(folder.id);
+  // A folder cannot go into itself or into what it holds.
+  const blocked =
+    tree.drag?.kind === "folder" ? withinFolder(folders, tree.drag.id) : null;
+  const canDrop = tree.drag !== null && !blocked?.has(folder.id);
   const inside = notes.filter((n) => n.folderId === folder.id);
   const children = folders.filter((f) => f.parentId === folder.id);
   const empty = inside.length === 0 && children.length === 0;
   const tool = (label: string, name: string, run: () => void) => (
-    <button type="button" className="link-button" aria-label={`${name} ${folder.name}`} onClick={run}>
+    <button
+      type="button"
+      className="link-button"
+      aria-label={`${name} ${folder.name}`}
+      onClick={run}
+    >
       {label}
     </button>
   );
 
   return (
     <section className="folder" aria-label={`Folder ${folder.name}`}>
-      <div className="folder-head">
+      <div
+        className="folder-head"
+        draggable={form === null}
+        data-drop={over && canDrop ? "true" : undefined}
+        onDragStart={(e) => {
+          e.stopPropagation();
+          startDrag(e, { kind: "folder", id: folder.id });
+          tree.setDrag({ kind: "folder", id: folder.id });
+        }}
+        onDragEnd={() => {
+          tree.setDrag(null);
+          setOver(false);
+        }}
+        onDragOver={(e) => {
+          if (canDrop) {
+            e.preventDefault();
+            setOver(true);
+          }
+        }}
+        onDragLeave={() => {
+          setOver(false);
+        }}
+        onDrop={(e) => {
+          setOver(false);
+          if (!tree.drag || !canDrop) return;
+          e.preventDefault();
+          e.stopPropagation();
+          dropOn(tree.drag, folder.id, props);
+        }}
+      >
         {form === "rename" ? (
           <NameForm
             label="Folder name"
@@ -153,7 +328,27 @@ function FolderGroup(props: Props & { folder: Folder }) {
           />
         ) : (
           <>
-            <h2 className="folder-name label">{folder.name}</h2>
+            <h2 className="folder-name label">
+              <button
+                type="button"
+                className="folder-toggle"
+                aria-expanded={open}
+                aria-label={`${open ? "Fold" : "Open"} folder ${folder.name}`}
+                onClick={() => {
+                  tree.toggle(folder.id);
+                }}
+              >
+                <span className="folder-chevron mono" aria-hidden="true">
+                  {open ? "▾" : "▸"}
+                </span>
+                {folder.name}
+                <span className="folder-count mono" aria-hidden="true">
+                  {folder.notes + folder.folders > 0
+                    ? folder.notes + folder.folders
+                    : ""}
+                </span>
+              </button>
+            </h2>
             <span className="folder-tools">
               {tool("+note", "New note in", () => {
                 onNew(folder.id);
@@ -163,6 +358,9 @@ function FolderGroup(props: Props & { folder: Folder }) {
               })}
               {tool("rename", "Rename", () => {
                 setForm("rename");
+              })}
+              {tool("move", "Move", () => {
+                setForm("move");
               })}
               {!empty &&
                 tool("export", "Export", () => {
@@ -176,6 +374,37 @@ function FolderGroup(props: Props & { folder: Folder }) {
           </>
         )}
       </div>
+      {form === "move" && (
+        <div className="folder-head">
+          <select
+            className="field"
+            aria-label={`Move ${folder.name} to`}
+            value={folder.parentId ?? ""}
+            autoFocus
+            onChange={(e) => {
+              const target = e.target.value || null;
+              setForm(null);
+              if (target !== folder.parentId)
+                void props.onMoveFolder(folder.id, target);
+            }}
+            onBlur={() => {
+              setForm(null);
+            }}
+          >
+            <option value="">Top level</option>
+            {treeOrder(folders)
+              .filter(
+                ({ folder: f }) => !withinFolder(folders, folder.id).has(f.id),
+              )
+              .map(({ folder: f, depth }) => (
+                <option key={f.id} value={f.id}>
+                  {"\u2003".repeat(depth)}
+                  {f.name}
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
       {form === "subfolder" && (
         <div className="folder-head">
           <NameForm
@@ -191,13 +420,20 @@ function FolderGroup(props: Props & { folder: Folder }) {
           />
         </div>
       )}
-      {empty ? <p className="folder-empty hint">Empty</p> : null}
-      {inside.length > 0 && (
-        <NoteItems label={folder.name} notes={inside} selectedId={selectedId} onSelect={onSelect} />
+      {open && empty ? <p className="folder-empty hint">Empty</p> : null}
+      {open && inside.length > 0 && (
+        <NoteItems
+          label={folder.name}
+          notes={inside}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          tree={tree}
+        />
       )}
-      {children.map((child) => (
-        <FolderGroup key={child.id} {...props} folder={child} />
-      ))}
+      {open &&
+        children.map((child) => (
+          <FolderGroup key={child.id} {...props} folder={child} />
+        ))}
     </section>
   );
 }

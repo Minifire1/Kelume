@@ -64,6 +64,8 @@ pub enum NotesError {
     FolderExists,
     #[error("Folders can be at most {MAX_FOLDER_DEPTH} levels deep.")]
     FolderTooDeep,
+    #[error("A folder cannot be moved into itself or into a folder inside it.")]
+    FolderIntoItself,
     #[error("The folder still holds {notes} notes and {folders} folders. Move or delete them first.")]
     FolderNotEmpty { notes: u32, folders: u32 },
     /// The note was saved from somewhere else since the editor loaded it.
@@ -201,6 +203,56 @@ impl Notes {
         if !self.store.rename_folder(id, &name)? {
             return Err(NotesError::FolderNotFound);
         }
+        self.folder(id)
+    }
+
+    /// Moves a folder, with its notes and folders, into `parent_id`, or to
+    /// the top with `None`. Refused if that would put it inside itself,
+    /// nest anything deeper than [`MAX_FOLDER_DEPTH`], or clash with a
+    /// folder of the same name there. Needs a `note.write` permit for it.
+    pub fn move_folder(&self, permit: &Permit, id: &str, parent_id: Option<&str>) -> Result<FolderRow> {
+        require(permit, Action::NoteWrite, id)?;
+        let folder = self.folder(id)?;
+        if folder.parent_id.as_deref() == parent_id {
+            return Ok(folder);
+        }
+        let all = self.store.folders()?;
+        // How many levels the moved folder and the folders under it take up.
+        let mut height = 1;
+        let mut level = vec![id.to_owned()];
+        while !level.is_empty() {
+            let next: Vec<String> = all
+                .iter()
+                .filter(|f| f.parent_id.as_ref().is_some_and(|p| level.contains(p)))
+                .map(|f| f.id.clone())
+                .collect();
+            if next.is_empty() {
+                break;
+            }
+            height += 1;
+            if height > all.len() {
+                break; // a loop cannot be stored, but never spin on one
+            }
+            level = next;
+        }
+        let above = match parent_id {
+            Some(parent) => {
+                let path = self.folder_path(parent)?;
+                if path.iter().any(|f| f.id == id) {
+                    return Err(NotesError::FolderIntoItself);
+                }
+                path.len()
+            }
+            None => 0,
+        };
+        if above + height > MAX_FOLDER_DEPTH {
+            return Err(NotesError::FolderTooDeep);
+        }
+        self.clean_folder_name(&folder.name, parent_id, Some(id))?;
+        if !self.store.move_folder(id, parent_id)? {
+            return Err(NotesError::FolderNotFound);
+        }
+        tracing::info!(folder = %id, "folder moved");
         self.folder(id)
     }
 

@@ -1,5 +1,15 @@
+import { useState } from "react";
+
 import type { Conversation } from "../api/client";
+import { ChatListSort } from "./ChatListSort";
 import { shortDate } from "./format";
+import {
+  DEFAULT_VIEW,
+  applyView,
+  isFiltered,
+  modelLabel,
+  type ListView,
+} from "./listView";
 
 interface Props {
   conversations: Conversation[];
@@ -12,7 +22,17 @@ interface Props {
   busyIds: ReadonlySet<string>;
 }
 
-export function ConversationList({ conversations, query, onQuery, selectedId, onSelect, onNew, busyIds }: Props) {
+export function ConversationList({
+  conversations,
+  query,
+  onQuery,
+  selectedId,
+  onSelect,
+  onNew,
+  busyIds,
+}: Props) {
+  const [view, setView] = useState<ListView>(DEFAULT_VIEW);
+  const shown = applyView(conversations, view);
   return (
     <div className="conversations">
       <div className="conversations-tools">
@@ -39,13 +59,25 @@ export function ConversationList({ conversations, query, onQuery, selectedId, on
           </span>
         </button>
       </div>
-      {conversations.length === 0 ? (
+      {conversations.length > 0 || isFiltered(view) ? (
+        <ChatListSort
+          conversations={conversations}
+          view={view}
+          onView={setView}
+          shown={shown.length}
+        />
+      ) : null}
+      {shown.length === 0 ? (
         <p className="conversations-empty hint">
-          {query.trim() ? `No titles contain “${query.trim()}”.` : "Conversations you start appear here."}
+          {conversations.length > 0
+            ? "No conversation matches these filters."
+            : query.trim()
+              ? `No titles contain “${query.trim()}”.`
+              : "Conversations you start appear here."}
         </p>
       ) : (
         <ul className="conversation-list" aria-label="Conversations">
-          {conversations.map((c) => (
+          {shown.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
@@ -57,7 +89,12 @@ export function ConversationList({ conversations, query, onQuery, selectedId, on
               >
                 <span className="conversation-title">{c.title}</span>
                 <span className="conversation-meta mono">
-                  {busyIds.has(c.id) ? <span className="busy-dot" aria-label="writing" /> : null}
+                  {busyIds.has(c.id) ? (
+                    <span className="busy-dot" aria-label="writing" />
+                  ) : null}
+                  {view.sort === "model" && c.model
+                    ? `${modelLabel(c)} · `
+                    : ""}
                   {shortDate(c.updatedAt)}
                 </span>
               </button>

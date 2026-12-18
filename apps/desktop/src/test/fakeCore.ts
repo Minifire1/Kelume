@@ -1109,6 +1109,19 @@ export function fakeCore(options: Options = {}) {
         folder.name = String(args.name).trim();
         return folderView(folder);
       }
+      case "move_folder": {
+        const folder = folders.get(String(args.folderId)) ?? fail("not_found", "This folder no longer exists.");
+        const parentId = (args.parentId as string | null) ?? null;
+        for (let at = parentId; at !== null; at = folders.get(at)?.parentId ?? null) {
+          if (!folders.has(at)) fail("not_found", "This folder no longer exists.");
+          if (at === folder.id) fail("invalid_input", "A folder cannot be moved into itself or into a folder inside it.");
+        }
+        if ([...folders.values()].some((f) => f.id !== folder.id && f.parentId === parentId && f.name.toLowerCase() === folder.name.toLowerCase())) {
+          fail("invalid_input", "There is already a folder with that name here.");
+        }
+        folder.parentId = parentId;
+        return folderView(folder);
+      }
       case "delete_folder": {
         const folder = folders.get(String(args.folderId)) ?? fail("not_found", "This folder no longer exists.");
         const view = folderView(folder);

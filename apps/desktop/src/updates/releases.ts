@@ -14,6 +14,12 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.1",
+    summary: "Folders you can fold and drag, and a sorted, filterable chat list.",
+    notes: `- **Folder tree.** Click a folder's name in Notes to fold it shut or open it. Drag a note or a whole folder onto another folder to move it there, or drop it on empty space to take it out of its folder. **move** beside a folder's name does the same from a list.
+- **Sort and filter chats.** Above the chat list, **Sort and filter** sorts by newest, oldest, title or model, and narrows the list to a date range or one model.`,
+  },
+  {
     version: "1.2.5",
     summary: "A clearer Today on Home, the right model name, Unload, and an option to close to the tray.",
     notes: `- **Close to tray.** Turn on **Settings › Window › Close to tray** and the close button hides Kelume next to the Windows clock instead of quitting. Click the icon to bring it back; **Quit Kelume** in its menu still quits. Off unless you turn it on.

@@ -44,6 +44,7 @@ const COMMANDS: &[&str] = &[
     "folders",
     "create_folder",
     "rename_folder",
+    "move_folder",
     "delete_folder",
     "notes",
     "note",

@@ -205,6 +205,13 @@ export function NotesSection({ focusOnMount, open, onAttachToChat, createRequest
           onRenameFolder={(id, name) => attempt(() => api.renameFolder(id, name))}
           onDeleteFolder={(id) => void attempt(() => api.deleteFolder(id))}
           onExportFolder={(id) => void exportFolder(id)}
+          onMoveFolder={(id, parentId) => attempt(() => api.moveFolder(id, parentId))}
+          onMoveNote={(id, folderId) =>
+            attempt(async () => {
+              const moved = await api.moveNote(id, folderId);
+              setCurrent((c) => (c?.id === moved.id ? { ...c, folderId: moved.folderId } : c));
+            })
+          }
         />
       </div>
       <div className="chat-main">

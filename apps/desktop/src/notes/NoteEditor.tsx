@@ -70,6 +70,13 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
     },
   });
 
+  // The note was moved from the list (drag or "move") while it is open.
+  const [seenFolder, setSeenFolder] = useState(initial.folderId);
+  if (seenFolder !== initial.folderId) {
+    setSeenFolder(initial.folderId);
+    setNote((n) => ({ ...n, folderId: initial.folderId }));
+  }
+
   const isDirty = () => draft.current.title !== saved.current.title || draft.current.body !== saved.current.body;
 
   const save = useCallback(async (): Promise<void> => {
