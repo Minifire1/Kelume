@@ -48,7 +48,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 19,
-  appVersion: "1.2.5",
+  appVersion: "1.3.0",
   schemaVersion: 9,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
