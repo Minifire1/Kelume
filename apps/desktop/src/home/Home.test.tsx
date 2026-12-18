@@ -29,8 +29,10 @@ describe("Home", () => {
 
     const callouts = within(screen.getByRole("region", { name: /What are we working on/ }));
     expect(await callouts.findByText("1 of 2 loaded")).toBeInTheDocument();
-    expect(await callouts.findByText("1 active hour")).toBeInTheDocument();
-    expect(callouts.getByText("1 reply")).toBeInTheDocument();
+    expect(await callouts.findByText("1 reply")).toBeInTheDocument();
+    // A clock time, never a duration (v1.2.5: "1 active hour" read like time spent).
+    expect(callouts.getByText(/^at \d\d:\d\d$/)).toBeInTheDocument();
+    expect(callouts.queryByText(/hour/)).not.toBeInTheDocument();
     expect(callouts.getByText("Cloud is off")).toBeInTheDocument();
     expect(callouts.getByText("READY")).toBeInTheDocument();
   });

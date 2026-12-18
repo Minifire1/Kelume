@@ -31,6 +31,7 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("set_sound", Audited("settings.write")),
     ("set_behaviours", Audited("settings.write")),
     ("set_text_size", Audited("settings.write")),
+    ("set_close_to_tray", Audited("settings.write")),
     (
         "set_zoom",
         Exempt("view state: remembers a zoom between 50% and 200% and applies it to the window; grants nothing"),
@@ -50,6 +51,12 @@ const EFFECTS: &[(&str, Effect)] = &[
         "load_model",
         Exempt(
             "asks the local Ollama to load a model it lists as installed; sends no user content, and Egress refuses non-local hosts",
+        ),
+    ),
+    (
+        "unload_model",
+        Exempt(
+            "asks the local Ollama to free a model it lists as installed; sends no user content, and Egress refuses non-local hosts",
         ),
     ),
     ("conversations", Exempt("reads the database")),
@@ -177,6 +184,7 @@ async fn every_sensitive_command_records_a_decision() {
             "set_colors" => drop(api.set_colors(kelume_api::CustomColors::default()).unwrap()),
             "set_behaviours" => drop(api.set_behaviours(kelume_api::Behaviours::default()).unwrap()),
             "set_text_size" => drop(api.set_text_size(kelume_api::TextSize::Large).unwrap()),
+            "set_close_to_tray" => drop(api.set_close_to_tray(true).unwrap()),
             "set_sound" => drop(api.set_sound(kelume_api::SoundPreferences { enabled: false, volume: 40 }).unwrap()),
             "set_ollama_url" => drop(api.set_ollama_url(&url).unwrap()),
             "send_message" => {

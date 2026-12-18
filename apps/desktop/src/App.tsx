@@ -438,6 +438,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               cloud={cloud.status}
               state={nucleusState}
               cloudActive={chatActivity.cloud && chatActivity.phase !== "idle"}
+              activeModel={chatActivity.phase === "idle" ? null : (chatActivity.model ?? null)}
+              defaultModel={boot.prefs.defaultModel}
               focusOnMount={focusHeading}
               onOpenChat={openChat}
               onOpenNotes={() => {

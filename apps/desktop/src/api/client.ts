@@ -177,6 +177,10 @@ export const api = {
   ollamaStatus: () => invoke<OllamaStatus>("ollama_status"),
   /** Loads an installed local model into memory now, so the next reply starts sooner (v1.2.3). Sends no user content. */
   loadModel: (model: string) => invoke<null>("load_model", { model }),
+  /** Frees an installed local model's memory now (v1.2.5). Sends no user content. */
+  unloadModel: (model: string) => invoke<null>("unload_model", { model }),
+  /** Settings › Window › Close to tray (v1.2.5). */
+  setCloseToTray: (enabled: boolean) => recorded(invoke<Preferences>("set_close_to_tray", { enabled })),
   /** Records that the welcome screen was closed; it is not shown again. */
   finishWelcome: () => recorded(invoke<Preferences>("finish_welcome")),
 

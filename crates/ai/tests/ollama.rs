@@ -33,6 +33,22 @@ async fn reports_which_models_are_loaded_in_memory() {
 
     mock.set_loaded(&["qwen3:8b", "gemma3:4b"]);
     assert_eq!(ollama.loaded_models().await.unwrap(), ["gemma3:4b", "qwen3:8b"], "sorted by name");
+    let loaded = ollama.loaded().await.unwrap();
+    assert_eq!(loaded[0].expires_at.as_deref(), Some(MockOllama::EXPIRES_AT), "unload time passed on as written");
+}
+
+#[tokio::test]
+async fn unloads_a_model_with_keep_alive_zero_and_generates_nothing() {
+    let mock = MockOllama::start().await;
+    mock.set_models(&["qwen3:8b", "gemma3:4b"]);
+    mock.set_loaded(&["qwen3:8b", "gemma3:4b"]);
+    let ollama = client(&mock);
+
+    ollama.unload("qwen3:8b").await.unwrap();
+    assert_eq!(ollama.loaded_models().await.unwrap(), ["gemma3:4b"]);
+    let request = &mock.chat_requests()[0];
+    assert_eq!(request["keep_alive"], 0);
+    assert_eq!(request["messages"], serde_json::json!([]), "nothing is generated");
 }
 
 #[tokio::test]

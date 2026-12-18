@@ -49,7 +49,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 17;
+pub const API_VERSION: u32 = 18;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -62,6 +62,8 @@ const SOUND_KEY: &str = "ui.sound";
 /// JSON of [`Behaviours`] (v1.2.2).
 const BEHAVIOURS_KEY: &str = "ui.behaviours";
 const OLLAMA_URL_KEY: &str = "ollama.url";
+/// "on" when the close button hides Kelume to the tray (v1.2.5). Off when missing.
+const CLOSE_TO_TRAY_KEY: &str = "window.close_to_tray";
 const DEFAULT_MODEL_KEY: &str = "chat.default_model";
 /// Set once the welcome screen has been closed. Any value counts.
 const WELCOME_KEY: &str = "app.welcome_done";
@@ -226,6 +228,7 @@ impl Api {
             welcome_done: self.store.get_setting(WELCOME_KEY)?.is_some(),
             reply_length: self.chat.reply_length()?.into(),
             update_check: self.update_check_enabled()?,
+            close_to_tray: self.close_to_tray()?,
             last_seen_version: self.store.get_setting(updates::SEEN_KEY)?,
             show_whats_new: updates::show_whats_new(
                 self.store.get_setting(WELCOME_KEY)?.is_some(),
@@ -233,6 +236,19 @@ impl Api {
                 self.store.get_setting(updates::SEEN_KEY)?.as_deref(),
             ),
         })
+    }
+
+    /// Whether the close button hides Kelume to the tray instead of quitting
+    /// (v1.2.5). Off unless the user turned it on.
+    pub fn close_to_tray(&self) -> Result<bool, ApiError> {
+        Ok(self.store.get_setting(CLOSE_TO_TRAY_KEY)?.as_deref() == Some("on"))
+    }
+
+    /// Settings › Window › Close to tray (v1.2.5).
+    pub fn set_close_to_tray(&self, enabled: bool) -> Result<Preferences, ApiError> {
+        self.write_setting(CLOSE_TO_TRAY_KEY, if enabled { "on" } else { "off" })?;
+        tracing::info!(enabled, "close to tray setting saved");
+        self.preferences()
     }
 
     fn update_check_enabled(&self) -> Result<bool, ApiError> {
@@ -386,20 +402,39 @@ impl Api {
         Ok(())
     }
 
+    /// Frees an installed local model's memory now (v1.2.5, Home's model
+    /// shelf). Sends no user content. A name Ollama does not list is refused
+    /// before anything is sent.
+    pub async fn unload_model(&self, model: &str) -> Result<(), ApiError> {
+        let ollama = self.ollama()?;
+        let failed = |e: kelume_ai::AiError| ApiError::new(ErrorCode::Ollama, e.to_string());
+        let installed = ollama.models().await.map_err(failed)?;
+        if !installed.iter().any(|m| m.name == model) {
+            return Err(ApiError::new(ErrorCode::NotFound, format!("Ollama has no model called {model}.")));
+        }
+        ollama.unload(model).await.map_err(failed)?;
+        tracing::info!(model, "model unloaded from Home");
+        Ok(())
+    }
+
     pub async fn ollama_status(&self) -> Result<OllamaStatus, ApiError> {
         let ollama = self.ollama()?;
         let address = ollama.base_url().as_str().trim_end_matches('/').to_owned();
         let result = async { Ok::<_, kelume_ai::AiError>((ollama.version().await?, ollama.models().await?)) }.await;
         Ok(match result {
-            Ok((version, models)) => OllamaStatus {
-                address,
-                state: OllamaState::Ready,
-                version: Some(version),
-                models: models.into_iter().map(Into::into).collect(),
+            Ok((version, models)) => {
                 // Only a hint for the interface: failing to ask is not an error.
-                loaded_models: ollama.loaded_models().await.unwrap_or_default(),
-                message: None,
-            },
+                let loaded = ollama.loaded().await.unwrap_or_default();
+                OllamaStatus {
+                    address,
+                    state: OllamaState::Ready,
+                    version: Some(version),
+                    models: models.into_iter().map(Into::into).collect(),
+                    unload_times: loaded.iter().filter_map(|m| m.expires_at.clone()).collect(),
+                    loaded_models: loaded.into_iter().map(|m| m.name).collect(),
+                    message: None,
+                }
+            }
             Err(err) => {
                 let state = match err {
                     kelume_ai::AiError::Unreachable { .. } => OllamaState::Unreachable,
@@ -412,6 +447,7 @@ impl Api {
                     version: None,
                     models: Vec::new(),
                     loaded_models: Vec::new(),
+                    unload_times: Vec::new(),
                     message: Some(err.to_string()),
                 }
             }
@@ -967,6 +1003,19 @@ mod tests {
     }
 
     #[test]
+    fn close_to_tray_is_off_by_default_and_persists() {
+        let tmp = tempfile::tempdir().unwrap();
+        {
+            let api = api_in(&tmp);
+            assert!(!api.preferences().unwrap().close_to_tray);
+            assert!(api.set_close_to_tray(true).unwrap().close_to_tray);
+        }
+        let api = api_in(&tmp);
+        assert!(api.close_to_tray().unwrap(), "kept across restarts");
+        assert!(!api.set_close_to_tray(false).unwrap().close_to_tray);
+    }
+
+    #[test]
     fn behaviours_default_on_persist_and_survive_junk() {
         let tmp = tempfile::tempdir().unwrap();
         let off = Behaviours { idle_animation: false, sound_variation: true, reply_notice: false };
@@ -1101,6 +1150,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn unload_model_frees_an_installed_model_and_refuses_others() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (api, mock) = api_with_mock(&tmp).await;
+        api.load_model("qwen3:8b").await.unwrap();
+        api.unload_model("qwen3:8b").await.unwrap();
+        assert!(api.ollama_status().await.unwrap().loaded_models.is_empty());
+        assert_eq!(mock.chat_requests()[1]["keep_alive"], 0);
+        let err = api.unload_model("nope:1b").await.unwrap_err();
+        assert_eq!(mock.chat_requests().len(), 2, "an unknown name is refused before sending");
+        assert_eq!(err.code, ErrorCode::NotFound);
+    }
+
+    #[tokio::test]
     async fn status_lists_models_or_explains_that_ollama_is_not_running() {
         let tmp = tempfile::tempdir().unwrap();
         let (api, mock) = api_with_mock(&tmp).await;
@@ -1111,7 +1173,9 @@ mod tests {
         assert_eq!(status.models.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["gemma3:4b", "qwen3:8b"]);
         assert!(status.loaded_models.is_empty(), "installed is not loaded");
         mock.set_loaded(&["qwen3:8b"]);
-        assert_eq!(api.ollama_status().await.unwrap().loaded_models, ["qwen3:8b"]);
+        let status = api.ollama_status().await.unwrap();
+        assert_eq!(status.loaded_models, ["qwen3:8b"]);
+        assert_eq!(status.unload_times, [kelume_ai::testing::MockOllama::EXPIRES_AT]);
 
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         api.set_ollama_url(&format!("127.0.0.1:{port}")).unwrap();

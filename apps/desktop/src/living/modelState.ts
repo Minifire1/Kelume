@@ -14,14 +14,17 @@ export interface ChatActivity {
 export const IDLE: ChatActivity = { phase: "idle", cloud: false };
 
 /**
- * The model name the top bar shows, from facts only (v1.2.2): the model
- * writing the reply right now, else the one Ollama holds in memory, else
- * the last one used if it is installed, else the first installed.
+ * The model name the top bar and Home show, from facts only (v1.2.2): the
+ * model writing the reply right now, else the one Ollama holds in memory
+ * (the last one used if it is among them, v1.2.5), else the last one used
+ * if it is installed, else the first installed.
  */
 export function shownModel(ollama: OllamaStatus | null, activeModel: string | null, defaultModel: string | null): string | null {
   if (activeModel) return activeModel;
   if (ollama?.state !== "ready") return null;
   const installed = ollama.models.map((m) => m.name);
+  // Several in memory: the one used last is the one the user is working with (v1.2.5).
+  if (defaultModel && ollama.loadedModels.includes(defaultModel) && installed.includes(defaultModel)) return defaultModel;
   const loaded = ollama.loadedModels.find((name) => installed.includes(name));
   if (loaded) return loaded;
   return defaultModel && installed.includes(defaultModel) ? defaultModel : (installed[0] ?? null);

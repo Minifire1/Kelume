@@ -18,4 +18,6 @@ pub use anthropic::{Anthropic, CloudModel, CloudStream, PreparedRequest};
 pub use credentials::{CredentialError, MemoryStore, SecretStore, SystemStore};
 pub use error::AiError;
 pub use length::{ReplyLength, is_cut_off};
-pub use ollama::{ChatChunk, ChatTurn, ModelInfo, Ollama, ReplyStats, ReplyStream, Role, TokenUsage, context_window};
+pub use ollama::{
+    ChatChunk, ChatTurn, LoadedModel, ModelInfo, Ollama, ReplyStats, ReplyStream, Role, TokenUsage, context_window,
+};

@@ -11,19 +11,19 @@ const statusBar = () => screen.getByRole("contentinfo", { name: "Status" });
 
 describe("update check", () => {
   it("shows a newer release in the status bar, which leads to Settings › Updates", async () => {
-    const core = fakeCore({ latestRelease: "1.2.5" });
+    const core = fakeCore({ latestRelease: "1.2.6" });
     const user = userEvent.setup();
     render(<App initialSection="chat" />);
 
-    const notice = await within(statusBar()).findByRole("button", { name: "Kelume 1.2.5 is available" });
+    const notice = await within(statusBar()).findByRole("button", { name: "Kelume 1.2.6 is available" });
     expect(core.githubRequests()).toBe(1);
     await user.click(notice);
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Updates" });
     expect(heading).toHaveFocus();
-    expect(screen.getByText(/Kelume 1\.2\.5 is available, published .*You have 1\.2\.4/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Get Kelume 1.2.5" }));
-    expect(core.openedPages()).toEqual(["1.2.5"]);
+    expect(screen.getByText(/Kelume 1\.2\.6 is available, published .*You have 1\.2\.5/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Get Kelume 1.2.6" }));
+    expect(core.openedPages()).toEqual(["1.2.6"]);
   });
 
   it("says nothing in the status bar while up to date, and Check now asks again", async () => {
@@ -35,14 +35,14 @@ describe("update check", () => {
     expect(within(statusBar()).queryByRole("button")).toBeNull();
     expect(core.githubRequests()).toBe(1);
 
-    core.publish("1.2.5");
+    core.publish("1.2.6");
     await user.click(screen.getByRole("button", { name: "Check now" }));
-    expect(await within(statusBar()).findByRole("button", { name: "Kelume 1.2.5 is available" })).toBeInTheDocument();
+    expect(await within(statusBar()).findByRole("button", { name: "Kelume 1.2.6 is available" })).toBeInTheDocument();
     expect(core.githubRequests()).toBe(2);
   });
 
   it("sends nothing while switched off, and the switch is a recorded settings change", async () => {
-    const core = fakeCore({ updateCheck: false, latestRelease: "1.2.5" });
+    const core = fakeCore({ updateCheck: false, latestRelease: "1.2.6" });
     const user = userEvent.setup();
     render(<App initialSection="chat" />);
     await user.click(await screen.findByRole("button", { name: /Settings/ }));
@@ -52,7 +52,7 @@ describe("update check", () => {
     expect(within(statusBar()).queryByRole("button")).toBeNull();
 
     await user.click(screen.getByRole("radio", { name: "Automatically" }));
-    expect(await within(statusBar()).findByRole("button", { name: "Kelume 1.2.5 is available" })).toBeInTheDocument();
+    expect(await within(statusBar()).findByRole("button", { name: "Kelume 1.2.6 is available" })).toBeInTheDocument();
     expect(core.githubRequests()).toBe(1);
     expect(core.audit().map((e) => e.resource)).toContain("updates.check");
   });
@@ -95,7 +95,7 @@ describe("What's new", () => {
     render(<App initialSection="chat" />);
     const dialog = await screen.findByRole("dialog", { name: "What's new" });
     const versions = within(dialog).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
-    expect(versions).toEqual(["Version 1.2.4", "Version 1.2.3", "Version 1.2.2", "Version 1.2.1", "Version 1.2.0", "Version 1.1.4", "Version 1.1.3"]);
+    expect(versions).toEqual(["Version 1.2.5", "Version 1.2.4", "Version 1.2.3", "Version 1.2.2", "Version 1.2.1", "Version 1.2.0", "Version 1.1.4", "Version 1.1.3"]);
     fireEvent(dialog, new Event("cancel"));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();

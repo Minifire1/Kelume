@@ -5,8 +5,14 @@
 //! note reach the webview over a channel the UI opens with `watch_tray`, so
 //! the webview needs no event permission; an action picked while the UI is
 //! still loading waits and is delivered when it subscribes.
+//!
+//! Close to tray (v1.2.5, Settings › Window, off by default): the close
+//! button hides Kelume here instead of quitting. Quit in this menu still
+//! quits. Without an icon (no notification area) the close button always
+//! quits, so Kelume can never be hidden with no way back.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -62,12 +68,18 @@ impl TrayInbox {
     }
 }
 
-/// The Show/Hide item, kept so its label can follow the window.
+/// The Show/Hide item, kept so its label can follow the window. Only
+/// managed once the icon is in the notification area.
 struct ToggleItem<R: Runtime>(MenuItem<R>);
+
+/// Set by Quit, so the close it starts is never turned into a hide.
+#[derive(Default)]
+struct Quitting(AtomicBool);
 
 /// Adds the icon. A failure (for example no notification area) only costs
 /// the icon; Kelume still runs.
 pub fn install<R: Runtime>(app: &AppHandle<R>) {
+    app.manage(Quitting::default());
     if let Err(err) = build(app) {
         tracing::warn!(error = %err, "could not add the notification-area icon");
     }
@@ -80,7 +92,6 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<TrayIcon<R>> {
     let quit = MenuItem::with_id(app, QUIT, "Quit Kelume", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&new_chat, &new_note, &separator, &toggle, &quit])?;
-    app.manage(ToggleItem(toggle));
 
     let mut builder = TrayIconBuilder::with_id("kelume")
         .tooltip("Kelume")
@@ -95,7 +106,10 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<TrayIcon<R>> {
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
-    builder.build(app)
+    let tray = builder.build(app)?;
+    // Managed only now: its presence tells close-to-tray the icon is there.
+    app.manage(ToggleItem(toggle));
+    Ok(tray)
 }
 
 fn on_menu<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
@@ -121,16 +135,21 @@ fn toggle<R: Runtime>(app: &AppHandle<R>) {
     let visible = window.is_visible().unwrap_or(true);
     let minimized = window.is_minimized().unwrap_or(false);
     if visible && !minimized {
-        // The webview too: hiding only the window leaves WebView2 thinking it
-        // is on screen, so the page would keep drawing in the tray.
-        let _ = AsRef::<tauri::Webview<R>>::as_ref(&window).hide();
-        if let Err(err) = window.hide() {
-            tracing::warn!(error = %err, "could not hide the main window");
-        }
-        set_toggle_label(app, false);
+        hide(&window);
     } else {
         show(app);
     }
+}
+
+/// Hides the main window to the tray.
+fn hide<R: Runtime>(window: &tauri::WebviewWindow<R>) {
+    // The webview too: hiding only the window leaves WebView2 thinking it
+    // is on screen, so the page would keep drawing in the tray.
+    let _ = AsRef::<tauri::Webview<R>>::as_ref(window).hide();
+    if let Err(err) = window.hide() {
+        tracing::warn!(error = %err, "could not hide the main window");
+    }
+    set_toggle_label(window.app_handle(), false);
 }
 
 /// Shows, restores and focuses the main window.
@@ -150,6 +169,9 @@ pub fn show<R: Runtime>(app: &AppHandle<R>) {
 /// Closes the main window the normal way, so its place is saved
 /// (`window::on_event`) before Kelume exits.
 fn quit<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(quitting) = app.try_state::<Quitting>() {
+        quitting.0.store(true, Ordering::SeqCst);
+    }
     match app.get_webview_window(MAIN) {
         Some(window) => {
             if window.close().is_err() {
@@ -169,11 +191,33 @@ fn set_toggle_label<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 /// Keeps the Show/Hide label right when the window is minimized or
 /// restored with the title bar buttons or the taskbar.
 pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEvent) {
-    if window.label() != MAIN || !matches!(event, tauri::WindowEvent::Resized(_)) {
+    if window.label() != MAIN {
+        return;
+    }
+    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        let app = window.app_handle();
+        let quitting = app.try_state::<Quitting>().is_some_and(|q| q.0.load(Ordering::SeqCst));
+        let icon_there = app.try_state::<ToggleItem<R>>().is_some();
+        let wanted = app.state::<crate::Core>().api().is_ok_and(|core| core.close_to_tray().unwrap_or(false));
+        if should_hide_on_close(wanted, icon_there, quitting) {
+            api.prevent_close();
+            if let Some(main) = app.get_webview_window(MAIN) {
+                hide(&main);
+            }
+        }
+        return;
+    }
+    if !matches!(event, tauri::WindowEvent::Resized(_)) {
         return;
     }
     let on_screen = window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false);
     set_toggle_label(window.app_handle(), on_screen);
+}
+
+/// The close button hides to the tray only when the user asked for it, the
+/// icon is there to bring Kelume back, and the close was not started by Quit.
+pub fn should_hide_on_close(close_to_tray: bool, icon_there: bool, quitting: bool) -> bool {
+    close_to_tray && icon_there && !quitting
 }
 
 /// The Show/Hide item's text for a window that is (or isn't) on screen.
@@ -189,6 +233,14 @@ mod tests {
     fn actions_are_sent_as_camel_case_names() {
         assert_eq!(serde_json::to_value(TrayAction::NewChat).unwrap(), "newChat");
         assert_eq!(serde_json::to_value(TrayAction::NewNote).unwrap(), "newNote");
+    }
+
+    #[test]
+    fn close_hides_only_when_asked_with_an_icon_and_not_quitting() {
+        assert!(should_hide_on_close(true, true, false));
+        assert!(!should_hide_on_close(false, true, false), "off by default: close quits");
+        assert!(!should_hide_on_close(true, false, false), "no icon: never hidden with no way back");
+        assert!(!should_hide_on_close(true, true, true), "Quit in the tray menu still quits");
     }
 
     #[test]

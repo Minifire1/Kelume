@@ -5,20 +5,21 @@ import { fileSize } from "../chat/format";
 
 /**
  * "Models" on Home (v1.2.3): what Ollama has installed, which models are in
- * memory now, and a button to load one before you need it, so the first
- * reply does not wait. Loading sends no message and uses no cloud.
+ * memory now, a button to load one before you need it, so the first reply
+ * does not wait, and (v1.2.5) one to unload it and free the memory now.
+ * Neither sends a message or uses the cloud.
  */
 export function ModelShelf({ ollama, onChanged }: { ollama: OllamaStatus | null; onChanged: () => void }) {
   const [loading, setLoading] = useState<ReadonlySet<string>>(new Set());
-  const [error, setError] = useState<{ model: string; message: string } | null>(null);
+  const [error, setError] = useState<{ model: string; action: "loaded" | "unloaded"; message: string } | null>(null);
 
-  async function load(model: string) {
+  async function change(model: string, action: "load" | "unload") {
     setError(null);
     setLoading((s) => new Set(s).add(model));
     try {
-      await api.loadModel(model);
+      await (action === "load" ? api.loadModel(model) : api.unloadModel(model));
     } catch (e) {
-      setError({ model, message: toUiError(e).message });
+      setError({ model, action: action === "load" ? "loaded" : "unloaded", message: toUiError(e).message });
     } finally {
       setLoading((s) => {
         const next = new Set(s);
@@ -52,8 +53,19 @@ export function ModelShelf({ ollama, onChanged }: { ollama: OllamaStatus | null;
                 <span className="shelf-name mono">{m.name}</span>
                 <span className="shelf-facts mono">{facts}</span>
                 {isLoaded ? (
-                  <span className="slant-tag slant-tag-local">
-                    <span>In memory</span>
+                  <span className="shelf-actions">
+                    <span className="slant-tag slant-tag-local">
+                      <span>In memory</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="shelf-load shelf-unload"
+                      disabled={busy}
+                      aria-label={`Unload ${m.name} from memory`}
+                      onClick={() => void change(m.name, "unload")}
+                    >
+                      {busy ? "Unloading…" : "Unload"}
+                    </button>
                   </span>
                 ) : (
                   <button
@@ -61,7 +73,7 @@ export function ModelShelf({ ollama, onChanged }: { ollama: OllamaStatus | null;
                     className="shelf-load"
                     disabled={busy}
                     aria-label={`Load ${m.name} into memory`}
-                    onClick={() => void load(m.name)}
+                    onClick={() => void change(m.name, "load")}
                   >
                     {busy ? "Loading…" : "Load"}
                   </button>
@@ -73,10 +85,10 @@ export function ModelShelf({ ollama, onChanged }: { ollama: OllamaStatus | null;
       )}
       {error && (
         <p className="notice-error" role="alert">
-          {error.model} could not be loaded: {error.message}
+          {error.model} could not be {error.action}: {error.message}
         </p>
       )}
-      {ready && <p className="week-foot mono hint">A loaded model answers at once. Ollama unloads it after a while.</p>}
+      {ready && <p className="week-foot mono hint">A loaded model answers at once. Ollama unloads it after a while; Unload frees its memory now.</p>}
     </section>
   );
 }

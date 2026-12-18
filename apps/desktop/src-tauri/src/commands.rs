@@ -76,6 +76,11 @@ pub fn set_reply_length(core: State<'_, Core>, length: ReplyLength) -> Result<Pr
 }
 
 #[tauri::command]
+pub fn set_close_to_tray(core: State<'_, Core>, enabled: bool) -> Result<Preferences, ApiError> {
+    core.api()?.set_close_to_tray(enabled)
+}
+
+#[tauri::command]
 pub fn set_update_check(core: State<'_, Core>, enabled: bool) -> Result<Preferences, ApiError> {
     core.api()?.set_update_check(enabled)
 }
@@ -108,6 +113,11 @@ pub async fn ollama_status(core: State<'_, Core>) -> Result<OllamaStatus, ApiErr
 #[tauri::command]
 pub async fn load_model(core: State<'_, Core>, model: String) -> Result<(), ApiError> {
     core.api()?.load_model(&model).await
+}
+
+#[tauri::command]
+pub async fn unload_model(core: State<'_, Core>, model: String) -> Result<(), ApiError> {
+    core.api()?.unload_model(&model).await
 }
 
 #[tauri::command]

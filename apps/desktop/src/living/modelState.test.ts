@@ -10,6 +10,7 @@ function ollama(partial: Partial<OllamaStatus> = {}): OllamaStatus {
     version: "0.13.0",
     models: [{ name: "qwen3:8b", sizeBytes: 1, parameterSize: null, quantization: null }],
     loadedModels: [],
+    unloadTimes: [],
     message: null,
     ...partial,
   };

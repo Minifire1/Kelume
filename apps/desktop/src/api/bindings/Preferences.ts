@@ -29,6 +29,10 @@ welcomeDone: boolean, replyLength: ReplyLength,
  */
 updateCheck: boolean, 
 /**
+ * The close button hides Kelume to the tray instead of quitting (v1.2.5). Off by default.
+ */
+closeToTray: boolean, 
+/**
  * The version whose "What's new" was last closed; `None` before 1.1.4.
  */
 lastSeenVersion: string | null, 

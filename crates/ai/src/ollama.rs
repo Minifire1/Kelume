@@ -169,19 +169,22 @@ impl Ollama {
     /// read-only). It shows whether the model is awake or asleep. Callers
     /// treat a failure as "unknown": older Ollama versions lack the endpoint.
     pub async fn loaded_models(&self) -> Result<Vec<String>, AiError> {
+        Ok(self.loaded().await?.into_iter().map(|m| m.name).collect())
+    }
+
+    /// The models Ollama holds in memory right now, by name, each with the
+    /// time Ollama will unload it if nothing uses it (v1.2.5), so the
+    /// interface can look again then instead of polling.
+    pub async fn loaded(&self) -> Result<Vec<LoadedModel>, AiError> {
         #[derive(Deserialize)]
         struct Ps {
             #[serde(default)]
-            models: Vec<Running>,
-        }
-        #[derive(Deserialize)]
-        struct Running {
-            name: String,
+            models: Vec<LoadedModel>,
         }
         let ps: Ps = self.get_json("api/ps").await?;
-        let mut names: Vec<String> = ps.models.into_iter().map(|m| m.name).collect();
-        names.sort();
-        Ok(names)
+        let mut models = ps.models;
+        models.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(models)
     }
 
     /// Asks Ollama to load an installed model into memory now, so the next
@@ -204,6 +207,26 @@ impl Ollama {
             .body(serde_json::to_vec(&body).expect("serializable"));
         // Loading a large model from disk can take a while: the reply timeout, not the quick one.
         let response = self.send(request, self.response_timeout).await?;
+        self.check_model_response(model, response).await
+    }
+
+    /// Asks Ollama to free an installed model's memory now (v1.2.5, Home's
+    /// model shelf). A chat request with no messages and `keep_alive` 0 is
+    /// Ollama's documented way to do this; it generates nothing. Unloading a
+    /// model that is not in memory is harmless.
+    pub async fn unload(&self, model: &str) -> Result<(), AiError> {
+        let body = serde_json::json!({ "model": model, "messages": [], "stream": false, "keep_alive": 0 });
+        let request = self
+            .egress
+            .post(&self.endpoint("api/chat"))?
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(serde_json::to_vec(&body).expect("serializable"));
+        let response = self.send(request, self.response_timeout).await?;
+        self.check_model_response(model, response).await
+    }
+
+    /// Turns a failed load or unload answer into the right error.
+    async fn check_model_response(&self, model: &str, response: reqwest::Response) -> Result<(), AiError> {
         if !response.status().is_success() {
             let status = response.status();
             let message = error_message(response).await;
@@ -327,6 +350,16 @@ impl Ollama {
         }
         AiError::Ollama { message }
     }
+}
+
+/// A model in Ollama's memory (`/api/ps`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct LoadedModel {
+    pub name: String,
+    /// When Ollama will unload it, as Ollama writes it (RFC 3339, its own
+    /// time zone). Missing on Ollama versions that do not say.
+    #[serde(default)]
+    pub expires_at: Option<String>,
 }
 
 /// The body of an `/api/chat` request.

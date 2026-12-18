@@ -12,6 +12,12 @@ export type OllamaStatus = { address: string, state: OllamaState, version: strin
  */
 loadedModels: Array<string>, 
 /**
+ * When Ollama will unload each loaded model if nothing uses it, as
+ * Ollama writes the time (RFC 3339). The interface looks again just
+ * after the earliest, so "in memory" does not go stale (v1.2.5).
+ */
+unloadTimes: Array<string>, 
+/**
  * What went wrong, written for the user, when `state` is not `ready`.
  */
 message: string | null, };

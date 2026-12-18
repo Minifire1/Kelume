@@ -128,6 +128,8 @@ pub struct Preferences {
     pub reply_length: ReplyLength,
     /// Whether Kelume checks GitHub for a newer release by itself (v1.1.4).
     pub update_check: bool,
+    /// The close button hides Kelume to the tray instead of quitting (v1.2.5). Off by default.
+    pub close_to_tray: bool,
     /// The version whose "What's new" was last closed; `None` before 1.1.4.
     pub last_seen_version: Option<String>,
     /// Open the "What's new" panel now: this version is newer than the last
@@ -276,6 +278,10 @@ pub struct OllamaStatus {
     /// Installed models Ollama holds in memory right now (awake). Empty when
     /// none is, or when this Ollama version cannot say.
     pub loaded_models: Vec<String>,
+    /// When Ollama will unload each loaded model if nothing uses it, as
+    /// Ollama writes the time (RFC 3339). The interface looks again just
+    /// after the earliest, so "in memory" does not go stale (v1.2.5).
+    pub unload_times: Vec<String>,
     /// What went wrong, written for the user, when `state` is not `ready`.
     pub message: Option<String>,
 }

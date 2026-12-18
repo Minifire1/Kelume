@@ -12,9 +12,10 @@ import {
 } from "../api/client";
 import { shortDate, usd } from "../chat/format";
 import { Threads } from "../living/Threads";
+import { shownModel } from "../living/modelState";
 import type { ModelState } from "../living/nucleusDraw";
 import { CoreDial } from "./CoreDial";
-import { greeting, hourBuckets, startOfDay, WEEK_DAYS, weekBuckets } from "./dial";
+import { greeting, hourBuckets, spanLine, startOfDay, todaySpan, WEEK_DAYS, weekBuckets } from "./dial";
 import { ModelShelf } from "./ModelShelf";
 import { WeekStrip } from "./WeekStrip";
 
@@ -24,6 +25,10 @@ interface Props {
   state: ModelState;
   /** A cloud reply is being written: the dial turns Ice. */
   cloudActive: boolean;
+  /** The model writing a reply right now, if any (v1.2.5). */
+  activeModel: string | null;
+  /** The model last used to send a message (v1.2.5). */
+  defaultModel: string | null;
   focusOnMount: boolean;
   /** Opens a conversation, or a new one for `null`. */
   onOpenChat: (id: string | null) => void;
@@ -42,6 +47,8 @@ export function HomeSection({
   cloud,
   state,
   cloudActive,
+  activeModel,
+  defaultModel,
   focusOnMount,
   onOpenChat,
   onOpenNotes,
@@ -88,13 +95,13 @@ export function HomeSection({
     (notes ?? []).map((n) => n.createdAt),
     now,
   );
-  const today = week[week.length - 1];
-  const todayReplies = (today?.local ?? 0) + (today?.cloud ?? 0);
+  const today = todaySpan(weekReplies, now);
   const hours = hourBuckets(weekReplies, now);
-  const activeHours = hours.filter((h) => h.local + h.cloud > 0).length;
   const capNano = (cloud?.budget.capCents ?? 0) * 1e7;
   const spendShare = cloud?.keySaved && capNano > 0 ? cloud.budget.spentNanoUsd / capNano : null;
-  const model = loaded.size > 0 ? [...loaded][0] : installed[0]?.name;
+  // The same name as the top bar (v1.2.5): the model writing, else the one
+  // in memory that was used last, else the last one used.
+  const model = shownModel(ollama, activeModel, defaultModel) ?? undefined;
 
   const lastChat = chats?.[0];
 
@@ -120,12 +127,8 @@ export function HomeSection({
             </div>
             <div className="callout callout-today">
               <dt className="label">Today</dt>
-              <dd>
-                {todayReplies === 0
-                  ? "No replies yet"
-                  : `${activeHours} active ${activeHours === 1 ? "hour" : "hours"}`}
-              </dd>
-              {todayReplies > 0 && <dd className="callout-sub mono">{todayReplies} {todayReplies === 1 ? "reply" : "replies"}</dd>}
+              <dd>{today.count === 0 ? "No replies yet" : `${today.count} ${today.count === 1 ? "reply" : "replies"}`}</dd>
+              {today.count > 0 && <dd className="callout-sub mono">{spanLine(today)}</dd>}
             </div>
             <div className="callout callout-cloud">
               <dt className="label">Cloud spend</dt>

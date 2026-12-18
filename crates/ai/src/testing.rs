@@ -94,6 +94,9 @@ impl MockOllama {
         self.lock().models = names.iter().map(|s| (*s).to_owned()).collect();
     }
 
+    /// When `/api/ps` says every loaded model unloads, written as Ollama does.
+    pub const EXPIRES_AT: &'static str = "2026-12-17T19:05:31.837530123+01:00";
+
     /// Sets which models `/api/ps` reports as loaded.
     pub fn set_loaded(&self, names: &[&str]) {
         self.lock().loaded = names.iter().map(|n| (*n).to_owned()).collect();
@@ -139,26 +142,36 @@ async fn serve(mut socket: TcpStream, state: Arc<Mutex<State>>) {
             respond_json(&mut socket, 200, &json!({ "models": models })).await
         }
         ("GET", "/api/ps") => {
-            let models: Vec<Value> =
-                state.lock().unwrap().loaded.iter().map(|name| json!({ "name": name, "model": name })).collect();
+            let models: Vec<Value> = state
+                .lock()
+                .unwrap()
+                .loaded
+                .iter()
+                .map(|name| json!({ "name": name, "model": name, "expires_at": MockOllama::EXPIRES_AT }))
+                .collect();
             respond_json(&mut socket, 200, &json!({ "models": models })).await
         }
         ("POST", "/api/chat") => {
             let request: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
             let model = request["model"].as_str().unwrap_or_default().to_owned();
-            // No messages: Ollama only loads the model, and says so.
+            // No messages: Ollama only loads (or with keep_alive 0, unloads) the model, and says so.
             if request["messages"].as_array().is_some_and(Vec::is_empty) {
-                let known = {
+                let (known, unload) = {
                     let mut s = state.lock().unwrap();
                     s.chat_requests.push(request.clone());
                     let known = s.models.contains(&model);
-                    if known && !s.loaded.contains(&model) {
+                    // keep_alive 0 unloads instead.
+                    let unload = request["keep_alive"].as_i64() == Some(0);
+                    if unload {
+                        s.loaded.retain(|name| name != &model);
+                    } else if known && !s.loaded.contains(&model) {
                         s.loaded.push(model.clone());
                     }
-                    known
+                    (known, unload)
                 };
+                let reason = if unload { "unload" } else { "load" };
                 let _ = if known {
-                    respond_json(&mut socket, 200, &json!({ "model": model, "done": true, "done_reason": "load" }))
+                    respond_json(&mut socket, 200, &json!({ "model": model, "done": true, "done_reason": reason }))
                         .await
                 } else {
                     respond_json(&mut socket, 404, &json!({ "error": format!("model '{model}' not found") })).await
