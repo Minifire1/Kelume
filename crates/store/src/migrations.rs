@@ -224,6 +224,53 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
               ALTER TABLE message_attachments ADD COLUMN kind TEXT NOT NULL DEFAULT 'note'
                   CHECK (kind IN ('note', 'chat'));",
     },
+    Migration {
+        version: 9,
+        name: "organize",
+        // v1.3.0. Pins, color marks and tags, for chats and notes alike, so
+        // one set of tables (keyed by kind + id) serves both lists. An item
+        // with no pin and no color has no item_labels row.
+        //
+        // A tag exists while at least one item carries it: removing it from
+        // its last item deletes it. Names are unique without regard to case
+        // and keep the case they were first typed in.
+        //
+        // Deleting a conversation or a note for good removes its labels and
+        // tags (triggers, since the item id can point at either table).
+        // A note in the trash keeps them, so restoring it brings them back.
+        sql: "CREATE TABLE item_labels (
+              kind         TEXT NOT NULL CHECK (kind IN ('chat', 'note')),
+              item_id      TEXT NOT NULL,
+              pinned_at_ms INTEGER,
+              color        TEXT CHECK (color IN ('red', 'orange', 'yellow', 'green', 'blue', 'violet')),
+              PRIMARY KEY (kind, item_id)
+          ) STRICT;
+
+          CREATE TABLE tags (
+              id            TEXT PRIMARY KEY NOT NULL,
+              name          TEXT NOT NULL UNIQUE COLLATE NOCASE,
+              created_at_ms INTEGER NOT NULL
+          ) STRICT;
+
+          CREATE TABLE item_tags (
+              kind    TEXT NOT NULL CHECK (kind IN ('chat', 'note')),
+              item_id TEXT NOT NULL,
+              tag_id  TEXT NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+              PRIMARY KEY (kind, item_id, tag_id)
+          ) STRICT;
+          CREATE INDEX item_tags_by_tag ON item_tags (tag_id);
+
+          CREATE TRIGGER conversation_labels_go AFTER DELETE ON conversations BEGIN
+              DELETE FROM item_labels WHERE kind = 'chat' AND item_id = OLD.id;
+              DELETE FROM item_tags WHERE kind = 'chat' AND item_id = OLD.id;
+              DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM item_tags);
+          END;
+          CREATE TRIGGER note_labels_go AFTER DELETE ON notes BEGIN
+              DELETE FROM item_labels WHERE kind = 'note' AND item_id = OLD.id;
+              DELETE FROM item_tags WHERE kind = 'note' AND item_id = OLD.id;
+              DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM item_tags);
+          END;",
+    },
 ];
 
 /// The schema version this build of Kelume writes.
@@ -437,6 +484,44 @@ mod tests {
         let by_user: i64 =
             conn.query_row("SELECT title_by_user FROM conversations WHERE id = 'c2'", [], |r| r.get(0)).unwrap();
         assert_eq!(by_user, 0, "a new conversation starts with an automatic title");
+    }
+
+    #[test]
+    fn upgrades_a_version_8_database_and_deleting_an_item_removes_its_labels() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        for m in &MIGRATIONS[..8] {
+            tx.execute_batch(m.sql).unwrap();
+        }
+        tx.pragma_update(None, "user_version", 8).unwrap();
+        tx.execute("INSERT INTO conversations (id, title) VALUES ('c1', 'Kept')", []).unwrap();
+        tx.commit().unwrap();
+
+        assert_eq!(migrate(&mut conn).unwrap(), LATEST_SCHEMA_VERSION - 8);
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        conn.execute_batch(
+            "INSERT INTO item_labels (kind, item_id, pinned_at_ms, color) VALUES ('chat', 'c1', 5, 'blue');
+             INSERT INTO tags (id, name, created_at_ms) VALUES ('t1', 'Work', 1), ('t2', 'home', 1);
+             INSERT INTO item_tags (kind, item_id, tag_id) VALUES ('chat', 'c1', 't1'), ('note', 'n1', 't2');",
+        )
+        .unwrap();
+        assert!(conn.execute("INSERT INTO tags (id, name, created_at_ms) VALUES ('t3', 'WORK', 1)", []).is_err());
+        assert!(
+            conn.execute("UPDATE item_labels SET color = 'purple' WHERE item_id = 'c1'", []).is_err(),
+            "only the six colors are allowed"
+        );
+
+        conn.execute("DELETE FROM conversations WHERE id = 'c1'", []).unwrap();
+        let labels: i64 = conn.query_row("SELECT count(*) FROM item_labels", [], |r| r.get(0)).unwrap();
+        let tags: Vec<String> = conn
+            .prepare("SELECT name FROM tags")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(labels, 0);
+        assert_eq!(tags, ["home"], "a tag no item carries any more is gone");
     }
 
     #[test]

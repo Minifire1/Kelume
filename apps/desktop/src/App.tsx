@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, toUiError, type AppInfo, type AuditChain, type Preferences, type UiError } from "./api/client";
 import { ChatSection } from "./chat/ChatSection";
 import { HomeSection } from "./home/HomeSection";
+import { LabelsProvider } from "./organize/labels";
 import { ApprovalProvider } from "./permissions/ApprovalProvider";
 import { NotesSection, type OpenNote } from "./notes/NotesSection";
 import { SearchPalette } from "./notes/SearchPalette";
@@ -384,6 +385,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
 
   return (
     <ApprovalProvider>
+      <LabelsProvider>
       <div className="shell">
         <Rail
           current={section}
@@ -518,6 +520,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           onShowUpdate={showUpdate}
         />
       </div>
+      </LabelsProvider>
     </ApprovalProvider>
   );
 }

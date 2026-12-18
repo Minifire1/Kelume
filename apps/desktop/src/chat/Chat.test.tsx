@@ -306,14 +306,16 @@ describe("chat", () => {
     const user = await openApp();
     await screen.findByRole("list", { name: "Conversations" });
     const list = () => within(screen.getByRole("list", { name: "Conversations" }));
-    expect(list().getAllByRole("button").map((b) => b.textContent)).toEqual([
+    /** The conversation buttons, without each row's Organize menu button. */
+    const rows = () => list().getAllByRole("button", { name: (name) => !name.startsWith("Organize") });
+    expect(rows().map((b) => b.textContent)).toEqual([
       expect.stringContaining("Rust lifetimes"),
       expect.stringContaining("Trip to Lisbon"),
     ]);
 
     await user.type(screen.getByRole("searchbox", { name: "Search conversation titles" }), "lisb");
     await waitFor(() => {
-      expect(list().getAllByRole("button")).toHaveLength(1);
+      expect(rows()).toHaveLength(1);
     });
     await user.click(list().getByRole("button", { name: /Trip to Lisbon/ }));
     expect(await transcript().findByText("Day one: Alfama.")).toBeInTheDocument();
