@@ -210,7 +210,7 @@ describe("M1 local chat", () => {
     try {
       const { page } = app;
       await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-      await page.getByText("schema 8", { exact: true }).waitFor();
+      await page.getByText("schema 9", { exact: true }).waitFor();
       await setOllamaAddress(page, ollama.url);
       await openChat(page);
       await page.getByText("ollama 0.0.0-mock · 2 models").waitFor();
@@ -267,7 +267,8 @@ describe("M1 local chat", () => {
       await page.getByText("No titles contain “lisbon”.").waitFor();
       await page.getByRole("searchbox", { name: "Search conversation titles" }).fill("");
       await list.getByRole("button", { name: /Borrowing in Rust/ }).waitFor();
-      assert.equal(await list.getByRole("button").count(), 1);
+      // One conversation left; each row also has its Organize menu button (v1.3.0).
+      assert.equal(await list.getByRole("listitem").count(), 1);
     } finally {
       await app.close();
     }
