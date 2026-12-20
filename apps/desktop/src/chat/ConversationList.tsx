@@ -1,11 +1,13 @@
 import { useState } from "react";
 
 import type { Conversation } from "../api/client";
+import { ChatListSort } from "./ChatListSort";
 import { ItemMenu } from "../organize/ItemMenu";
 import { ListFilter } from "../organize/ListFilter";
 import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
 import { ColorMark, TagLine } from "../organize/marks";
 import { shortDate } from "./format";
+import { DEFAULT_VIEW, applyView, isFiltered, modelLabel, type ListView } from "./listView";
 
 interface Props {
   conversations: Conversation[];
@@ -21,7 +23,9 @@ interface Props {
 export function ConversationList({ conversations, query, onQuery, selectedId, onSelect, onNew, busyIds }: Props) {
   const labels = useLabels();
   const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
-  const { pinned, rest } = organize(conversations, "chat", labels.get, filter);
+  const [view, setView] = useState<ListView>(DEFAULT_VIEW);
+  const viewed = applyView(conversations, view);
+  const { pinned, rest } = organize(viewed, "chat", labels.get, filter);
   const shown = [...pinned, ...rest];
   const row = (c: Conversation) => (
     <li key={c.id} className="item-row">
@@ -42,6 +46,7 @@ export function ConversationList({ conversations, query, onQuery, selectedId, on
         </span>
         <span className="conversation-meta mono">
           {busyIds.has(c.id) ? <span className="busy-dot" aria-label="writing" /> : null}
+          {view.sort === "model" && c.model ? `${modelLabel(c)} · ` : ""}
           {shortDate(c.updatedAt)}
         </span>
       </button>
@@ -74,16 +79,14 @@ export function ConversationList({ conversations, query, onQuery, selectedId, on
           </span>
         </button>
       </div>
-      <ListFilter
-        kind="chat"
-        filter={filter}
-        onChange={setFilter}
-        ids={conversations.map((c) => c.id)}
-      />
+      <ListFilter kind="chat" filter={filter} onChange={setFilter} ids={conversations.map((c) => c.id)} />
+      {conversations.length > 0 || isFiltered(view) ? (
+        <ChatListSort conversations={conversations} view={view} onView={setView} shown={shown.length} />
+      ) : null}
       {shown.length === 0 ? (
         <p className="conversations-empty hint">
-          {isFiltering(filter)
-            ? "No conversation matches this filter."
+          {conversations.length > 0 && (isFiltering(filter) || isFiltered(view))
+            ? "No conversation matches these filters."
             : query.trim()
               ? `No titles contain “${query.trim()}”.`
               : "Conversations you start appear here."}
