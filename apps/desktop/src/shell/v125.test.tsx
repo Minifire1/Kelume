@@ -95,8 +95,10 @@ describe("loaded models stay current", () => {
     expect(recheckDelay(["2318-01-01T00:00:00Z"], now)).toBeNull(); // keep_alive -1
   });
 
-  it("asks Ollama again once a model's unload time has passed", async () => {
-    const soon = new Date(Date.now() + 200).toISOString();
+  it("asks Ollama again once a model's unload time has passed", { timeout: 15000 }, async () => {
+    // Far enough ahead that a slow first render still sees it in the future;
+    // a time already past is ignored by design.
+    const soon = new Date(Date.now() + 1500).toISOString();
     const core = fakeCore({ status: { ...readyStatus(["qwen3:8b"]), unloadTimes: [soon] } });
     await openHome();
     await waitFor(() => {
