@@ -328,6 +328,9 @@ export const api = {
   createFolder: (parentId: string | null, name: string) =>
     recorded(invoke<Folder>("create_folder", { parentId, name })),
   renameFolder: (folderId: string, name: string) => recorded(invoke<Folder>("rename_folder", { folderId, name })),
+  /** Moves a folder, with all it holds, into `parentId` (null: to the top). */
+  moveFolder: (folderId: string, parentId: string | null) =>
+    recorded(invoke<Folder>("move_folder", { folderId, parentId })),
   /** Only an empty folder can be deleted. Recorded in the audit log. */
   deleteFolder: (folderId: string) => recorded(invoke<null>("delete_folder", { folderId })),
   /** Notes not in the trash. */

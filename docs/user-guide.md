@@ -82,11 +82,19 @@ Before each message to Claude, Kelume shows the full request, what it may cost a
 your cap; you can leave earlier messages out. Nothing is sent until you choose **Allow once**.
 Regenerate, Edit and Continue ask the same way when the conversation uses Claude.
 
+## Finding a chat
+
+Above the chat list, **Sort and filter** sorts by newest, oldest, title or model, and narrows the
+list to a date range (today, 7 or 30 days) or to one model. A line under it says how many chats are
+shown and has **Clear filters**. It works together with the title search.
+
 ## Notes
 
 Notes are Markdown. Type `#` for a heading, `-` for a list, `**bold**`, and so on, or switch to
 the Markdown view in the toolbar. Notes save on their own a second after you stop typing. Folders
-can be nested. **History** shows earlier versions; restoring one keeps the current text as a
+can be nested (up to 8 levels): click a folder's name to fold it shut or open it, drag a note or a
+folder onto another folder to move it there (drop on empty space in the list to take it out of its
+folder), or use **move** beside a folder's name to pick where it goes. **History** shows earlier versions; restoring one keeps the current text as a
 version too. **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
 or all notes can be exported as `.md` files.
 

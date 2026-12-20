@@ -85,6 +85,7 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::folders,
         commands::create_folder,
         commands::rename_folder,
+        commands::move_folder,
         commands::delete_folder,
         commands::notes,
         commands::note,

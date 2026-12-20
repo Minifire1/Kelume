@@ -54,6 +54,7 @@
     "allow-create-note",
     "allow-save-note",
     "allow-move-note",
+    "allow-move-folder",
     "allow-delete-note",
     "allow-note-history",
     "allow-note-version",

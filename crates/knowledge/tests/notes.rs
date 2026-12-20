@@ -238,3 +238,48 @@ fn search_returns_summaries_with_a_snippet() {
     assert_eq!(f.notes.rebuild_index().unwrap(), 1);
     assert!(f.notes.index_status().unwrap().in_step);
 }
+
+#[test]
+fn folders_move_with_everything_in_them_but_never_into_themselves() {
+    let f = fixture();
+    let new = || f.w(NEW_RESOURCE);
+    let work = f.notes.create_folder(&new(), None, "Work").unwrap();
+    let clients = f.notes.create_folder(&new(), Some(&work.id), "Clients").unwrap();
+    let acme = f.notes.create_folder(&new(), Some(&clients.id), "Acme").unwrap();
+    let home = f.notes.create_folder(&new(), None, "Home").unwrap();
+    let note = f.create(Some(&acme.id), "Brief", "");
+
+    let moved = f.notes.move_folder(&f.w(&clients.id), &clients.id, Some(&home.id)).unwrap();
+    assert_eq!(moved.parent_id.as_deref(), Some(home.id.as_str()));
+    let path: Vec<String> = f.notes.folder_path(&acme.id).unwrap().into_iter().map(|p| p.name).collect();
+    assert_eq!(path, ["Home", "Clients", "Acme"], "what was inside comes along");
+    assert_eq!(f.notes.note(&note.id).unwrap().folder_id.as_deref(), Some(acme.id.as_str()));
+
+    for target in [&clients.id, &acme.id] {
+        assert!(matches!(
+            f.notes.move_folder(&f.w(&clients.id), &clients.id, Some(target)).unwrap_err(),
+            NotesError::FolderIntoItself
+        ));
+    }
+
+    let top = f.notes.move_folder(&f.w(&acme.id), &acme.id, None).unwrap();
+    assert_eq!(top.parent_id, None, "None moves it to the top");
+
+    f.notes.create_folder(&new(), Some(&work.id), "acme").unwrap();
+    assert!(matches!(
+        f.notes.move_folder(&f.w(&acme.id), &acme.id, Some(&work.id)).unwrap_err(),
+        NotesError::FolderExists
+    ));
+
+    // Home > Clients is two levels; a chain six deep under Work fits only
+    // until the two together pass the limit.
+    let mut parent = work.id.clone();
+    for depth in 2..kelume_knowledge::MAX_FOLDER_DEPTH {
+        parent = f.notes.create_folder(&new(), Some(&parent), &format!("L{depth}")).unwrap().id;
+    }
+    assert!(matches!(
+        f.notes.move_folder(&f.w(&home.id), &home.id, Some(&parent)).unwrap_err(),
+        NotesError::FolderTooDeep
+    ));
+    f.notes.move_folder(&f.w(&acme.id), &acme.id, Some(&parent)).unwrap();
+}
