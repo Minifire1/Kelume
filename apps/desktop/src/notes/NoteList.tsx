@@ -6,6 +6,8 @@ import { ItemMenu } from "../organize/ItemMenu";
 import { ListFilter } from "../organize/ListFilter";
 import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
 import { ColorMark, TagLine } from "../organize/marks";
+import { SelectionBar } from "../organize/SelectionBar";
+import { useSelection, type Selection } from "../organize/selection";
 
 interface Props {
   notes: NoteSummary[];
@@ -24,6 +26,8 @@ interface Props {
   onMoveFolder: (id: string, parentId: string | null) => Promise<boolean>;
   /** Moves a note into a folder (null: out of every folder). */
   onMoveNote: (id: string, folderId: string | null) => Promise<boolean>;
+  /** Notes the selection bar moved to the trash (v1.3.2). */
+  onTrashed: (ids: string[]) => void;
 }
 
 /** What is being dragged, shared down the tree. */
@@ -38,6 +42,8 @@ interface Tree {
   setDrag: (drag: Drag | null) => void;
   closed: ReadonlySet<string>;
   toggle: (id: string) => void;
+  /** Picking several notes (v1.3.2); dragging is off meanwhile. */
+  pick: Selection;
 }
 
 /** The folder with every folder inside it, at any depth. */
@@ -75,6 +81,23 @@ export function NoteList(props: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [overTop, setOverTop] = useState(false);
+  const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
+  const filtering = isFiltering(filter);
+  // Pinned notes sit at the top whatever their folder; with a filter on, the
+  // folder tree gives way to a flat list of what matches.
+  const { pinned, rest: unpinned } = organize(props.notes, "note", labels.get, filter);
+  const notes = unpinned;
+  const known = new Set(folders.map((f) => f.id));
+  const loose = notes.filter((n) => n.folderId === null || !known.has(n.folderId));
+  const top = folders.filter((f) => f.parentId === null || !known.has(f.parentId));
+  // Top to bottom as listed, for picking a run with Shift.
+  const order = [
+    ...pinned,
+    ...(filtering
+      ? notes
+      : [...loose, ...treeOrder(folders).flatMap(({ folder }) => notes.filter((n) => n.folderId === folder.id))]),
+  ].map((n) => n.id);
+  const pick = useSelection(order);
   const tree: Tree = {
     drag,
     setDrag,
@@ -86,19 +109,19 @@ export function NoteList(props: Props) {
         return next;
       });
     },
+    pick,
   };
-  const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
-  const filtering = isFiltering(filter);
-  // Pinned notes sit at the top whatever their folder; with a filter on, the
-  // folder tree gives way to a flat list of what matches.
-  const { pinned, rest: unpinned } = organize(props.notes, "note", labels.get, filter);
-  const notes = unpinned;
-  const known = new Set(folders.map((f) => f.id));
-  const loose = notes.filter((n) => n.folderId === null || !known.has(n.folderId));
-  const top = folders.filter((f) => f.parentId === null || !known.has(f.parentId));
 
   return (
-    <div className="conversations notes-list">
+    <div
+      className="conversations notes-list"
+      onKeyDown={(e) => {
+        if (pick.active && e.key === "Escape") {
+          e.preventDefault();
+          pick.stop();
+        }
+      }}
+    >
       <div className="conversations-tools">
         <button
           type="button"
@@ -137,6 +160,15 @@ export function NoteList(props: Props) {
           </button>
         )}
       </div>
+      {pick.active ? (
+        <SelectionBar kind="note" selection={pick} shown={order.length} onTrashed={props.onTrashed} />
+      ) : (
+        props.notes.length > 0 && (
+          <button type="button" className="link-button list-select" onClick={pick.start}>
+            Select
+          </button>
+        )
+      )}
       <ListFilter kind="note" filter={filter} onChange={setFilter} ids={props.notes.map((n) => n.id)} />
       <div
         className="notes-groups"
@@ -219,13 +251,15 @@ function NoteItems({
   tree: Tree;
 }) {
   const labels = useLabels();
+  const picking = tree.pick.active;
   return (
     <ul className="conversation-list notes-items" aria-label={label}>
       {notes.map((n) => (
         <li
           key={n.id}
           className="item-row"
-          draggable
+          draggable={!picking}
+          data-picked={picking && tree.pick.has(n.id) ? "true" : undefined}
           data-dragging={tree.drag?.id === n.id ? "true" : undefined}
           onDragStart={(e) => {
             startDrag(e, { kind: "note", id: n.id });
@@ -238,11 +272,16 @@ function NoteItems({
           <button
             type="button"
             className="conversation-item"
-            aria-current={n.id === selectedId ? "true" : undefined}
-            onClick={() => {
-              onSelect(n.id);
+            aria-current={!picking && n.id === selectedId ? "true" : undefined}
+            role={picking ? "checkbox" : undefined}
+            aria-checked={picking ? tree.pick.has(n.id) : undefined}
+            onClick={(e) => {
+              // Ctrl+click starts picking; while picking a click picks, Shift picks a run.
+              if (picking || e.ctrlKey || e.metaKey) tree.pick.toggle(n.id, e.shiftKey);
+              else onSelect(n.id);
             }}
           >
+            {picking && <span className="pick-box" aria-hidden="true" />}
             <span className="conversation-text">
               <span className="conversation-title" id={`title-note-${n.id}`}>
                 <ColorMark labels={labels.get("note", n.id)} />
@@ -252,7 +291,7 @@ function NoteItems({
             </span>
             <span className="conversation-meta mono">{shortDate(n.updatedAt)}</span>
           </button>
-          <ItemMenu kind="note" id={n.id} title={n.title} titleId={`title-note-${n.id}`} />
+          {!picking && <ItemMenu kind="note" id={n.id} title={n.title} titleId={`title-note-${n.id}`} />}
         </li>
       ))}
     </ul>

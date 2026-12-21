@@ -34,7 +34,8 @@ Installing a newer version over an older one keeps your data.
 
 Pick a model from the list above the message box and type. Replies stream in; **Stop generating**
 (or `Esc`) stops one and keeps what was written so far. Conversations are kept on the left; they
-can be searched, renamed (**Rename** above the conversation) and deleted (deleting asks).
+can be searched, renamed (**Rename** above the conversation) and moved to the trash (**Move to
+trash**, see Trash below).
 
 A new conversation is first named after your message. When the first reply from a local model is
 done, that model writes a short title for it. Every fourth exchange after that (4, 8, 12, ...) the
@@ -97,6 +98,21 @@ folder onto another folder to move it there (drop on empty space in the list to 
 folder), or use **move** beside a folder's name to pick where it goes. **History** shows earlier versions; restoring one keeps the current text as a
 version too. **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
 or all notes can be exported as `.md` files.
+
+## Many at once and the trash
+
+**Select** above the chat list or the notes list (or Ctrl+click a row) turns each row into a tick box.
+Shift+click ticks every row between the last one and this one, **All** ticks the whole list (with a
+filter on, everything it shows). The bar at the top then offers **Tag** (add a tag to every picked
+item, or take off one they carry), **Export** (Markdown files in one new folder in `exports`; asks
+once for the whole selection) and **Move to trash**. **Done** or `Esc` stops picking.
+
+Chats and notes each have a **Trash** at the foot of their list. Moving something there never asks
+and keeps everything: messages, history, pins and tags. A notice in the corner offers **Undo** for
+ten seconds (`Ctrl+Z` works too, outside text boxes). In the trash, **Restore** puts an item back;
+**Delete for good** and **Empty trash** ask first. Whatever has been in a trash for 30 days is deleted
+for good on its own, and each item says how long it has left. Ctrl+K opens either trash (type
+"trash").
 
 ## Pins, colors and tags
 

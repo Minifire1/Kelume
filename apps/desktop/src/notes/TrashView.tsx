@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { api, toUiError, type NoteSummary } from "../api/client";
 import { useApproval } from "../permissions/ApprovalProvider";
+import { deletesIn, retentionLine, useRetention } from "../organize/retention";
 import { savedAt } from "./time";
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
  */
 export function TrashView({ notes, onRestored, onDeleted }: Props) {
   const withApproval = useApproval();
+  const retention = useRetention();
   const [error, setError] = useState<string | null>(null);
 
   async function attempt(run: () => Promise<void>) {
@@ -51,6 +53,7 @@ export function TrashView({ notes, onRestored, onDeleted }: Props) {
           </button>
         )}
       </div>
+      <p className="trash-rule hint">{retentionLine(retention)}</p>
       {error && (
         <p className="notice-error" role="alert">
           {error}
@@ -58,14 +61,17 @@ export function TrashView({ notes, onRestored, onDeleted }: Props) {
       )}
       {notes.length === 0 ? (
         <div className="empty-state trash-empty">
-          <p>The trash is empty. Notes you move to the trash stay here, with their history, until you delete them.</p>
+          <p>The trash is empty. Notes you move to the trash stay here, with their history, until then.</p>
         </div>
       ) : (
         <ul className="trash-list" aria-label="Notes in the trash">
           {notes.map((note) => (
             <li key={note.id} className="trash-item">
               <span className="trash-title">{note.title}</span>
-              <span className="trash-when mono">Trashed {note.trashedAt ? savedAt(note.trashedAt) : ""}</span>
+              <span className="trash-when mono">
+                Trashed {note.trashedAt ? savedAt(note.trashedAt) : ""}
+                {note.trashedAt && retention ? ` · ${deletesIn(note.trashedAt, retention)}` : ""}
+              </span>
               <span className="trash-actions">
                 <button
                   type="button"

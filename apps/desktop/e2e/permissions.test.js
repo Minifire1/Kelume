@@ -61,6 +61,12 @@ async function chatAbout(page, text) {
 
 const prompt = (page) => page.getByRole("dialog", { name: "Delete a conversation" });
 
+/** Moves the open conversation to the trash (v1.3.2), which never asks. */
+async function toTrash(page) {
+  await page.getByRole("button", { name: "Move to trash", exact: true }).click();
+  await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
+}
+
 describe("M2 permissions and audit", () => {
   it("asks before deleting, remembers “always” until revoked, and records every decision", async () => {
     const dataDir = freshDataDir();
@@ -71,21 +77,27 @@ describe("M2 permissions and audit", () => {
       await useMockOllama(page);
       await chatAbout(page, `First ${planted}`);
 
+      // Moving to the trash asks nothing (v1.3.2); deleting for good does.
+      await toTrash(page);
+      await page.getByRole("button", { name: /^Trash/ }).click();
+
       // Escape denies, and nothing is deleted.
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("button", { name: `Delete First ${planted} for good` }).click();
       await prompt(page).getByText(`Delete the conversation “First ${planted}”`, { exact: false }).waitFor();
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Deny");
       await page.keyboard.press("Escape");
       await prompt(page).waitFor({ state: "detached" });
-      await page.getByRole("heading", { level: 1, name: `First ${planted}` }).waitFor();
+      await page.getByRole("button", { name: `Restore First ${planted}` }).waitFor();
 
       // "Always" deletes now and stops asking.
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("button", { name: `Delete First ${planted} for good` }).click();
       await prompt(page).getByRole("button", { name: "Always allow deleting conversations" }).click();
-      await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
+      await page.getByText(/^The trash is empty/).waitFor();
       await chatAbout(page, "Second");
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
-      await page.getByRole("heading", { level: 1, name: "New conversation" }).waitFor();
+      await toTrash(page);
+      await page.getByRole("button", { name: /^Trash/ }).click();
+      await page.getByRole("button", { name: "Delete Second for good" }).click();
+      await page.getByText(/^The trash is empty/).waitFor();
       assert.equal(await prompt(page).count(), 0, "a standing permission does not ask");
 
       // Revoke it in Settings; the revoke shows in the open viewer within a second.
@@ -102,9 +114,11 @@ describe("M2 permissions and audit", () => {
       // The very next delete asks again, without a restart.
       await openChat(page);
       await chatAbout(page, "Third");
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      await toTrash(page);
+      await page.getByRole("button", { name: /^Trash/ }).click();
+      await page.getByRole("button", { name: "Delete Third for good" }).click();
       await prompt(page).getByRole("button", { name: "Deny" }).click();
-      await page.getByRole("heading", { level: 1, name: "Third" }).waitFor();
+      await page.getByRole("button", { name: "Restore Third" }).waitFor();
 
       // The viewer filters by decision.
       await openSettings(page);

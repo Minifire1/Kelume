@@ -262,8 +262,8 @@ describe("M1 local chat", () => {
         () => document.querySelectorAll("[aria-label='Conversations'] li").length === 1,
       );
       await list.getByRole("button", { name: /Lisbon/ }).click();
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
-      await page.getByRole("dialog", { name: "Delete a conversation" }).getByRole("button", { name: "Allow once" }).click();
+      // Since v1.3.2 it goes to the chat trash first, without asking.
+      await page.getByRole("button", { name: "Move to trash", exact: true }).click();
       await page.getByText("No titles contain “lisbon”.").waitFor();
       await page.getByRole("searchbox", { name: "Search conversation titles" }).fill("");
       await list.getByRole("button", { name: /Borrowing in Rust/ }).waitFor();

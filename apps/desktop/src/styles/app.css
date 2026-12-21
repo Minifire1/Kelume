@@ -4164,3 +4164,150 @@ button {
 .list-sort-note {
   margin: 0;
 }
+
+/* ---- Many at once and the trash (v1.3.2) ---- */
+
+.list-select {
+  align-self: flex-end;
+  margin: var(--space-2) var(--space-3) 0;
+}
+
+.selection {
+  flex-shrink: 0;
+  border-bottom: var(--border-hairline) solid var(--rule);
+  border-left: var(--border-marker) solid var(--accent);
+  background: var(--surface-raised);
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.selection-count {
+  font-size: var(--text-meta);
+  color: var(--ink-strong);
+}
+
+.selection-actions {
+  display: flex;
+  flex-basis: 100%;
+  gap: var(--space-4);
+}
+
+.selection-done {
+  margin-left: auto;
+}
+
+.link-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+  text-decoration: none;
+}
+
+.link-danger {
+  color: var(--danger);
+}
+
+.selection-tags .field {
+  width: 0;
+  min-width: 0;
+}
+
+.selection-tags {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.selection-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-meta);
+}
+
+.selection-tag-list li {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+
+.selection-note {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+/* A square tick box, drawn, so it follows the theme's ink. */
+.pick-box {
+  flex-shrink: 0;
+  align-self: center;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-2);
+  border: var(--border-hairline) solid var(--rule-strong);
+}
+
+.item-row > .conversation-item[role="checkbox"] {
+  padding-right: var(--space-3);
+}
+
+.conversation-item[role="checkbox"] .conversation-text {
+  flex: 1;
+}
+
+.item-row[data-picked="true"] > .conversation-item {
+  background: var(--surface-frame);
+}
+
+.item-row[data-picked="true"] .pick-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--surface-raised);
+}
+
+.trash-rule {
+  max-width: var(--content-max);
+  margin: var(--space-3) 0 0;
+}
+
+.trash-head-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.chat-main[hidden] {
+  display: none;
+}
+
+/* Above the reply notice, so both can show. */
+.undo-notice {
+  max-width: 420px;
+  bottom: calc(var(--statusbar-height) + var(--space-4) + 64px);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.undo-notice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink-strong);
+}
+
+.undo-notice .reply-notice-title {
+  white-space: normal;
+}
+
+.undo-notice-button {
+  flex-shrink: 0;
+}

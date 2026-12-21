@@ -288,7 +288,7 @@ describe("chat", () => {
 
   it("opens saved conversations, searches titles, renames and deletes", async () => {
     const at = (min: number) => new Date(Date.UTC(2026, 11, 8, 10, min)).toISOString();
-    fakeCore({
+    const core = fakeCore({
       conversations: [
         {
           conversation: { id: "c1", title: "Trip to Lisbon", provider: "ollama", model: "qwen3:8b", createdAt: at(0), updatedAt: at(5) },
@@ -327,22 +327,33 @@ describe("chat", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Lisbon in May" })).toBeInTheDocument();
     expect(list().getByRole("button", { name: /Lisbon in May/ })).toBeInTheDocument();
 
-    // The core asks before deleting. Denying keeps the conversation.
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    // Moving to the trash asks nothing; the chat leaves the list and Undo shows (v1.3.2).
+    await user.click(screen.getByRole("button", { name: "Move to trash" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Conversations" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("“Lisbon in May” moved to the trash");
+    expect(core.conversationIds()).toContain("c1");
+
+    // Deleting for good, from the trash, asks first. Denying keeps it.
+    await user.click(screen.getByRole("button", { name: /^Trash/ }));
+    const trash = () => within(screen.getByRole("list", { name: "Conversations in the trash" }));
+    await user.click(await waitFor(() => trash().getByRole("button", { name: "Delete Lisbon in May for good" })));
     let prompt = within(await screen.findByRole("dialog", { name: "Delete a conversation" }));
-    expect(prompt.getByText(/Delete the conversation “Lisbon in May” and all its messages/)).toBeInTheDocument();
+    expect(prompt.getByText(/Delete the conversation “Lisbon in May” and all its messages for good/)).toBeInTheDocument();
     expect(prompt.getByRole("button", { name: "Deny" })).toHaveFocus();
     await user.click(prompt.getByRole("button", { name: "Deny" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(screen.getByRole("heading", { level: 1, name: "Lisbon in May" })).toBeInTheDocument();
+    expect(core.conversationIds()).toContain("c1");
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(trash().getByRole("button", { name: "Delete Lisbon in May for good" }));
     prompt = within(await screen.findByRole("dialog", { name: "Delete a conversation" }));
     await user.click(prompt.getByRole("button", { name: "Allow once" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Conversations" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/The trash is empty/)).toBeInTheDocument();
+    expect(core.conversationIds()).not.toContain("c1");
+    await user.click(screen.getByRole("button", { name: "New conversation" }));
     expect(screen.getByText("No titles contain “lisb”.")).toBeInTheDocument();
   });
 
@@ -356,8 +367,15 @@ describe("chat", () => {
     const user = await openApp();
     const list = async () => within(await screen.findByRole("list", { name: "Conversations" }));
 
-    await user.click((await list()).getByRole("button", { name: /First/ }));
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    // Both go to the trash first; deleting for good is what asks.
+    for (const title of [/First/, /Second/]) {
+      await user.click((await list()).getByRole("button", { name: title }));
+      await user.click(screen.getByRole("button", { name: "Move to trash" }));
+      await screen.findByRole("heading", { level: 1, name: "New conversation" });
+    }
+    await user.click(screen.getByRole("button", { name: /^Trash/ }));
+    const trash = () => within(screen.getByRole("list", { name: "Conversations in the trash" }));
+    await user.click(await waitFor(() => trash().getByRole("button", { name: "Delete First for good" })));
     const dialog = await screen.findByRole("dialog", { name: "Delete a conversation" });
     fireEvent(dialog, new Event("cancel", { cancelable: true })); // what Escape sends
     await waitFor(() => {
@@ -366,16 +384,17 @@ describe("chat", () => {
     expect(core.conversationIds()).toEqual(["a", "b"]);
     expect(core.audit().at(-1)).toMatchObject({ action: "conversation.delete", decision: "deny" });
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(trash().getByRole("button", { name: "Delete First for good" }));
     const prompt = within(await screen.findByRole("dialog"));
     await user.click(prompt.getByRole("button", { name: "Always allow deleting conversations" }));
-    await screen.findByRole("heading", { level: 1, name: "New conversation" });
+    await waitFor(() => {
+      expect(core.conversationIds()).toEqual(["b"]);
+    });
     expect(core.grants()).toHaveLength(1);
 
     // With the standing permission, the next delete does not ask.
-    await user.click((await list()).getByRole("button", { name: /Second/ }));
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-    await screen.findByRole("heading", { level: 1, name: "New conversation" });
+    await user.click(trash().getByRole("button", { name: "Delete Second for good" }));
+    expect(await screen.findByText(/The trash is empty/)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(core.conversationIds()).toEqual([]);
   });

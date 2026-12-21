@@ -172,9 +172,9 @@ export function ConversationHeader({
             >
               Rename
             </button>
-            {/* The core asks for approval first, unless a standing permission covers it. */}
+            {/* Recoverable: the chat goes to the trash, with Undo (v1.3.2). */}
             <button type="button" className="button button-quiet" onClick={onDelete}>
-              Delete
+              Move to trash
             </button>
           </div>
         )}

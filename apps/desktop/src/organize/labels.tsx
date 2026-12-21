@@ -29,6 +29,8 @@ interface LabelsValue {
   pin: (kind: ItemKind, id: string, pinned: boolean) => Promise<boolean>;
   setColor: (kind: ItemKind, id: string, color: ItemColor | null) => Promise<boolean>;
   setTags: (kind: ItemKind, id: string, tags: string[]) => Promise<boolean>;
+  /** Adds and removes tags on many items at once (v1.3.2). */
+  tagMany: (kind: ItemKind, ids: string[], add: string[], remove: string[]) => Promise<boolean>;
   renameTag: (tagId: string, name: string) => Promise<boolean>;
   deleteTag: (tagId: string) => Promise<boolean>;
   refresh: () => void;
@@ -41,6 +43,7 @@ const none: LabelsValue = {
   pin: () => Promise.resolve(false),
   setColor: () => Promise.resolve(false),
   setTags: () => Promise.resolve(false),
+  tagMany: () => Promise.resolve(false),
   renameTag: () => Promise.resolve(false),
   deleteTag: () => Promise.resolve(false),
   refresh: () => undefined,
@@ -92,15 +95,18 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const apply = useCallback(
-    async (run: () => Promise<ItemLabels>): Promise<boolean> => {
+    async (run: () => Promise<ItemLabels | ItemLabels[]>): Promise<boolean> => {
       setError(null);
       try {
-        const next = await run();
+        const result = await run();
+        const changed = Array.isArray(result) ? result : [result];
         setByItem((current) => {
           const map = new Map(current);
-          const empty = next.pinnedAt === null && next.color === null && next.tags.length === 0;
-          if (empty) map.delete(keyOf(next.kind, next.id));
-          else map.set(keyOf(next.kind, next.id), next);
+          for (const next of changed) {
+            const empty = next.pinnedAt === null && next.color === null && next.tags.length === 0;
+            if (empty) map.delete(keyOf(next.kind, next.id));
+            else map.set(keyOf(next.kind, next.id), next);
+          }
           return map;
         });
         // Tag counts and the list of tags may have changed.
@@ -139,6 +145,7 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
       pin: (kind, id, pinned) => apply(() => api.setPinned(kind, id, pinned)),
       setColor: (kind, id, color) => apply(() => api.setColor(kind, id, color)),
       setTags: (kind, id, names) => apply(() => api.setTags(kind, id, names)),
+      tagMany: (kind, ids, add, remove) => apply(() => api.tagItems(kind, ids, add, remove)),
       renameTag: (tagId, name) => tagChange(() => api.renameTag(tagId, name)),
       deleteTag: (tagId) => tagChange(() => api.deleteTag(tagId)),
       refresh: () => void load(),
