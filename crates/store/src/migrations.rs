@@ -271,6 +271,18 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
               DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM item_tags);
           END;",
     },
+    Migration {
+        version: 10,
+        name: "conversation_trash",
+        // v1.3.2: chats go to a trash like notes, and both trashes are
+        // cleared 30 days after an item went in. `trash.expires_from_ms` is
+        // when that rule started, so notes already in the trash before this
+        // version get their full 30 days instead of going on the first start.
+        sql: "ALTER TABLE conversations ADD COLUMN trashed_at_ms INTEGER;
+          INSERT OR IGNORE INTO settings (key, value)
+              VALUES ('trash.expires_from_ms',
+                      CAST(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) AS TEXT));",
+    },
 ];
 
 /// The schema version this build of Kelume writes.

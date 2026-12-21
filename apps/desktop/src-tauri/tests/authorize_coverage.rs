@@ -143,6 +143,17 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("set_tags", Exempt("changes an item's tags in the database only, like a title change")),
     ("rename_tag", Exempt("changes a tag's name in the database only; no chat or note is changed or removed")),
     ("delete_tag", Exempt("takes a label off items in the database; no chat or note is changed or removed")),
+    (
+        "trashed_conversations",
+        Exempt("reads the database; clearing out what is 30 days old records trash.expire itself, when anything goes"),
+    ),
+    ("trash_retention", Exempt("reads a setting")),
+    ("trash_items", Audited("conversation.trash")),
+    ("restore_items", Audited("conversation.trash")),
+    ("delete_items", Audited("conversation.delete")),
+    ("empty_chat_trash", Audited("conversation.delete")),
+    ("export_items", Audited("data.export")),
+    ("tag_items", Exempt("changes several items' tags in the database only, like set_tags")),
 ];
 
 /// The command names declared in build.rs.
@@ -166,6 +177,11 @@ fn every_declared_command_is_classified() {
         }
         assert!(declared.iter().any(|d| d == name), "{name} is classified but not declared");
     }
+}
+
+/// A new conversation with one exchange, for scenarios that use one up.
+async fn chat(api: &Api, text: &str) -> String {
+    api.send_message(None, "ollama", "qwen3:8b", text, &[], &[], |_| {}).await.unwrap().conversation_id
 }
 
 fn last_row(api: &Api) -> Option<(i64, String)> {
@@ -225,12 +241,15 @@ async fn every_sensitive_command_records_a_decision() {
                 api.set_spend_cap(100).unwrap();
             }
             "delete_conversation" => {
+                api.trash_items(kelume_api::ItemKind::Chat, std::slice::from_ref(&spare)).unwrap();
                 let request = api.delete_conversation(&spare).unwrap_err().approval.unwrap();
                 api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
                 api.delete_conversation(&spare).unwrap();
             }
             "answer_approval" => {
-                let request = api.delete_conversation(&id).unwrap_err().approval.unwrap();
+                let other = chat(&api, "denied").await;
+                api.trash_items(kelume_api::ItemKind::Chat, std::slice::from_ref(&other)).unwrap();
+                let request = api.delete_conversation(&other).unwrap_err().approval.unwrap();
                 api.answer_approval(&request.id, ApprovalAnswer::Deny).unwrap();
             }
             "revoke_grant" => {
@@ -330,6 +349,35 @@ async fn every_sensitive_command_records_a_decision() {
                 let request = api.export_audit_log().unwrap_err().approval.unwrap();
                 api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
                 api.export_audit_log().unwrap();
+            }
+            "trash_items" => {
+                let chat = chat(&api, "to the trash").await;
+                assert_eq!(api.trash_items(kelume_api::ItemKind::Chat, &[chat]).unwrap(), 1);
+            }
+            "restore_items" => {
+                let chat = chat(&api, "and back").await;
+                api.trash_items(kelume_api::ItemKind::Chat, std::slice::from_ref(&chat)).unwrap();
+                assert_eq!(api.restore_items(kelume_api::ItemKind::Chat, &[chat]).unwrap(), 1);
+            }
+            "delete_items" => {
+                let chats = [chat(&api, "first of two").await, chat(&api, "second of two").await];
+                api.trash_items(kelume_api::ItemKind::Chat, &chats).unwrap();
+                let request = api.delete_items(kelume_api::ItemKind::Chat, &chats).unwrap_err().approval.unwrap();
+                api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
+                assert_eq!(api.delete_items(kelume_api::ItemKind::Chat, &chats).unwrap(), 2);
+            }
+            "empty_chat_trash" => {
+                let chat = chat(&api, "emptied").await;
+                api.trash_items(kelume_api::ItemKind::Chat, &[chat]).unwrap();
+                let request = api.empty_chat_trash().unwrap_err().approval.unwrap();
+                api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
+                assert!(api.empty_chat_trash().unwrap() >= 1);
+            }
+            "export_items" => {
+                let ids = std::slice::from_ref(&id);
+                let request = api.export_items(kelume_api::ItemKind::Chat, ids).unwrap_err().approval.unwrap();
+                api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
+                assert_eq!(api.export_items(kelume_api::ItemKind::Chat, ids).unwrap().items, 1);
             }
             other => panic!("no scenario for audited command {other}"),
         }

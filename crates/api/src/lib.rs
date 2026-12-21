@@ -13,6 +13,7 @@ mod export;
 mod notes;
 mod organize;
 mod permissions;
+mod trash;
 mod types;
 mod updates;
 mod view;
@@ -42,6 +43,9 @@ pub use permissions::{
     ApprovalAnswer, ApprovalChoice, ApprovalRequest, AuditChain, AuditEntry, AuditExport, AuditFilter, AuditPage,
     Grant, Scope, Subject, Tier,
 };
+pub use trash::{
+    CONVERSATIONS_EXPORT_RESOURCE, MAX_SELECTION, SELECTION_RESOURCE, SelectionExport, TRASH_DAYS, TrashRetention,
+};
 pub use types::{
     AppInfo, AttachmentKind, Behaviours, ChatEvent, ColorSet, Conversation, CustomColors, Message, MessageAttachment,
     MessageRole, MessageStatus, MessageUsage, ModelInfo, MotionPreference, OllamaState, OllamaStatus, Preferences,
@@ -51,7 +55,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 20;
+pub const API_VERSION: u32 = 21;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -144,7 +148,7 @@ impl Api {
         if let Ok(Some(key)) = cloud.secrets.get(kelume_ai::anthropic::PROVIDER) {
             kelume_kernel::register_secret(&key);
         }
-        Ok(Self {
+        let api = Self {
             store,
             chat,
             notes,
@@ -160,7 +164,13 @@ impl Api {
                 .releases_base
                 .unwrap_or_else(|| kelume_kernel::Url::parse(GITHUB_API).expect("a valid address")),
             update: Mutex::new(None),
-        })
+        };
+        // Clears out what has been in the trash for 30 days. A failure here
+        // must not stop Kelume from opening; the next trash listing retries.
+        if let Err(err) = api.expire_trash() {
+            tracing::warn!(code = ?err.code, "the trash could not be cleared");
+        }
+        Ok(api)
     }
 
     pub fn app_info(&self) -> Result<AppInfo, ApiError> {
@@ -775,14 +785,21 @@ impl Api {
         Ok(conversation.into())
     }
 
-    /// Deletes a conversation and its messages. Sensitive: the first call
-    /// returns `approval_required` unless a grant covers it.
+    /// Deletes a conversation in the trash and its messages for good
+    /// (since v1.3.2 a conversation goes to the trash first, with
+    /// [`Api::trash_items`]). Sensitive: the first call returns
+    /// `approval_required` unless a grant covers it.
     pub fn delete_conversation(&self, conversation_id: &str) -> Result<(), ApiError> {
-        let title = self.chat.conversation(conversation_id)?.title;
-        let permit =
-            self.security.authorize(Request::new(Actor::User, Action::ConversationDelete, conversation_id).summary(
-                format!("Delete the conversation \u{201c}{title}\u{201d} and all its messages. This cannot be undone."),
-            ))?;
+        let conversation = self.chat.conversation(conversation_id)?;
+        if conversation.trashed_at_ms.is_none() {
+            return Err(kelume_chat::ChatError::NotInTrash.into());
+        }
+        let permit = self.security.authorize(
+            Request::new(Actor::User, Action::ConversationDelete, conversation_id).summary(format!(
+                "Delete the conversation \u{201c}{}\u{201d} and all its messages for good. This cannot be undone.",
+                conversation.title
+            )),
+        )?;
         Ok(self.chat.delete(&permit, conversation_id)?)
     }
 
@@ -996,6 +1013,13 @@ mod tests {
         api.set_last_conversation(Some(&id)).unwrap();
         assert_eq!(api.preferences().unwrap().last_conversation.as_deref(), Some(id.as_str()));
         assert_eq!(api.set_last_conversation(Some("missing")).unwrap_err().code, ErrorCode::NotFound);
+        // In the trash it is no longer reopened, and back out it is again.
+        api.trash_items(ItemKind::Chat, std::slice::from_ref(&id)).unwrap();
+        assert_eq!(api.preferences().unwrap().last_conversation, None);
+        assert_eq!(api.set_last_conversation(Some(&id)).unwrap_err().code, ErrorCode::NotFound);
+        api.restore_items(ItemKind::Chat, std::slice::from_ref(&id)).unwrap();
+        assert_eq!(api.preferences().unwrap().last_conversation.as_deref(), Some(id.as_str()));
+        api.trash_items(ItemKind::Chat, std::slice::from_ref(&id)).unwrap();
         let request = api.delete_conversation(&id).unwrap_err().approval.unwrap();
         api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
         api.delete_conversation(&id).unwrap();
@@ -1224,6 +1248,8 @@ mod tests {
             api.set_conversation_model(&conversation_id, "ollama", "gemma3:4b").unwrap().model.as_deref(),
             Some("gemma3:4b")
         );
+        assert_eq!(api.delete_conversation(&conversation_id).unwrap_err().code, ErrorCode::InvalidInput);
+        api.trash_items(ItemKind::Chat, std::slice::from_ref(&conversation_id)).unwrap();
         let asked = api.delete_conversation(&conversation_id).unwrap_err();
         assert_eq!(asked.code, ErrorCode::ApprovalRequired);
         let request = asked.approval.unwrap();

@@ -74,8 +74,9 @@ kelume.db          The complete database: conversations, notes with their
                   of kelume.db in the data folder (move the old one aside).
 notes/            Every note that is not in the trash, as a Markdown file,
                   in its folders. History and trashed notes are in kelume.db.
-conversations/    Every conversation as a Markdown transcript, with the
-                  notes attached to each message.
+conversations/    Every conversation that is not in the trash as a Markdown
+                  transcript, with the notes attached to each message.
+                  Trashed conversations are in kelume.db.
 audit-log.csv     The audit log, one row per decision, oldest first.
 manifest.json     When and by which version this was made, and the size and
                   BLAKE3 hash of every other file in this ZIP.
@@ -276,7 +277,7 @@ impl Api {
 }
 
 /// A conversation as a Markdown transcript.
-fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String {
+pub(crate) fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String {
     let mut out = format!("# {}\n\n", conversation.title);
     let model = conversation.model.as_deref().unwrap_or("no model");
     out.push_str(&format!("- Model: {model} ({})\n- Started: {}\n", conversation.provider, conversation.created_at));

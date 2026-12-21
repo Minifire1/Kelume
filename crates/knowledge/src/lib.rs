@@ -288,7 +288,8 @@ impl Notes {
         self.store.note(id)?.ok_or(NotesError::NotFound)
     }
 
-    fn live_note(&self, id: &str) -> Result<NoteRow> {
+    /// The note, refusing one in the trash.
+    pub fn live_note(&self, id: &str) -> Result<NoteRow> {
         let note = self.note(id)?;
         if note.trashed_at_ms.is_some() { Err(NotesError::InTrash) } else { Ok(note) }
     }
@@ -442,6 +443,29 @@ impl Notes {
             }
         }
         tracing::info!(deleted, "trash emptied");
+        Ok(deleted)
+    }
+
+    /// Deletes several notes in the trash for good under one permit, whose
+    /// resource names the batch (such as `selection`, or `trash` for the
+    /// 30-day clean-up). Every id must be in the trash, or nothing is
+    /// deleted. Returns how many were deleted.
+    pub fn delete_batch(&self, permit: &Permit, batch: &str, ids: &[String]) -> Result<u32> {
+        if ![Action::NoteDelete, Action::TrashExpire].iter().any(|a| permit.covers(*a, batch)) {
+            return Err(NotesError::NotAuthorized);
+        }
+        for id in ids {
+            if self.note(id)?.trashed_at_ms.is_none() {
+                return Err(NotesError::NotInTrash);
+            }
+        }
+        let mut deleted = 0;
+        for id in ids {
+            if self.store.delete_note(id)? {
+                deleted += 1;
+            }
+        }
+        tracing::info!(deleted, "notes deleted for good");
         Ok(deleted)
     }
 

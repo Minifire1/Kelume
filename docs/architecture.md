@@ -635,3 +635,32 @@ The chat heading's id is `chat-heading`, so it never clashes with another sectio
   right after an update.
 - **Notes in the app, not from GitHub.** The panel needs no network and cannot show anything
   Kelume did not ship.
+
+## Trash and selections (v1.3.2)
+
+Schema 10, API 21. `conversations.trashed_at_ms` puts chats in a trash like notes: a trashed chat
+leaves `conversations`, Ctrl+O, the search of other chats, tag counts and the full export's
+transcripts (the database copy keeps it), is never reopened at start, and takes no new message,
+rename or model change (`ChatError::InTrash`). Its messages, pins and tags stay until it is deleted.
+
+| Action               | Subject `user` | Subject `assistant` |
+| -------------------- | -------------- | ------------------- |
+| `conversation.trash` | ordinary       | sensitive           |
+| `trash.expire`       | ordinary       | forbidden           |
+
+- **Delete for good only from the trash.** `delete_conversation` and `delete_items` refuse an item
+  that is not in the trash, before asking. Moving to the trash and back never asks: nothing is lost.
+- **One approval for a selection.** `delete_items` and `export_items` authorize once with resource
+  `selection` (`data.export` uses `conversations` or `notes`, so a standing export grant still
+  applies), and the domain's `delete_batch` checks that every id is in the trash before deleting
+  any. `trash_items` and `restore_items` authorize each item, so the audit log names every one.
+- **30 days.** `Api::expire_trash` deletes chats and notes trashed more than 30 days ago, under one
+  `trash.expire` permit for `trash`, at start and whenever a trash is listed. The days count from
+  `max(trashed_at, trash.expires_from_ms)`; migration 10 writes that setting, so notes already in
+  the trash before the upgrade get their full 30 days. `trash_retention` tells the UI both values.
+- **`tag_items`** adds and removes tags on many items, checking every item against the 12-tag limit
+  before changing any.
+- **UI.** `organize/selection.ts` (picking, Shift runs), `organize/SelectionBar.tsx` (Tag, Export,
+  Move to trash), `organize/undo.tsx` (one Undo notice, Ctrl+Z outside text fields, an
+  `ITEMS_RESTORED` window event so lists reload), `chat/ChatTrashView.tsx`, and a days-left line in
+  both trashes (`organize/retention.ts`). Each list keeps a **Trash** row at its foot.

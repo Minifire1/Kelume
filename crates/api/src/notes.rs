@@ -218,7 +218,7 @@ impl From<NotesError> for ApiError {
     }
 }
 
-fn io_error(err: std::io::Error) -> ApiError {
+pub(crate) fn io_error(err: std::io::Error) -> ApiError {
     kelume_security::SecurityError::from(err).into()
 }
 
@@ -266,7 +266,10 @@ impl Api {
     }
 
     /// Notes in the trash, most recently trashed first.
+    /// Notes in the trash, most recently trashed first. Clears out what
+    /// has been there for 30 days first.
     pub fn trashed_notes(&self) -> Result<Vec<NoteSummary>, ApiError> {
+        self.expire_trash()?;
         Ok(self.notes.trash()?.into_iter().map(Into::into).collect())
     }
 
@@ -420,14 +423,14 @@ impl Api {
     }
 }
 
-fn write_note(dir: &Path, note: &NoteRow) -> Result<PathBuf, ApiError> {
+pub(crate) fn write_note(dir: &Path, note: &NoteRow) -> Result<PathBuf, ApiError> {
     let (path, mut file) = create_new_file(dir, &file_stem(&note.title), "md")?;
     std::io::Write::write_all(&mut file, export_text(note).as_bytes()).map_err(io_error)?;
     Ok(path)
 }
 
 /// Creates `<stem>` in `dir`, or `<stem>-2` and so on if it exists.
-fn create_new_dir(dir: &Path, stem: &str) -> Result<PathBuf, ApiError> {
+pub(crate) fn create_new_dir(dir: &Path, stem: &str) -> Result<PathBuf, ApiError> {
     for n in 1..1000 {
         let path = dir.join(if n == 1 { stem.to_owned() } else { format!("{stem}-{n}") });
         match std::fs::create_dir(&path) {

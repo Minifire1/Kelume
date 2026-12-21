@@ -319,6 +319,10 @@ pub struct Conversation {
     pub model: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// When it was moved to the trash; left out if it is not there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub trashed_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -474,6 +478,7 @@ impl From<kelume_store::ConversationRow> for Conversation {
             model: row.model,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            trashed_at: row.trashed_at_ms.map(kelume_security::iso_utc),
         }
     }
 }

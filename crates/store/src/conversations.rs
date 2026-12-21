@@ -16,6 +16,8 @@ pub struct ConversationRow {
     pub updated_at: String,
     /// The user typed the title, so it is never replaced automatically.
     pub title_by_user: bool,
+    /// When the conversation was moved to the trash, if it is there.
+    pub trashed_at_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,7 +148,7 @@ impl MessageStatus {
     }
 }
 
-const CONVERSATION_COLUMNS: &str = "id, title, model, created_at, updated_at, provider, title_by_user";
+const CONVERSATION_COLUMNS: &str = "id, title, model, created_at, updated_at, provider, title_by_user, trashed_at_ms";
 const MESSAGE_COLUMNS: &str = "id, conversation_id, role, content, thinking, model, status, error_code, \
                                error_message, eval_count, eval_duration_ms, created_at, provider, route_reason, \
                                cut_off";
@@ -161,6 +163,7 @@ fn conversation_row(row: &Row<'_>) -> rusqlite::Result<ConversationRow> {
         updated_at: row.get(4)?,
         provider: row.get(5)?,
         title_by_user: row.get::<_, i64>(6)? != 0,
+        trashed_at_ms: row.get(7)?,
     })
 }
 
@@ -263,17 +266,46 @@ impl Store {
             .optional()?)
     }
 
-    /// Conversations whose title contains `query` (case-insensitive for
-    /// ASCII), most recently active first. An empty query lists all.
+    /// Conversations not in the trash whose title contains `query`
+    /// (case-insensitive for ASCII), most recently active first. An empty
+    /// query lists all.
     pub fn list_conversations(&self, query: &str) -> Result<Vec<ConversationRow>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {CONVERSATION_COLUMNS} FROM conversations
-             WHERE ?1 = '' OR title LIKE ?2 ESCAPE '\\'
+             WHERE trashed_at_ms IS NULL AND (?1 = '' OR title LIKE ?2 ESCAPE '\\')
              ORDER BY updated_at DESC, rowid DESC"
         ))?;
         let rows = stmt.query_map(params![query, like_pattern(query)], conversation_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Conversations in the trash, most recently trashed first.
+    pub fn trashed_conversations(&self) -> Result<Vec<ConversationRow>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {CONVERSATION_COLUMNS} FROM conversations WHERE trashed_at_ms IS NOT NULL
+             ORDER BY trashed_at_ms DESC, rowid DESC"
+        ))?;
+        let rows = stmt.query_map([], conversation_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Ids of conversations moved to the trash before `cutoff_ms`.
+    pub fn conversations_trashed_before(&self, cutoff_ms: i64) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT id FROM conversations WHERE trashed_at_ms < ?1 ORDER BY trashed_at_ms")?;
+        let rows = stmt.query_map([cutoff_ms], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Moves a conversation into the trash (`Some(time)`) or back out
+    /// (`None`). Returns false if it does not exist.
+    pub fn set_conversation_trashed(&self, id: &str, trashed_at_ms: Option<i64>) -> Result<bool> {
+        Ok(self
+            .conn()
+            .execute("UPDATE conversations SET trashed_at_ms = ?2 WHERE id = ?1", params![id, trashed_at_ms])?
+            > 0)
     }
 
     /// Sets the title the user typed; from now on it is never replaced
@@ -307,7 +339,8 @@ impl Store {
         let mut stmt = conn.prepare(
             "SELECT m.conversation_id, c.title, m.id, m.role, m.content, m.model, m.created_at
              FROM messages m JOIN conversations c ON c.id = m.conversation_id
-             WHERE m.conversation_id IS NOT ?1 AND m.status IN ('complete', 'stopped') AND m.content <> ''
+             WHERE m.conversation_id IS NOT ?1 AND c.trashed_at_ms IS NULL
+               AND m.status IN ('complete', 'stopped') AND m.content <> ''
              ORDER BY m.rowid DESC
              LIMIT ?2",
         )?;

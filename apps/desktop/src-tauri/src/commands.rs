@@ -8,6 +8,7 @@ use kelume_api::{
     OllamaStatus, Preferences, ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TagInfo,
     TextSize, ThemePreference, UpdateStatus,
 };
+use kelume_api::{SelectionExport, TrashRetention};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -510,4 +511,50 @@ pub fn rename_tag(core: State<'_, Core>, tag_id: String, name: String) -> Result
 #[tauri::command]
 pub fn delete_tag(core: State<'_, Core>, tag_id: String) -> Result<Vec<TagInfo>, ApiError> {
     core.api()?.delete_tag(&tag_id)
+}
+
+#[tauri::command]
+pub fn trashed_conversations(core: State<'_, Core>) -> Result<Vec<Conversation>, ApiError> {
+    core.api()?.trashed_conversations()
+}
+
+#[tauri::command]
+pub fn trash_retention(core: State<'_, Core>) -> Result<TrashRetention, ApiError> {
+    core.api()?.trash_retention()
+}
+
+#[tauri::command]
+pub fn trash_items(core: State<'_, Core>, kind: ItemKind, ids: Vec<String>) -> Result<u32, ApiError> {
+    core.api()?.trash_items(kind, &ids)
+}
+
+#[tauri::command]
+pub fn restore_items(core: State<'_, Core>, kind: ItemKind, ids: Vec<String>) -> Result<u32, ApiError> {
+    core.api()?.restore_items(kind, &ids)
+}
+
+#[tauri::command]
+pub fn delete_items(core: State<'_, Core>, kind: ItemKind, ids: Vec<String>) -> Result<u32, ApiError> {
+    core.api()?.delete_items(kind, &ids)
+}
+
+#[tauri::command]
+pub fn empty_chat_trash(core: State<'_, Core>) -> Result<u32, ApiError> {
+    core.api()?.empty_chat_trash()
+}
+
+#[tauri::command]
+pub fn export_items(core: State<'_, Core>, kind: ItemKind, ids: Vec<String>) -> Result<SelectionExport, ApiError> {
+    core.api()?.export_items(kind, &ids)
+}
+
+#[tauri::command]
+pub fn tag_items(
+    core: State<'_, Core>,
+    kind: ItemKind,
+    ids: Vec<String>,
+    add: Vec<String>,
+    remove: Vec<String>,
+) -> Result<Vec<ItemLabels>, ApiError> {
+    core.api()?.tag_items(kind, &ids, &add, &remove)
 }

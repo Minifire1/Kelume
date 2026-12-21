@@ -1,7 +1,7 @@
 //! M2 through the command API: approvals, grants, the audit log and its
 //! export, the way the UI uses them.
 
-use kelume_api::{Api, ApiError, ApprovalAnswer, ApprovalRequest, AuditFilter, ErrorCode, Scope, Tier};
+use kelume_api::{Api, ApiError, ApprovalAnswer, ApprovalRequest, AuditFilter, ErrorCode, ItemKind, Scope, Tier};
 use kelume_kernel::DataDir;
 
 /// Text planted in a conversation; it must never reach the audit log.
@@ -17,6 +17,12 @@ async fn api_with_conversation(tmp: &tempfile::TempDir) -> (Api, kelume_ai::test
     api.set_ollama_url(mock.url().as_str()).unwrap();
     let reply = api.send_message(None, "ollama", "qwen3:8b", PLANTED, &[], &[], |_| {}).await.unwrap();
     (api, mock, reply.conversation_id)
+}
+
+/// Since v1.3.2 a conversation goes to the trash before it can be deleted.
+fn trash(api: &Api, ids: &[&String]) {
+    let ids: Vec<String> = ids.iter().map(|id| (*id).clone()).collect();
+    api.trash_items(ItemKind::Chat, &ids).unwrap();
 }
 
 fn approval(err: ApiError) -> ApprovalRequest {
@@ -43,6 +49,7 @@ fn audit(api: &Api) -> Vec<(String, String, String)> {
 async fn deleting_asks_and_a_denial_keeps_the_conversation() {
     let tmp = tempfile::tempdir().unwrap();
     let (api, _mock, id) = api_with_conversation(&tmp).await;
+    trash(&api, &[&id]);
 
     let request = approval(api.delete_conversation(&id).unwrap_err());
     assert_eq!(request.action, "conversation.delete");
@@ -64,6 +71,7 @@ async fn a_standing_grant_skips_the_question_until_it_is_revoked() {
         api.send_message(None, "ollama", "qwen3:8b", "another", &[], &[], |_| {}).await.unwrap().conversation_id;
     let third =
         api.send_message(None, "ollama", "qwen3:8b", "and one more", &[], &[], |_| {}).await.unwrap().conversation_id;
+    trash(&api, &[&first, &second, &third]);
 
     let request = approval(api.delete_conversation(&first).unwrap_err());
     let grant = api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Always }).unwrap().unwrap();
@@ -86,6 +94,7 @@ async fn answers_can_only_use_what_the_request_offered() {
     let missing = api.answer_approval("made-up-id", ApprovalAnswer::Allow { scope: Scope::Always }).unwrap_err();
     assert_eq!(missing.code, ErrorCode::NotFound);
 
+    trash(&api, &[&id]);
     let request = approval(api.delete_conversation(&id).unwrap_err());
     let refused = api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Conversation }).unwrap_err();
     assert_eq!(refused.code, ErrorCode::InvalidInput);

@@ -32,6 +32,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ["Ctrl+wheel", "Ctrl+=", "Ctrl+−"], does: "Zoom in or out" },
       { keys: ["Ctrl+0"], does: "Reset zoom" },
       { keys: ["Esc"], does: "Close a dialog or palette" },
+      { keys: ["Ctrl+Z"], does: "Undo moving to the trash, while its notice shows" },
+      { keys: ["Ctrl+click", "Shift+click"], does: "Pick several chats or notes, or a run of them" },
     ],
   },
   {

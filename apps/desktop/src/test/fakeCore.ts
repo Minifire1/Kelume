@@ -48,8 +48,8 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 20,
-  appVersion: "1.3.1",
-  schemaVersion: 9,
+  appVersion: "1.3.2",
+  schemaVersion: 10,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -405,6 +405,23 @@ export function fakeCore(options: Options = {}) {
     versions.set(n.id, [{ id: nextId(), noteId: n.id, revision: n.revision, title: n.title, body: n.body, savedAt: n.updatedAt }]);
   }
   const live = () => [...notes.values()].filter((n) => n.trashedAt === null);
+  /** A conversation that exists and is not in the trash (v1.3.2). */
+  const liveChat = (id: string) => {
+    const c = conversations.get(id);
+    return c !== undefined && c.trashedAt === undefined;
+  };
+  const chatTrash = () => [...conversations.values()].filter((c) => c.trashedAt !== undefined);
+  const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${String(n)} ${many}`);
+  const selection = (args: Record<string, unknown>) => {
+    const ids = [...new Set(args.ids as string[])];
+    if (ids.length === 0) fail("invalid_input", "Pick at least one item.");
+    return ids;
+  };
+  const dropChat = (id: string) => {
+    conversations.delete(id);
+    messages.delete(id);
+    labelMap.delete(`chat:${id}`);
+  };
   const trashed = () => [...notes.values()].filter((n) => n.trashedAt !== null);
   const folderView = (f: Folder): Folder => ({
     ...f,
@@ -435,7 +452,7 @@ export function fakeCore(options: Options = {}) {
   // ---- Pins, color marks and tags, as crates/api keeps them (v1.3.0) ----
   const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l }]));
   const itemExists = (kind: ItemKind, id: string) =>
-    kind === "chat" ? conversations.has(id) : notes.get(id)?.trashedAt === null;
+    kind === "chat" ? liveChat(id) : notes.get(id)?.trashedAt === null;
   const labelsOf = (kind: ItemKind, id: string): ItemLabels =>
     labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [] };
   const storeLabels = (next: ItemLabels): ItemLabels => {
@@ -480,7 +497,7 @@ export function fakeCore(options: Options = {}) {
     behaviours,
     textSize,
     zoom,
-    lastConversation: lastConversation !== null && conversations.has(lastConversation) ? lastConversation : null,
+    lastConversation: lastConversation !== null && liveChat(lastConversation) ? lastConversation : null,
     ollamaUrl,
     defaultModel,
     welcomeDone,
@@ -716,7 +733,7 @@ export function fakeCore(options: Options = {}) {
       }
       case "set_last_conversation": {
         const id = args.conversationId as string | null;
-        if (id !== null && !conversations.has(id)) fail("not_found", "That conversation no longer exists.");
+        if (id !== null && !liveChat(id)) fail("not_found", "That conversation no longer exists.");
         lastConversation = id;
         return null;
       }
@@ -807,7 +824,7 @@ export function fakeCore(options: Options = {}) {
       case "conversations": {
         const q = String(args.query).trim().toLowerCase();
         return [...conversations.values()]
-          .filter((c) => !q || c.title.toLowerCase().includes(q))
+          .filter((c) => c.trashedAt === undefined && (!q || c.title.toLowerCase().includes(q)))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       }
       case "reply_times": {
@@ -1009,14 +1026,83 @@ export function fakeCore(options: Options = {}) {
       case "delete_conversation": {
         const id = String(args.conversationId);
         const conversation = conversations.get(id) ?? fail("not_found", "Gone.");
+        if (conversation.trashedAt === undefined) fail("invalid_input", "Move the conversation to the trash first.");
         authorize(
           "conversation.delete",
           id,
-          `Delete the conversation “${conversation.title}” and all its messages. This cannot be undone.`,
+          `Delete the conversation “${conversation.title}” and all its messages for good. This cannot be undone.`,
         );
-        conversations.delete(id);
-        messages.delete(id);
+        dropChat(id);
         return null;
+      }
+      case "trashed_conversations":
+        return chatTrash()
+          .map((c) => ({ ...c }))
+          .sort((a, b) => (b.trashedAt ?? "").localeCompare(a.trashedAt ?? ""));
+      case "trash_retention":
+        return { days: 30, countsFrom: "2026-12-01T00:00:00.000Z" };
+      case "empty_chat_trash": {
+        const gone = chatTrash();
+        if (gone.length === 0) return 0;
+        authorize("conversation.delete", "trash", `Delete the ${plural(gone.length, "conversation", "conversations")} in the trash and all their messages for good. This cannot be undone.`);
+        for (const c of gone) dropChat(c.id);
+        return gone.length;
+      }
+      case "trash_items":
+      case "restore_items": {
+        const putIn = cmd === "trash_items";
+        let changed = 0;
+        for (const id of selection(args)) {
+          if (args.kind === "chat") {
+            const c = conversations.get(id) ?? fail("not_found", "This conversation no longer exists.");
+            if ((c.trashedAt !== undefined) === putIn) continue;
+            if (putIn) c.trashedAt = now();
+            else delete c.trashedAt;
+            record("conversation.trash", id, "allow", "ordinary");
+          } else {
+            const n = notes.get(id) ?? fail("not_found", "This note no longer exists.");
+            if ((n.trashedAt !== null) === putIn) continue;
+            if (putIn) n.trashedAt = now();
+            else {
+              if (n.folderId !== null && !folders.has(n.folderId)) n.folderId = null;
+              n.trashedAt = null;
+            }
+            record("note.write", id, "allow", "ordinary");
+          }
+          changed += 1;
+        }
+        return changed;
+      }
+      case "delete_items": {
+        const ids = selection(args);
+        const chat = args.kind === "chat";
+        for (const id of ids) {
+          const inTrash = chat ? conversations.get(id)?.trashedAt !== undefined && conversations.has(id) : (notes.get(id)?.trashedAt ?? null) !== null;
+          if (!inTrash) fail("invalid_input", "Only items in the trash can be deleted for good. Move them to the trash first.");
+        }
+        authorize(
+          chat ? "conversation.delete" : "note.delete",
+          "selection",
+          `Delete ${chat ? plural(ids.length, "conversation", "conversations") : plural(ids.length, "note", "notes")} from the trash for good. This cannot be undone.`,
+        );
+        for (const id of ids) {
+          if (chat) dropChat(id);
+          else {
+            notes.delete(id);
+            versions.delete(id);
+          }
+        }
+        return ids.length;
+      }
+      case "export_items": {
+        const ids = selection(args);
+        const chat = args.kind === "chat";
+        for (const id of ids) {
+          if (!itemExists(args.kind as ItemKind, id)) fail("invalid_input", "This item is in the trash. Restore it first.");
+        }
+        const what = chat ? plural(ids.length, "conversation", "conversations") : plural(ids.length, "note", "notes");
+        authorize("data.export", chat ? "conversations" : "notes", `Save ${what} as Markdown files in a new folder in Kelume's data folder.`);
+        return { path: `${INFO.dataDir}\\exports\\${chat ? "chats" : "notes"}-2026-12-21`, items: ids.length };
       }
       case "answer_approval": {
         const request =
@@ -1201,6 +1287,24 @@ export function fakeCore(options: Options = {}) {
         if (names.length > 12) fail("invalid_input", "An item can carry at most 12 tags.");
         names.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
         return storeLabels({ ...current, tags: names });
+      }
+      case "tag_items": {
+        const kind = args.kind as ItemKind;
+        const ids = selection(args);
+        const add = (args.add as string[]).map(tagName);
+        const remove = (args.remove as string[]).map((t) => tagName(t).toLowerCase());
+        const plans = ids.map((id) => {
+          if (!itemExists(kind, id)) fail("not_found", "That item no longer exists.");
+          const current = labelsOf(kind, id);
+          const names = current.tags.filter((t) => !remove.includes(t.toLowerCase()));
+          for (const typed of add) {
+            const known = tagList().find((t) => t.name.toLowerCase() === typed.toLowerCase())?.name ?? typed;
+            if (!names.some((n) => n.toLowerCase() === known.toLowerCase())) names.push(known);
+          }
+          if (names.length > 12) fail("invalid_input", "An item can carry at most 12 tags, and one of these would have more.");
+          return { current, names: names.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())) };
+        });
+        return plans.map(({ current, names }) => storeLabels({ ...current, tags: names }));
       }
       case "rename_tag": {
         const tag = tagList().find((t) => t.id === String(args.tagId)) ?? fail("not_found", "That tag no longer exists.");

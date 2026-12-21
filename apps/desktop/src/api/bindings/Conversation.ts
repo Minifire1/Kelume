@@ -4,4 +4,8 @@ export type Conversation = { id: string, title: string,
 /**
  * `ollama` (on this PC) or `anthropic` (cloud).
  */
-provider: string, model: string | null, createdAt: string, updatedAt: string, };
+provider: string, model: string | null, createdAt: string, updatedAt: string, 
+/**
+ * When it was moved to the trash; left out if it is not there.
+ */
+trashedAt?: string, };

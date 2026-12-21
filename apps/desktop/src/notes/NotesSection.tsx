@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, toUiError, type Folder, type Note, type NoteSummary } from "../api/client";
+import { ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { NoteEditor } from "./NoteEditor";
 import { NoteList } from "./NoteList";
@@ -21,6 +22,10 @@ interface Props {
   createRequest?: number | null;
   /** Called once that request is taken, so a later visit does not repeat it. */
   onCreateTaken?: () => void;
+  /** Opens the notes trash, for example from Ctrl+K (v1.3.2). */
+  trashRequest?: number | null;
+  /** Called once that request is taken. */
+  onTrashTaken?: () => void;
 }
 
 interface Notice {
@@ -46,7 +51,15 @@ function byRecent(a: NoteSummary, b: NoteSummary) {
   return b.updatedAt.localeCompare(a.updatedAt);
 }
 
-export function NotesSection({ focusOnMount, open, onAttachToChat, createRequest = null, onCreateTaken }: Props) {
+export function NotesSection({
+  focusOnMount,
+  open,
+  onAttachToChat,
+  createRequest = null,
+  onCreateTaken,
+  trashRequest = null,
+  onTrashTaken,
+}: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const withApproval = useApproval();
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
@@ -83,6 +96,24 @@ export function NotesSection({ focusOnMount, open, onAttachToChat, createRequest
   useEffect(() => {
     if (focusOnMount) heading.current?.focus();
   }, [focusOnMount]);
+
+  useEffect(() => {
+    if (trashRequest === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a request from outside the section
+    setTrashOpen(true);
+    onTrashTaken?.();
+  }, [trashRequest, onTrashTaken]);
+
+  // Undo of a move to the trash (v1.3.2) puts notes back: show them again.
+  useEffect(() => {
+    function onRestored(event: Event) {
+      if ((event as CustomEvent<{ kind: string }>).detail.kind === "note") void reload();
+    }
+    window.addEventListener(ITEMS_RESTORED, onRestored);
+    return () => {
+      window.removeEventListener(ITEMS_RESTORED, onRestored);
+    };
+  }, [reload]);
 
   const select = useCallback(async (id: string) => {
     setNotice(null);
@@ -206,6 +237,11 @@ export function NotesSection({ focusOnMount, open, onAttachToChat, createRequest
           onDeleteFolder={(id) => void attempt(() => api.deleteFolder(id))}
           onExportFolder={(id) => void exportFolder(id)}
           onMoveFolder={(id, parentId) => attempt(() => api.moveFolder(id, parentId))}
+          onTrashed={(ids) => {
+            setNotice(null);
+            if (current && ids.includes(current.id)) setCurrent(null);
+            void reload();
+          }}
           onMoveNote={(id, folderId) =>
             attempt(async () => {
               const moved = await api.moveNote(id, folderId);

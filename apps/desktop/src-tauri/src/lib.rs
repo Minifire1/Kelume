@@ -123,6 +123,14 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::tags,
         commands::rename_tag,
         commands::delete_tag,
+        commands::trashed_conversations,
+        commands::trash_retention,
+        commands::trash_items,
+        commands::restore_items,
+        commands::delete_items,
+        commands::empty_chat_trash,
+        commands::export_items,
+        commands::tag_items,
     ])
 }
 

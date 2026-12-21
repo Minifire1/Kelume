@@ -14,6 +14,15 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.2",
+    summary: "Work on many chats or notes at once, and a trash for chats with 30 days to change your mind.",
+    notes: `- **Select.** Press **Select** above the chat list or the notes list (or Ctrl+click a row), then tick chats or notes. Shift+click ticks everything in between, **All** ticks the whole list. Then **Tag** adds or takes off a tag on all of them, **Export** saves them as Markdown files in one new folder, and **Move to trash** puts them in the trash. **Done** or Esc leaves.
+- **Chat trash.** **Move to trash** in a chat's header (it used to be Delete) no longer deletes anything: the chat goes to **Trash** at the foot of the chat list, with its messages, pins and tags, and can be restored from there.
+- **Undo.** After anything goes to the trash, a notice in the corner offers **Undo** for a few seconds (Ctrl+Z works too).
+- **30 days.** Both trashes now delete what has been in them for 30 days, and each item says how long it has left. Notes that were already in the trash get their full 30 days from today. **Delete for good** and **Empty trash** still ask first.
+- **Ctrl+K** opens either trash: type "trash".`,
+  },
+  {
     version: "1.3.1",
     summary: "Folders you can fold and drag, and a sorted, filterable chat list.",
     notes: `- **Folder tree.** Click a folder's name in Notes to fold it shut or open it. Drag a note or a whole folder onto another folder to move it there, or drop it on empty space to take it out of its folder. **move** beside a folder's name does the same from a list.

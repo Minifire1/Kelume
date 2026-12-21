@@ -150,7 +150,8 @@ impl Api {
         if id.is_empty() {
             return Ok(None);
         }
-        Ok(self.store.conversation(&id)?.map(|_| id))
+        // A chat in the trash is not reopened.
+        Ok(self.store.conversation(&id)?.filter(|c| c.trashed_at_ms.is_none()).map(|_| id))
     }
 
     /// Remembers which chat is open (`None`: a new, unsaved one), so Chat
@@ -160,7 +161,7 @@ impl Api {
         let value = match id {
             None => "",
             Some(id) => {
-                if self.store.conversation(id)?.is_none() {
+                if self.store.conversation(id)?.is_none_or(|c| c.trashed_at_ms.is_some()) {
                     return Err(ApiError::new(ErrorCode::NotFound, "That conversation no longer exists."));
                 }
                 id

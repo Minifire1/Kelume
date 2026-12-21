@@ -182,6 +182,50 @@ impl Api {
         self.item_labels(kind, id)
     }
 
+    /// Adds and takes off tags on several chats or notes at once (v1.3.2).
+    /// Each item keeps its other tags. Every item is checked before any
+    /// changes, so an item that would pass the tag limit stops the whole
+    /// change. Returns the items' labels as they are now.
+    pub fn tag_items(
+        &self,
+        kind: ItemKind,
+        ids: &[String],
+        add: &[String],
+        remove: &[String],
+    ) -> Result<Vec<ItemLabels>, ApiError> {
+        let ids = crate::trash::unique(ids)?;
+        let add = add.iter().map(|t| tag_name(t)).collect::<Result<Vec<_>, _>>()?;
+        let remove = remove.iter().map(|t| tag_name(t).map(|n| n.to_lowercase())).collect::<Result<Vec<_>, _>>()?;
+        let mut plans = Vec::with_capacity(ids.len());
+        for id in &ids {
+            self.existing_item(kind, id)?;
+            let mut names: Vec<String> = self
+                .store
+                .label(kind.into(), id)?
+                .tags
+                .into_iter()
+                .filter(|n| !remove.contains(&n.to_lowercase()))
+                .collect();
+            for name in &add {
+                if !names.iter().any(|n| n.to_lowercase() == name.to_lowercase()) {
+                    names.push(name.clone());
+                }
+            }
+            if names.len() > MAX_TAGS_PER_ITEM {
+                return Err(ApiError::new(
+                    ErrorCode::InvalidInput,
+                    format!("An item can carry at most {MAX_TAGS_PER_ITEM} tags, and one of these would have more."),
+                ));
+            }
+            plans.push((id, names));
+        }
+        let mut out = Vec::with_capacity(plans.len());
+        for (id, names) in plans {
+            out.push(self.set_tags(kind, id, &names)?);
+        }
+        Ok(out)
+    }
+
     pub fn tags(&self) -> Result<Vec<TagInfo>, ApiError> {
         Ok(self.store.tags()?.into_iter().map(Into::into).collect())
     }
@@ -213,7 +257,7 @@ impl Api {
             Err(ApiError::new(
                 ErrorCode::NotFound,
                 match kind {
-                    ItemKind::Chat => "That conversation no longer exists.",
+                    ItemKind::Chat => "That conversation no longer exists, or it is in the trash.",
                     ItemKind::Note => "That note no longer exists, or it is in the trash.",
                 },
             ))

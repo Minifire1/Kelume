@@ -54,6 +54,8 @@ import type { ItemColor } from "./bindings/ItemColor";
 import type { ItemKind } from "./bindings/ItemKind";
 import type { ItemLabels } from "./bindings/ItemLabels";
 import type { TagInfo } from "./bindings/TagInfo";
+import type { SelectionExport } from "./bindings/SelectionExport";
+import type { TrashRetention } from "./bindings/TrashRetention";
 
 export type {
   ApiError,
@@ -106,6 +108,8 @@ export type {
   ItemKind,
   ItemLabels,
   TagInfo,
+  SelectionExport,
+  TrashRetention,
 };
 
 /** Where replies come from: `ollama` on this PC, `anthropic` in the cloud. */
@@ -289,8 +293,22 @@ export const api = {
   /** A finished reply becomes a new note, titled after its conversation. */
   saveReplyAsNote: (messageId: string, folderId: string | null) =>
     recorded(invoke<Note>("save_reply_as_note", { messageId, folderId })),
-  /** Sensitive: rejects with `approval_required` unless a grant covers it. */
+  /** For good, from the trash only. Sensitive: rejects with `approval_required` unless a grant covers it. */
   deleteConversation: (conversationId: string) => recorded(invoke<null>("delete_conversation", { conversationId })),
+  /** Conversations in the trash, most recently trashed first (v1.3.2). */
+  trashedConversations: () => invoke<Conversation[]>("trashed_conversations"),
+  /** Sensitive. Resolves with how many conversations were deleted. */
+  emptyChatTrash: () => recorded(invoke<number>("empty_chat_trash")),
+  /** How long the trash keeps things. */
+  trashRetention: () => invoke<TrashRetention>("trash_retention"),
+  /** Moves chats or notes to the trash; resolves with how many moved. Recoverable. */
+  trashItems: (kind: ItemKind, ids: string[]) => recorded(invoke<number>("trash_items", { kind, ids })),
+  /** Takes chats or notes out of the trash (the undo of trashItems). */
+  restoreItems: (kind: ItemKind, ids: string[]) => recorded(invoke<number>("restore_items", { kind, ids })),
+  /** For good, from the trash only. Sensitive: one approval covers the selection. */
+  deleteItems: (kind: ItemKind, ids: string[]) => recorded(invoke<number>("delete_items", { kind, ids })),
+  /** Markdown files in a new folder. Sensitive: one approval covers the selection. */
+  exportItems: (kind: ItemKind, ids: string[]) => recorded(invoke<SelectionExport>("export_items", { kind, ids })),
 
   /** Answers a request the core raised. Resolves with the standing grant it created, if any. */
   answerApproval: (requestId: string, answer: ApprovalAnswer) =>
@@ -319,6 +337,9 @@ export const api = {
   setColor: (kind: ItemKind, id: string, color: ItemColor | null) => invoke<ItemLabels>("set_color", { kind, id, color }),
   /** Replaces the item's tags; names are cleaned up by the core ("#Work" becomes "Work"). */
   setTags: (kind: ItemKind, id: string, tags: string[]) => invoke<ItemLabels>("set_tags", { kind, id, tags }),
+  /** Adds and removes tags on many items at once; each keeps its other tags. */
+  tagItems: (kind: ItemKind, ids: string[], add: string[], remove: string[]) =>
+    invoke<ItemLabels[]>("tag_items", { kind, ids, add, remove }),
   /** Renames a tag everywhere; onto another tag's name it joins the two. */
   renameTag: (tagId: string, name: string) => invoke<TagInfo[]>("rename_tag", { tagId, name }),
   /** Takes the tag off every chat and note; they stay. */

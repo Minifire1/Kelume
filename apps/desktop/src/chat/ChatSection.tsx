@@ -14,11 +14,13 @@ import {
 import { Contours } from "../living/Contours";
 import { living } from "../living/engine";
 import { IDLE, type ChatActivity } from "../living/modelState";
+import { ITEMS_RESTORED, useOfferUndo } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
 import { Composer, type NoteRef } from "./Composer";
 import { ConversationHeader } from "./ConversationHeader";
+import { ChatTrashView } from "./ChatTrashView";
 import { ConversationList } from "./ConversationList";
 import { FindBar } from "./FindBar";
 import { OllamaNotice } from "./OllamaNotice";
@@ -50,6 +52,8 @@ interface Props {
   onActivity?: (activity: ChatActivity) => void;
   /** A reply finished while Chat was not on screen (v1.2.2): for the reply notice. */
   onReplyFinishedAway?: (conversationId: string, title: string) => void;
+  /** Opens the chat trash, for example from Ctrl+K; changes on every request (v1.3.2). */
+  trashRequest?: number | null;
 }
 
 /** Text received so far for a reply that is still being written. */
@@ -76,9 +80,14 @@ export function ChatSection({
   active = true,
   onActivity,
   onReplyFinishedAway,
+  trashRequest = null,
 }: Props) {
   const withApproval = useApproval();
+  const offerUndo = useOfferUndo();
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  /** Conversations in the trash (v1.3.2), and whether the trash is on screen. */
+  const [trash, setTrash] = useState<Conversation[]>([]);
+  const [trashOpen, setTrashOpen] = useState(false);
   const [query, setQuery] = useState("");
   /** null = a new, unsaved conversation. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -145,6 +154,34 @@ export function ChatSection({
       });
   }, []);
 
+  const reloadTrash = useCallback(() => {
+    api.trashedConversations().then(setTrash, (e: unknown) => {
+      setError(toUiError(e));
+    });
+  }, []);
+
+  useEffect(() => {
+    reloadTrash();
+  }, [reloadTrash]);
+
+  // Undo (or a restore anywhere) puts chats back: show them again.
+  useEffect(() => {
+    function onRestored(event: Event) {
+      if ((event as CustomEvent<{ kind: string }>).detail.kind !== "chat") return;
+      reloadList(query);
+      reloadTrash();
+    }
+    window.addEventListener(ITEMS_RESTORED, onRestored);
+    return () => {
+      window.removeEventListener(ITEMS_RESTORED, onRestored);
+    };
+  }, [query, reloadList, reloadTrash]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a request from outside the section
+    if (trashRequest !== null) setTrashOpen(true);
+  }, [trashRequest]);
+
   const replying = busyIds.size > 0;
   useEffect(() => {
     onActivity?.(replying ? { phase: replyPhase, cloud: replyFromCloud, model: replyModel } : IDLE);
@@ -173,6 +210,7 @@ export function ChatSection({
   const openConversation = useCallback(
     (id: string | null) => {
       setError(null);
+      setTrashOpen(false);
       setSelectedId(id);
       const request = ++loadRequest.current;
       if (id === null) {
@@ -546,20 +584,23 @@ export function ChatSection({
     }
   }
 
+  /** Moves the open chat to the trash, with Undo; nothing asks, nothing is lost (v1.3.2). */
   async function remove() {
     if (!selected) return;
     try {
-      // The core asks first unless a standing permission covers it.
-      const deleted = await withApproval(async () => {
-        await api.deleteConversation(selected.id);
-        return true;
-      });
-      if (deleted === null) return; // denied: nothing changed
-      setConversations((prev) => prev.filter((c) => c.id !== selected.id));
-      openConversation(null);
+      await api.trashItems("chat", [selected.id]);
+      trashed([selected.id]);
+      offerUndo("chat", [selected.id], `“${selected.title}” moved to the trash`);
     } catch (e) {
       setError(toUiError(e));
     }
+  }
+
+  /** Chats that just went to the trash leave the list (and the screen). */
+  function trashed(ids: string[]) {
+    setConversations((prev) => prev.filter((c) => !ids.includes(c.id)));
+    if (selectedId !== null && ids.includes(selectedId)) openConversation(null);
+    reloadTrash();
   }
 
   // ---- Render ------------------------------------------------------------
@@ -593,8 +634,27 @@ export function ChatSection({
         onSelect={openConversation}
         onNew={startNew}
         busyIds={busyIds}
+        trashCount={trash.length}
+        trashOpen={trashOpen}
+        onOpenTrash={() => {
+          reloadTrash();
+          setTrashOpen(true);
+        }}
+        onTrashed={trashed}
       />
+      {trashOpen && (
+        <section className="chat-main chat-trash">
+          <ChatTrashView
+            conversations={trash}
+            onChanged={() => {
+              reloadTrash();
+              reloadList(query);
+            }}
+          />
+        </section>
+      )}
       <section
+        hidden={trashOpen}
         className="chat-main"
         aria-labelledby="chat-heading"
         ref={main}

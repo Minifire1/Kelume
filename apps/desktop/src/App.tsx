@@ -4,6 +4,7 @@ import { api, toUiError, type AppInfo, type AuditChain, type Preferences, type U
 import { ChatSection } from "./chat/ChatSection";
 import { HomeSection } from "./home/HomeSection";
 import { LabelsProvider } from "./organize/labels";
+import { UndoProvider } from "./organize/undo";
 import { ApprovalProvider } from "./permissions/ApprovalProvider";
 import { NotesSection, type OpenNote } from "./notes/NotesSection";
 import { SearchPalette } from "./notes/SearchPalette";
@@ -52,6 +53,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const [chatRequest, setChatRequest] = useState<{ id: string | null; seq: number } | null>(null);
   /** What the chat is doing, for the Nucleus and the Field. */
   const [chatActivity, setChatActivity] = useState<ChatActivity>(IDLE);
+  /** Ctrl+K asked to open a trash (v1.3.2). */
+  const [chatTrashRequest, setChatTrashRequest] = useState<number | null>(null);
+  const [notesTrashRequest, setNotesTrashRequest] = useState<number | null>(null);
   /** A note the Notes section asked to attach to the next chat message. */
   const [incomingNote, setIncomingNote] = useState<{ note: NoteRef; seq: number } | null>(null);
 
@@ -228,6 +232,26 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         },
       },
       {
+        id: "chat-trash",
+        label: "Open the chat trash",
+        keywords: ["deleted", "restore", "recover", "bin", "conversations"],
+        run: () => {
+          setSection("chat");
+          setFocusHeading(false);
+          setChatTrashRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
+        id: "notes-trash",
+        label: "Open the notes trash",
+        keywords: ["deleted", "restore", "recover", "bin"],
+        run: () => {
+          setSection("notes");
+          setFocusHeading(false);
+          setNotesTrashRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
         id: "switcher",
         label: "Go to a chat or note by name",
         keywords: ["open", "jump", "switch", "quick"],
@@ -335,6 +359,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const takeNewNote = useCallback(() => {
     setNewNoteRequest(null);
   }, []);
+  const takeNotesTrash = useCallback(() => {
+    setNotesTrashRequest(null);
+  }, []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -386,6 +413,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   return (
     <ApprovalProvider>
       <LabelsProvider>
+      <UndoProvider>
       <div className="shell">
         <Rail
           current={section}
@@ -429,6 +457,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               openRequest={chatRequest}
               restoreId={boot.prefs.lastConversation}
               focusOnMount={focusHeading}
+              trashRequest={chatTrashRequest}
             />
           )}
           {boot.state === "loading" ? (
@@ -461,6 +490,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onAttachToChat={attachToChat}
               createRequest={newNoteRequest}
               onCreateTaken={takeNewNote}
+              trashRequest={notesTrashRequest}
+              onTrashTaken={takeNotesTrash}
             />
           ) : (
             <SettingsSection
@@ -520,6 +551,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           onShowUpdate={showUpdate}
         />
       </div>
+      </UndoProvider>
       </LabelsProvider>
     </ApprovalProvider>
   );

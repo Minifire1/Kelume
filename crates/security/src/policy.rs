@@ -50,6 +50,12 @@ pub enum Action {
     /// `note.share`, this records what went where; `provider.send` decides
     /// whether it may leave the PC.
     ChatShare,
+    /// Move a conversation to the trash or back out (v1.3.2). Nothing is
+    /// lost: it can be restored for 30 days. Resource: the conversation id.
+    ConversationTrash,
+    /// Delete chats and notes that have been in the trash for 30 days, the
+    /// rule the user sees in each trash (v1.3.2). Resource: `trash`.
+    TrashExpire,
 }
 
 /// How much confirmation an action needs.
@@ -92,7 +98,7 @@ pub fn rule(subject: Subject, action: Action, resource: &str) -> Rule {
         Subject::User => Rule::Tier(match action {
             // A folder can only be deleted once it is empty, so nothing is lost.
             SettingsWrite | PermissionRevoke | CredentialWrite | ProviderCheck | FolderDelete | NoteWrite
-            | NoteShare | ChatShare => Tier::Ordinary,
+            | NoteShare | ChatShare | ConversationTrash | TrashExpire => Tier::Ordinary,
             ProviderSend => provider_tier(),
             ConversationDelete | NoteDelete | DataExport => Tier::Sensitive,
             SpendCapRaise => Tier::Critical,
@@ -103,9 +109,14 @@ pub fn rule(subject: Subject, action: Action, resource: &str) -> Rule {
             SettingsWrite | PermissionRevoke | CredentialWrite | SpendCapRaise => Rule::Forbidden,
             // In V1 only the user writes notes or chooses which ones a model reads.
             NoteWrite | NoteShare | ChatShare => Rule::Forbidden,
+            // Clearing out the trash follows the user's own 30-day rule; an
+            // agent has no part in it.
+            TrashExpire => Rule::Forbidden,
             // Nothing the assistant does is ordinary: it always asks first.
             ProviderSend => Rule::Tier(provider_tier().max(Tier::Sensitive)),
-            ConversationDelete | NoteDelete | FolderDelete | DataExport | ProviderCheck => Rule::Tier(Tier::Sensitive),
+            ConversationDelete | ConversationTrash | NoteDelete | FolderDelete | DataExport | ProviderCheck => {
+                Rule::Tier(Tier::Sensitive)
+            }
         },
     }
 }
@@ -147,7 +158,7 @@ impl Subject {
 }
 
 impl Action {
-    pub const ALL: [Action; 13] = [
+    pub const ALL: [Action; 15] = [
         Self::SettingsWrite,
         Self::ProviderSend,
         Self::ConversationDelete,
@@ -161,6 +172,8 @@ impl Action {
         Self::FolderDelete,
         Self::NoteShare,
         Self::ChatShare,
+        Self::ConversationTrash,
+        Self::TrashExpire,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -178,6 +191,8 @@ impl Action {
             Self::FolderDelete => "folder.delete",
             Self::NoteShare => "note.share",
             Self::ChatShare => "chat.share",
+            Self::ConversationTrash => "conversation.trash",
+            Self::TrashExpire => "trash.expire",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -199,6 +214,8 @@ impl Action {
             Self::FolderDelete => "Delete note folders",
             Self::NoteShare => "Send notes to a model",
             Self::ChatShare => "Send excerpts of other chats to a model",
+            Self::ConversationTrash => "Move conversations to the trash",
+            Self::TrashExpire => "Clear out the trash after 30 days",
         }
     }
 }
@@ -267,6 +284,10 @@ mod tests {
         assert_eq!(t(Assistant, NoteShare, "n1"), Rule::Forbidden);
         assert_eq!(t(User, ChatShare, "c1"), Rule::Tier(Tier::Ordinary));
         assert_eq!(t(Assistant, ChatShare, "c1"), Rule::Forbidden);
+        assert_eq!(t(User, ConversationTrash, "c1"), Rule::Tier(Tier::Ordinary));
+        assert_eq!(t(Assistant, ConversationTrash, "c1"), Rule::Tier(Tier::Sensitive));
+        assert_eq!(t(User, TrashExpire, "trash"), Rule::Tier(Tier::Ordinary));
+        assert_eq!(t(Assistant, TrashExpire, "trash"), Rule::Forbidden);
     }
 
     #[test]
