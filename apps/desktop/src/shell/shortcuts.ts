@@ -34,6 +34,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ["Esc"], does: "Close a dialog or palette" },
       { keys: ["Ctrl+Z"], does: "Undo moving to the trash, while its notice shows" },
       { keys: ["Ctrl+click", "Shift+click"], does: "Pick several chats or notes, or a run of them" },
+      { keys: ["#tag"], does: "At the end of a message or note title: tags it" },
     ],
   },
   {

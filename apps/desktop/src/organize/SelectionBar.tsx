@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { api, toUiError, type ItemKind } from "../api/client";
 import { useApproval } from "../permissions/ApprovalProvider";
+import { GroupPicker } from "./GroupPicker";
 import { useLabels } from "./labels";
 import type { Selection } from "./selection";
 import { useOfferUndo } from "./undo";
@@ -29,6 +30,7 @@ export function SelectionBar({ kind, selection, shown, onTrashed }: Props) {
   const withApproval = useApproval();
   const offerUndo = useOfferUndo();
   const [tagging, setTagging] = useState(false);
+  const [grouping, setGrouping] = useState(false);
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const ids = selection.ids;
@@ -87,6 +89,19 @@ export function SelectionBar({ kind, selection, shown, onTrashed }: Props) {
           >
             Tag
           </button>
+          {kind === "chat" && (
+            <button
+              type="button"
+              className="link-button"
+              aria-expanded={grouping}
+              disabled={none}
+              onClick={() => {
+                setGrouping((g) => !g);
+              }}
+            >
+              Group
+            </button>
+          )}
           <button
             type="button"
             className="link-button"
@@ -120,6 +135,22 @@ export function SelectionBar({ kind, selection, shown, onTrashed }: Props) {
           </button>
         </span>
       </div>
+      {grouping && !none && kind === "chat" && (
+        <div className="selection-tags">
+          <GroupPicker
+            ids={ids}
+            current={sameGroup(ids.map((id) => labels.get("chat", id)?.group ?? ""))}
+            label={`Group for ${String(n)} ${nouns(kind, n)}`}
+            onMoved={(name) => {
+              setGrouping(false);
+              setMessage({
+                tone: "ok",
+                text: name === null ? `Took ${String(n)} ${nouns(kind, n)} out of their group.` : `Moved ${String(n)} ${nouns(kind, n)} to ${name}.`,
+              });
+            }}
+          />
+        </div>
+      )}
       {tagging && !none && (
         <div className="selection-tags">
           <form
@@ -178,4 +209,10 @@ export function SelectionBar({ kind, selection, shown, onTrashed }: Props) {
       )}
     </div>
   );
+}
+
+/** The group every picked chat is in ("" for none), or null when they differ. */
+function sameGroup(groups: string[]): string | null {
+  const first = groups[0] ?? "";
+  return groups.every((g) => g === first) ? first : null;
 }

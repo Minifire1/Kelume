@@ -64,7 +64,7 @@ describe("pinning, color marks and tags in the chat list", () => {
     expect(panel.getByRole("button", { name: "Green" })).toHaveAttribute("aria-pressed", "true");
     // Pinning moves the row into the Pinned group, so the panel closes.
     await user.click(panel.getByRole("button", { name: "Pin to top" }));
-    expect(core.calls).toContainEqual({ cmd: "set_tags", args: { kind: "chat", id: "c1", tags: ["#Road trip"], group: null } });
+    expect(core.calls).toContainEqual({ cmd: "set_tags", args: { kind: "chat", id: "c1", tags: ["#Road trip"] } });
 
     // Pinned group first, with its color mark and tag shown on the row.
     const pinned = within(await screen.findByRole("list", { name: "Pinned conversations" }));

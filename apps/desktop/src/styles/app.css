@@ -4311,3 +4311,77 @@ button {
 .undo-notice-button {
   flex-shrink: 0;
 }
+
+/* v1.3.3: tag colors, chat groups, quick tags. */
+.tag-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mark.tag-mark {
+  width: 6px;
+  height: 6px;
+}
+
+.tag-settings-list .tag-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tag-colors {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.swatch.swatch-small {
+  width: 9px;
+  height: 9px;
+}
+
+.palette-hit-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.palette-hit-meta .tag-line {
+  max-width: 14rem;
+}
+
+.chat-group .folder-head[data-drop="true"],
+.list-group-label[data-drop="true"] {
+  outline: var(--border-marker) solid var(--accent);
+  outline-offset: -2px;
+}
+
+.chat-group-empty {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2) var(--space-5);
+}
+
+.chat-group-confirm {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.item-menu-panel > select.field,
+.item-menu-panel > .name-form {
+  width: 100%;
+}
+
+.quick-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--text-meta);
+}
+
+.note-quick-tags {
+  margin: 0;
+  padding: 0 0 var(--space-1);
+}

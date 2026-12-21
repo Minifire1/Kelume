@@ -664,3 +664,23 @@ rename or model change (`ChatError::InTrash`). Its messages, pins and tags stay 
   Move to trash), `organize/undo.tsx` (one Undo notice, Ctrl+Z outside text fields, an
   `ITEMS_RESTORED` window event so lists reload), `chat/ChatTrashView.tsx`, and a days-left line in
   both trashes (`organize/retention.ts`). Each list keeps a **Trash** row at its foot.
+
+## Tag colors, chat groups and list memory (v1.3.3)
+
+Schema 11, API 22. Nothing here sends or deletes content, so none of the new commands asks or is
+audited (all `Exempt` in `authorize_coverage`).
+
+- **Tag colors.** `tags.color` holds one of the six mark colors (`set_tag_color`). A tag that goes
+  off its last item is deleted as before, so its color goes with it. The UI shows it as a small
+  mark before `#name` (`organize/marks.tsx`), in both lists, the ⋯ menu and Ctrl+O.
+- **Chat groups.** `chat_groups(id, name UNIQUE NOCASE)` and `item_labels.group_id` (`ON DELETE SET
+  NULL`); a chat is in at most one group and labels rows with nothing left are removed. Commands:
+  `chat_groups`, `create_chat_group`, `rename_chat_group`, `delete_chat_group` (its chats stay),
+  `set_chat_group` (many chats, all checked first). `ItemLabels.group` carries the id. The chat
+  list shows Pinned, then each group (foldable, a drop target), then the other chats.
+- **List memory.** `list_view` / `set_list_view` keep one JSON object per list (`chats`, `notes`)
+  under `view.list.*`, view state like the zoom: not audited, at most 8 KB. The UI
+  (`organize/listMemory.ts`) reads only fields it knows and saves 400 ms after the last change.
+- **Quick tag.** UI only (`organize/quickTag.ts`): `#tags` at the very end of a chat message or a
+  note title become tags and leave the text, so they are never sent to a model. Numbers alone and
+  anything in a code block stay as text.

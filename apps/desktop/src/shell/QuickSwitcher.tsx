@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api, toUiError } from "../api/client";
 import { shortDate } from "../chat/format";
 import { rankByName } from "../lib/match";
-import { ColorMark } from "../organize/marks";
+import { ColorMark, TagLine } from "../organize/marks";
 import { useLabels } from "../organize/labels";
 
 export interface SwitchTarget {
@@ -172,7 +172,10 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
               {item.title}
               {labels.get(item.kind, item.id)?.pinnedAt ? <span className="palette-pin mono"> · pinned</span> : null}
             </span>
-            <span className="palette-hit-meta mono">{shortDate(item.updatedAt)}</span>
+            <span className="palette-hit-meta mono">
+              <TagLine labels={labels.get(item.kind, item.id)} />
+              {shortDate(item.updatedAt)}
+            </span>
           </li>
         ))}
       </ul>

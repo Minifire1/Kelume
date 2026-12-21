@@ -1,10 +1,11 @@
 import { useState } from "react";
 
-import { useLabels } from "./labels";
+import { COLORS, colorName, useLabels } from "./labels";
+import { tagLabel } from "./marks";
 
 /**
  * Settings › Tags (v1.3.0): every tag with how many chats and notes carry
- * it, rename (onto another tag's name joins the two) and delete (the tag
+ * it, its own color (v1.3.3; click the chosen one again to take it off), rename (onto another tag's name joins the two) and delete (the tag
  * comes off everything; the chats and notes stay).
  */
 export function TagSettings() {
@@ -88,7 +89,20 @@ export function TagSettings() {
                 </>
               ) : (
                 <>
-                  <span className="tag-name">#{t.name}</span>
+                  <span className="tag-name">{tagLabel(t.name, t.color)}</span>
+                  <span className="tag-colors" role="group" aria-label={`Color of tag ${t.name}`}>
+                    {COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className="swatch swatch-small"
+                        data-color={c}
+                        aria-label={colorName(c)}
+                        aria-pressed={t.color === c}
+                        onClick={() => void labels.setTagColor(t.id, t.color === c ? null : c)}
+                      />
+                    ))}
+                  </span>
                   <span className="hint">
                     {t.chats} {t.chats === 1 ? "chat" : "chats"}, {t.notes} {t.notes === 1 ? "note" : "notes"}
                   </span>
@@ -120,8 +134,8 @@ export function TagSettings() {
         </ul>
       )}
       <p className="hint">
-        Deleting a tag only takes it off: your chats and notes stay. Renaming a tag to the name of another tag joins
-        the two.
+        A tag's color shows as a small mark next to it in the lists and in Ctrl+O. Deleting a tag only takes it off:
+        your chats and notes stay. Renaming a tag to the name of another tag joins the two.
       </p>
       {labels.error && (
         <p className="notice-error" role="alert">
