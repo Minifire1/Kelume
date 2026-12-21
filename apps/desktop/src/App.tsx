@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, toUiError, type AppInfo, type AuditChain, type Preferences, type UiError } from "./api/client";
 import { ChatSection } from "./chat/ChatSection";
 import { HomeSection } from "./home/HomeSection";
-import { LabelsProvider } from "./organize/labels";
+import { LabelsProvider, useLabels } from "./organize/labels";
 import { UndoProvider } from "./organize/undo";
 import { ApprovalProvider } from "./permissions/ApprovalProvider";
 import { NotesSection, type OpenNote } from "./notes/NotesSection";
@@ -520,13 +520,17 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           )}
         </main>
         {overlay === "palette" && boot.state === "ready" && (
-          <SearchPalette
+          <Palette
             onClose={closeOverlay}
             onOpen={(note) => {
               showNote(note.id);
             }}
             commands={commands}
             onRun={runCommand}
+            onGo={(section) => {
+              setSection(section);
+              setFocusHeading(false);
+            }}
           />
         )}
         {overlay === "switcher" && boot.state === "ready" && (
@@ -563,4 +567,41 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
       </LabelsProvider>
     </ApprovalProvider>
   );
+}
+
+/**
+ * Ctrl+K with the commands that come from organizing (v1.3.4): open either
+ * archive, and every smart list. They live with the labels, so they are
+ * added here, inside LabelsProvider.
+ */
+function Palette({
+  commands,
+  onGo,
+  ...rest
+}: Omit<Parameters<typeof SearchPalette>[0], "commands"> & {
+  commands: Command[];
+  onGo: (section: "chat" | "notes") => void;
+}) {
+  const labels = useLabels();
+  const listCommands: Command[] = [
+    ...(["chat", "note"] as const).map((kind) => ({
+      id: `archived-${kind}`,
+      label: kind === "chat" ? "Open archived chats" : "Open archived notes",
+      keywords: ["archive", "hidden", "unarchive"],
+      run: () => {
+        onGo(kind === "chat" ? "chat" : "notes");
+        labels.askList({ kind, show: { type: "archived" } });
+      },
+    })),
+    ...labels.smartLists.map((l) => ({
+      id: `smart-${l.id}`,
+      label: `Smart list: ${l.name} (${l.kind === "chat" ? "chats" : "notes"})`,
+      keywords: ["filter", "saved"],
+      run: () => {
+        onGo(l.kind === "chat" ? "chat" : "notes");
+        labels.askList({ kind: l.kind, show: { type: "smart", id: l.id } });
+      },
+    })),
+  ];
+  return <SearchPalette commands={[...commands, ...listCommands]} {...rest} />;
 }

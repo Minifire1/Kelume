@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-import type { ItemKind } from "../api/client";
+import { api, toUiError, type ItemKind } from "../api/client";
 import { GroupPicker } from "./GroupPicker";
 import { COLORS, colorName, useLabels } from "./labels";
 import { tagLabel } from "./marks";
@@ -23,6 +23,10 @@ export function ItemMenu({ kind, id, title, titleId }: Props) {
   const own = labels.get(kind, id);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  /** Tag ideas from the local model (v1.3.4): null until asked. */
+  const [ideas, setIdeas] = useState<string[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [ideaError, setIdeaError] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const suggestions = useId();
@@ -40,6 +44,18 @@ export function ItemMenu({ kind, id, title, titleId }: Props) {
   }, [open]);
 
   const tags = own?.tags ?? [];
+
+  async function suggest() {
+    setAsking(true);
+    setIdeaError(null);
+    try {
+      setIdeas(await api.suggestTags(kind, id));
+    } catch (e) {
+      setIdeaError(toUiError(e).message);
+    } finally {
+      setAsking(false);
+    }
+  }
 
   async function addTag() {
     const names = draft
@@ -86,6 +102,17 @@ export function ItemMenu({ kind, id, title, titleId }: Props) {
             onClick={() => void labels.pin(kind, id, !own?.pinnedAt)}
           >
             {own?.pinnedAt ? "Unpin" : "Pin to top"}
+          </button>
+          <button
+            type="button"
+            className="item-menu-row"
+            onClick={() => {
+              void labels.setArchived(kind, [id], !own?.archivedAt).then((ok) => {
+                if (ok) setOpen(false);
+              });
+            }}
+          >
+            {own?.archivedAt ? "Take out of the archive" : "Archive"}
           </button>
           <div className="item-menu-group" role="group" aria-label="Color mark">
             {COLORS.map((c) => (
@@ -151,6 +178,47 @@ export function ItemMenu({ kind, id, title, titleId }: Props) {
                 }
               }}
             />
+            <div className="tag-ideas">
+              {ideas === null || ideas.length === 0 ? (
+                <button type="button" className="link-button" disabled={asking} onClick={() => void suggest()}>
+                  {asking ? "Asking the local model…" : "Suggest tags"}
+                </button>
+              ) : (
+                <>
+                  <span className="hint">Ideas:</span>
+                  {ideas.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className="link-button"
+                      aria-label={`Add suggested tag ${t}`}
+                      onClick={() => {
+                        void labels.setTags(kind, id, [...tags, t]).then((ok) => {
+                          if (ok) setIdeas((list) => list?.filter((x) => x !== t) ?? null);
+                        });
+                      }}
+                    >
+                      +{tagLabel(t, labels.tagColor(t))}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => {
+                      setIdeas(null);
+                    }}
+                  >
+                    ignore
+                  </button>
+                </>
+              )}
+              {ideas?.length === 0 && !asking && <span className="hint">No new ideas.</span>}
+              {ideaError && (
+                <span className="notice-error" role="alert">
+                  {ideaError}
+                </span>
+              )}
+            </div>
             <datalist id={suggestions}>
               {labels.tags
                 .filter((t) => !tags.some((x) => x.toLowerCase() === t.name.toLowerCase()))

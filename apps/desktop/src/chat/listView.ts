@@ -115,3 +115,8 @@ export function readChatList(saved: Record<string, unknown>): ChatListState {
     closed: savedStrings(saved.closed),
   };
 }
+
+/** The part of the chat list's state a smart list keeps (v1.3.4), as JSON written one way only. */
+export function chatSmartFilter(state: ChatListState): string {
+  return JSON.stringify({ view: state.view, tag: state.tag, color: state.color });
+}

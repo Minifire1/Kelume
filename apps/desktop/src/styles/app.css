@@ -4385,3 +4385,122 @@ button {
   margin: 0;
   padding: 0 0 var(--space-1);
 }
+
+/* v1.3.4: archive, smart lists, favorites strip, tag ideas. */
+.archive-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.archive-head .label {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.list-archive[aria-pressed="true"] {
+  border-left-color: var(--accent);
+  color: var(--ink-strong);
+}
+
+.smart-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--rule);
+}
+
+.smart-lists > .label {
+  margin-right: var(--space-1);
+}
+
+.smart-lists .name-form {
+  flex-basis: 100%;
+}
+
+.smart-list {
+  display: inline-flex;
+  align-items: stretch;
+  border: var(--border-hairline) solid var(--rule-strong);
+}
+
+.smart-list-name,
+.smart-list-remove {
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-body);
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
+.smart-list-name[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--ink-strong);
+}
+
+.smart-list-remove {
+  padding: 0 var(--space-1);
+  border-left: var(--border-hairline) solid var(--rule);
+  color: var(--ink-muted);
+}
+
+.smart-list-name:hover,
+.smart-list-remove:hover {
+  color: var(--ink-strong);
+}
+
+.favorites {
+  margin-bottom: var(--space-4);
+}
+
+.favorites-strip {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  overflow-x: auto;
+  list-style: none;
+}
+
+.favorite {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 16rem;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--rule-strong);
+  border-left: var(--border-marker) solid var(--accent);
+  background: var(--surface-raised);
+  color: var(--ink-body);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.favorite .palette-kind {
+  margin-right: 0;
+}
+
+.favorite:hover {
+  color: var(--ink-strong);
+  background: var(--surface-frame);
+}
+
+.favorite-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-meta);
+}

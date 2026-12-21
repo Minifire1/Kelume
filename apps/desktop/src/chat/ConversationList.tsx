@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 
 import type { Conversation } from "../api/client";
 import { ChatGroupHeader } from "./ChatGroupHeader";
@@ -7,11 +7,20 @@ import { ItemMenu } from "../organize/ItemMenu";
 import { ListFilter } from "../organize/ListFilter";
 import { isFiltering, organize, useLabels, type LabelFilter } from "../organize/labels";
 import { useListMemory } from "../organize/listMemory";
+import { SmartLists } from "../organize/SmartLists";
 import { ColorMark, TagLine } from "../organize/marks";
 import { SelectionBar } from "../organize/SelectionBar";
 import { useSelection } from "../organize/selection";
 import { shortDate } from "./format";
-import { DEFAULT_CHAT_LIST, applyView, isFiltered, modelLabel, readChatList, type ListView } from "./listView";
+import {
+  DEFAULT_CHAT_LIST,
+  applyView,
+  chatSmartFilter,
+  isFiltered,
+  modelLabel,
+  readChatList,
+  type ListView,
+} from "./listView";
 
 interface Props {
   conversations: Conversation[];
@@ -63,11 +72,39 @@ export function ConversationList({
       closed: s.closed.includes(groupId) ? s.closed.filter((g) => g !== groupId) : [...s.closed, groupId],
     }));
   };
+  // The archive (v1.3.4) shows in place of the list, flat.
+  const [inArchive, setInArchive] = useState(false);
+  const applySmart = (json: string) => {
+    try {
+      const next = readChatList(JSON.parse(json) as Record<string, unknown>);
+      remember((s) => ({ ...s, view: next.view, tag: next.tag, color: next.color }));
+    } catch {
+      // A smart list that cannot be read changes nothing.
+    }
+  };
+  // Ctrl+K asked for the archive or a smart list.
+  const request = labels.listRequest?.kind === "chat" ? labels.listRequest : null;
+  useEffect(() => {
+    if (!request) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a request from Ctrl+K, taken once
+    if (request.show.type === "archived") setInArchive(true);
+    else {
+      const id = request.show.id;
+      const found = labels.smartLists.find((l) => l.id === id);
+      if (found) {
+        setInArchive(false);
+        applySmart(found.filter);
+      }
+    }
+    labels.tookList(request.seq);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per request
+  }, [request?.seq]);
+  const archivedCount = conversations.filter((c) => labels.archived("chat", c.id)).length;
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
 
   const viewed = applyView(conversations, view);
-  const { pinned, rest } = organize(viewed, "chat", labels.get, filter);
+  const { pinned, rest } = organize(viewed, "chat", labels.get, filter, inArchive);
   const narrowed = isFiltering(filter) || isFiltered(view) || query.trim() !== "";
   // Groups by name; while filtering or searching, only groups with a match show.
   const known = new Set(labels.groups.map((g) => g.id));
@@ -75,10 +112,12 @@ export function ConversationList({
     const g = labels.get("chat", c.id)?.group ?? null;
     return g !== null && known.has(g) ? g : null;
   };
-  const grouped = labels.groups
-    .map((group) => ({ group, chats: rest.filter((c) => groupOf(c) === group.id) }))
-    .filter((g) => g.chats.length > 0 || !narrowed);
-  const loose = rest.filter((c) => groupOf(c) === null);
+  const grouped = inArchive
+    ? []
+    : labels.groups
+        .map((group) => ({ group, chats: rest.filter((c) => groupOf(c) === group.id) }))
+        .filter((g) => g.chats.length > 0 || !narrowed);
+  const loose = inArchive ? rest : rest.filter((c) => groupOf(c) === null);
   // Top to bottom as listed (folded groups hide their chats), for Shift runs.
   const shown = [...pinned, ...grouped.flatMap((g) => (closed.has(g.group.id) ? [] : g.chats)), ...loose];
   const matching = pinned.length + rest.length;
@@ -181,7 +220,13 @@ export function ConversationList({
         </button>
       </div>
       {picking ? (
-        <SelectionBar kind="chat" selection={selection} shown={shown.length} onTrashed={onTrashed} />
+        <SelectionBar
+          kind="chat"
+          selection={selection}
+          shown={shown.length}
+          onTrashed={onTrashed}
+          inArchive={inArchive}
+        />
       ) : (
         matching > 0 && (
           <button type="button" className="link-button list-select" onClick={selection.start}>
@@ -189,13 +234,40 @@ export function ConversationList({
           </button>
         )
       )}
+      {inArchive && (
+        <div className="archive-head">
+          <h2 className="label">Archived chats</h2>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setInArchive(false);
+            }}
+          >
+            Back
+          </button>
+        </div>
+      )}
+      {!inArchive && (
+        <SmartLists
+          kind="chat"
+          current={chatSmartFilter(saved)}
+          filtered={isFiltering(filter) || isFiltered(view) || view.sort !== "recent"}
+          onApply={applySmart}
+          onClear={() => {
+            remember((s) => ({ ...s, view: DEFAULT_CHAT_LIST.view, tag: null, color: null }));
+          }}
+        />
+      )}
       <ListFilter kind="chat" filter={filter} onChange={setFilter} ids={conversations.map((c) => c.id)} />
       {conversations.length > 0 || isFiltered(view) ? (
         <ChatListSort conversations={conversations} view={view} onView={setView} shown={matching} />
       ) : null}
       {matching === 0 && grouped.length === 0 ? (
         <p className="conversations-empty hint">
-          {conversations.length > 0 && (isFiltering(filter) || isFiltered(view))
+          {inArchive
+            ? "No archived chat matches. Archive a chat from its ⋯ menu to hide it here."
+            : conversations.length > 0 && (isFiltering(filter) || isFiltered(view))
             ? "No conversation matches these filters."
             : query.trim()
               ? `No titles contain “${query.trim()}”.`
@@ -243,6 +315,19 @@ export function ConversationList({
             </ul>
           )}
         </div>
+      )}
+      {(archivedCount > 0 || inArchive) && (
+        <button
+          type="button"
+          className="conversation-item notes-trash list-archive"
+          aria-pressed={inArchive}
+          onClick={() => {
+            setInArchive((a) => !a);
+          }}
+        >
+          <span className="conversation-title">Archived</span>
+          <span className="conversation-meta mono">{archivedCount > 0 ? archivedCount : ""}</span>
+        </button>
       )}
       <button
         type="button"

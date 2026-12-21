@@ -56,6 +56,7 @@ import type { ItemLabels } from "./bindings/ItemLabels";
 import type { TagInfo } from "./bindings/TagInfo";
 import type { ChatGroup } from "./bindings/ChatGroup";
 import type { ListName } from "./bindings/ListName";
+import type { SmartList } from "./bindings/SmartList";
 import type { SelectionExport } from "./bindings/SelectionExport";
 import type { TrashRetention } from "./bindings/TrashRetention";
 
@@ -112,6 +113,7 @@ export type {
   TagInfo,
   ChatGroup,
   ListName,
+  SmartList,
   SelectionExport,
   TrashRetention,
 };
@@ -361,6 +363,16 @@ export const api = {
   /** How a list was last sorted and filtered, as the JSON the UI saved (view state). */
   listView: (list: ListName) => invoke<string | null>("list_view", { list }),
   setListView: (list: ListName, state: string) => invoke<null>("set_list_view", { list, state }),
+  /** Hides chats or notes from the lists (v1.3.4), or brings them back; nothing is deleted. */
+  setArchived: (kind: ItemKind, ids: string[], archived: boolean) =>
+    invoke<ItemLabels[]>("set_archived", { kind, ids, archived }),
+  /** Saved filters for the chat and notes lists (v1.3.4). */
+  smartLists: () => invoke<SmartList[]>("smart_lists"),
+  createSmartList: (kind: ItemKind, name: string, filter: string) =>
+    invoke<SmartList>("create_smart_list", { kind, name, filter }),
+  deleteSmartList: (smartListId: string) => invoke<SmartList[]>("delete_smart_list", { smartListId }),
+  /** Up to three tag ideas from the local model; nothing is tagged until accepted. Recorded. */
+  suggestTags: (kind: ItemKind, id: string) => recorded(invoke<string[]>("suggest_tags", { kind, id })),
 
   folders: () => invoke<Folder[]>("folders"),
   createFolder: (parentId: string | null, name: string) =>

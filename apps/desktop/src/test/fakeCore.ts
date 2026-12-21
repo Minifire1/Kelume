@@ -32,6 +32,7 @@ import type {
   TagInfo,
   ChatGroup,
   ListName,
+  SmartList,
   Message,
   MotionPreference,
   MessageAttachment,
@@ -50,8 +51,8 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 20,
-  appVersion: "1.3.3",
-  schemaVersion: 11,
+  appVersion: "1.3.4",
+  schemaVersion: 12,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -122,7 +123,11 @@ interface Options {
   notes?: Note[];
   folders?: Folder[];
   /** Pins, color marks and tags that exist at startup (v1.3.0). */
-  labels?: (Omit<ItemLabels, "group"> & { group?: string | null })[];
+  labels?: (Omit<ItemLabels, "group" | "archivedAt"> & { group?: string | null; archivedAt?: string | null })[];
+  /** Saved filters at startup (v1.3.4). */
+  smartLists?: SmartList[];
+  /** What the local model answers to "suggest tags" (v1.3.4). */
+  tagIdeas?: string[];
   /** Chat groups that exist at startup (v1.3.3). */
   groups?: { id: string; name: string }[];
   /** Tag colors at startup, by tag name in lower case (v1.3.3). */
@@ -458,13 +463,19 @@ export function fakeCore(options: Options = {}) {
   };
 
   // ---- Pins, color marks and tags, as crates/api keeps them (v1.3.0) ----
-  const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l, group: l.group ?? null }]));
+  const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l, group: l.group ?? null, archivedAt: l.archivedAt ?? null }]));
   const itemExists = (kind: ItemKind, id: string) =>
     kind === "chat" ? liveChat(id) : notes.get(id)?.trashedAt === null;
   const labelsOf = (kind: ItemKind, id: string): ItemLabels =>
-    labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [], group: null };
+    labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [], group: null, archivedAt: null };
   const storeLabels = (next: ItemLabels): ItemLabels => {
-    if (next.pinnedAt === null && next.color === null && next.tags.length === 0 && next.group === null) {
+    if (
+      next.pinnedAt === null &&
+      next.color === null &&
+      next.tags.length === 0 &&
+      next.group === null &&
+      next.archivedAt === null
+    ) {
       labelMap.delete(`${next.kind}:${next.id}`);
     }
     else labelMap.set(`${next.kind}:${next.id}`, next);
@@ -487,6 +498,7 @@ export function fakeCore(options: Options = {}) {
   const tagColors = new Map<string, ItemColor>(Object.entries(options.tagColors ?? {}));
   const groups = new Map<string, { id: string; name: string }>((options.groups ?? []).map((g) => [g.id, { ...g }]));
   const listViews = new Map<string, string>(Object.entries(options.listViews ?? {}));
+  let smartLists: SmartList[] = (options.smartLists ?? []).map((l) => ({ ...l }));
   const groupList = (): ChatGroup[] =>
     [...groups.values()]
       .map((g) => ({
@@ -1385,6 +1397,44 @@ export function fakeCore(options: Options = {}) {
         if (group !== null && !groups.has(group)) fail("not_found", "That group no longer exists.");
         for (const id of ids) if (!liveChat(id)) fail("not_found", "That item no longer exists.");
         return ids.map((id) => storeLabels({ ...labelsOf("chat", id), group }));
+      }
+      case "set_archived": {
+        const kind = args.kind as ItemKind;
+        const ids = selection(args);
+        for (const id of ids) if (!itemExists(kind, id)) fail("not_found", "That item no longer exists.");
+        const at = args.archived ? now() : null;
+        return ids.map((id) => {
+          const current = labelsOf(kind, id);
+          return storeLabels({ ...current, archivedAt: at === null ? null : (current.archivedAt ?? at) });
+        });
+      }
+      case "smart_lists":
+        return smartLists.map((l) => ({ ...l }));
+      case "create_smart_list": {
+        const kind = args.kind as ItemKind;
+        const name = String(args.name).trim().split(/\s+/).filter(Boolean).join(" ");
+        if (!name || name.length > 40) fail("invalid_input", "A smart list needs a name of at most 40 characters.");
+        if (smartLists.some((l) => l.kind === kind && l.name.toLowerCase() === name.toLowerCase())) {
+          fail("invalid_input", "There is already a smart list with that name.");
+        }
+        const created = { id: nextId(), kind, name, filter: String(args.filter) };
+        smartLists.push(created);
+        return { ...created };
+      }
+      case "delete_smart_list": {
+        const before = smartLists.length;
+        smartLists = smartLists.filter((l) => l.id !== String(args.smartListId));
+        if (smartLists.length === before) fail("not_found", "That smart list no longer exists.");
+        return smartLists.map((l) => ({ ...l }));
+      }
+      case "suggest_tags": {
+        const kind = args.kind as ItemKind;
+        const id = String(args.id);
+        if (!itemExists(kind, id)) fail("not_found", "That item no longer exists.");
+        if (defaultModel === null && kind === "note") fail("invalid_input", "Pick a local model in Chat first; tag ideas come from it.");
+        record("provider.send", "ollama", "allow", "ordinary");
+        const have = labelsOf(kind, id).tags.map((t) => t.toLowerCase());
+        return (options.tagIdeas ?? []).filter((t) => !have.includes(t.toLowerCase())).slice(0, 3);
       }
       case "list_view":
         return listViews.get(String(args.list)) ?? null;

@@ -14,6 +14,8 @@ import { shortDate, usd } from "../chat/format";
 import { Threads } from "../living/Threads";
 import { shownModel } from "../living/modelState";
 import type { ModelState } from "../living/nucleusDraw";
+import { useLabels } from "../organize/labels";
+import { ColorMark } from "../organize/marks";
 import { CoreDial } from "./CoreDial";
 import { greeting, hourBuckets, spanLine, startOfDay, todaySpan, WEEK_DAYS, weekBuckets } from "./dial";
 import { ModelShelf } from "./ModelShelf";
@@ -103,7 +105,21 @@ export function HomeSection({
   // in memory that was used last, else the last one used.
   const model = shownModel(ollama, activeModel, defaultModel) ?? undefined;
 
-  const lastChat = chats?.[0];
+  const labels = useLabels();
+  // Archived items (v1.3.4) stay off Home.
+  const recentChats = (chats ?? []).filter((c) => !labels.archived("chat", c.id));
+  const recentNotes = (notes ?? []).filter((n) => !labels.archived("note", n.id));
+  // Favorites strip (v1.3.4): every pinned chat and note, most recently pinned first.
+  const favorites = [
+    ...recentChats.map((c) => ({ kind: "chat" as const, id: c.id, title: c.title })),
+    ...recentNotes.map((n) => ({ kind: "note" as const, id: n.id, title: n.title || "Untitled" })),
+  ]
+    .flatMap((item) => {
+      const at = labels.get(item.kind, item.id)?.pinnedAt;
+      return at ? [{ ...item, at }] : [];
+    })
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const lastChat = recentChats[0];
 
   return (
     <section className="home" aria-labelledby="home-heading">
@@ -191,12 +207,38 @@ export function HomeSection({
             </p>
           )}
 
+          {favorites.length > 0 && (
+            <nav className="favorites" aria-label="Pinned">
+              <h2 className="tab-title">Pinned</h2>
+              <ul className="favorites-strip">
+                {favorites.map((f) => (
+                  <li key={`${f.kind}-${f.id}`}>
+                    <button
+                      type="button"
+                      className="favorite"
+                      onClick={() => {
+                        if (f.kind === "chat") onOpenChat(f.id);
+                        else onOpenNote(f.id);
+                      }}
+                    >
+                      <span className="palette-kind mono" data-kind={f.kind}>
+                        {f.kind === "chat" ? "Chat" : "Note"}
+                      </span>
+                      <ColorMark labels={labels.get(f.kind, f.id)} />
+                      <span className="favorite-title">{f.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
           <div className="recent">
             <div>
               <h2 className="tab-title">Recent chats</h2>
-              {chats && chats.length === 0 && <p className="recent-empty">Chats you start appear here.</p>}
+              {chats && recentChats.length === 0 && <p className="recent-empty">Chats you start appear here.</p>}
               <ul className="recent-list">
-                {(chats ?? []).slice(0, RECENT).map((c) => (
+                {recentChats.slice(0, RECENT).map((c) => (
                   <li key={c.id}>
                     <button type="button" className="recent-row" onClick={() => { onOpenChat(c.id); }}>
                       <span>{c.title}</span>
@@ -208,9 +250,9 @@ export function HomeSection({
             </div>
             <div>
               <h2 className="tab-title">Recent notes</h2>
-              {notes && notes.length === 0 && <p className="recent-empty">Notes you write appear here.</p>}
+              {notes && recentNotes.length === 0 && <p className="recent-empty">Notes you write appear here.</p>}
               <ul className="recent-list">
-                {(notes ?? []).slice(0, RECENT).map((n) => (
+                {recentNotes.slice(0, RECENT).map((n) => (
                   <li key={n.id}>
                     <button type="button" className="recent-row" onClick={() => { onOpenNote(n.id); }}>
                       <span>{n.title || "Untitled"}</span>

@@ -684,3 +684,21 @@ audited (all `Exempt` in `authorize_coverage`).
 - **Quick tag.** UI only (`organize/quickTag.ts`): `#tags` at the very end of a chat message or a
   note title become tags and leave the text, so they are never sent to a model. Numbers alone and
   anything in a code block stay as text.
+
+## Archive, smart lists and tag ideas (v1.3.4)
+
+Schema 12, API 23.
+
+- **Archive.** `item_labels.archived_at_ms` (`set_archived`, many items, all checked first). Nothing
+  moves or is deleted: the UI leaves archived items out of both lists, Home and Ctrl+O (Ctrl+O
+  still finds them by name, last), and shows them under **Archived** at the foot of each list.
+  Exempt: it hides, it does not change content.
+- **Smart lists.** `smart_lists(kind, name UNIQUE NOCASE per kind, filter)`: a named copy of the
+  list's filter as JSON (the core only checks it is an object of at most 8 KB; 20 per list).
+  Shown above each list and as Ctrl+K commands, which ask the list through `LabelsProvider`.
+- **Favorites strip.** UI only: pinned, not archived chats and notes on Home.
+- **Tag ideas.** `suggest_tags` (`api/src/suggest.rs`) sends the item's title and up to 4,000
+  characters to the local Ollama only (the chat's local model, else the default one), authorized
+  and audited as `provider.send` like any local message. The answer is cleaned (`pick_tags`: tag
+  rules, at most three words, at most three tags, none the item has, existing spellings reused)
+  and nothing is tagged until the user clicks an idea.

@@ -14,6 +14,14 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.4",
+    summary: "Archive, smart lists, your pinned items on Home, and tag ideas from your local model.",
+    notes: `- **Archive.** **Archive** in a chat's or note's **⋯** menu (or after **Select**) hides it from the list, Home and Ctrl+O without deleting anything. **Archived** at the foot of each list shows them; **Take out of the archive** brings one back. In Ctrl+O an archived item still turns up when you type its name.
+- **Smart lists.** When the chat or notes list is filtered or sorted, **Save as smart list** keeps that filter under a name in a row above the list. One click shows it again. Ctrl+K lists every smart list, and opens either archive.
+- **Pinned on Home.** Every pinned chat and note sits in a strip on Home, most recently pinned first.
+- **Tag ideas.** **Suggest tags** in the **⋯** menu asks your local model for up to three tags (it never goes to a cloud model). Click one to add it, or **ignore**.`,
+  },
+  {
     version: "1.3.3",
     summary: "Colored tags, chat groups, lists that remember how you left them, and #tags as you type.",
     notes: `- **Tag colors.** In **Settings › Tags**, give any tag one of six colors. A small mark of that color shows next to the tag in the chat list, the notes list and **Ctrl+O**, which now shows tags too.
