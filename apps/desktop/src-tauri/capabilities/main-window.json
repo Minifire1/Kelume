@@ -93,6 +93,14 @@
     "allow-delete-items",
     "allow-empty-chat-trash",
     "allow-export-items",
-    "allow-tag-items"
+    "allow-tag-items",
+    "allow-set-tag-color",
+    "allow-chat-groups",
+    "allow-create-chat-group",
+    "allow-rename-chat-group",
+    "allow-delete-chat-group",
+    "allow-set-chat-group",
+    "allow-list-view",
+    "allow-set-list-view"
   ]
 }

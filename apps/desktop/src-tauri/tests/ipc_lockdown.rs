@@ -53,7 +53,7 @@ fn the_main_window_can_use_the_command_api() {
     let main = window(&app, "main");
 
     let info = invoke(&main, APP_ORIGIN, "app_info", json!({})).expect("app_info is allowed");
-    assert_eq!(info["schemaVersion"], 10);
+    assert_eq!(info["schemaVersion"], 11);
     assert_eq!(info["auditChain"]["intact"], true);
 
     let prefs = invoke(&main, APP_ORIGIN, "set_theme", json!({ "theme": "dark" })).expect("set_theme is allowed");
@@ -118,6 +118,34 @@ fn the_main_window_can_use_the_command_api() {
     assert_eq!(retention["days"], 30);
     let asked = invoke(&main, APP_ORIGIN, "export_items", json!({ "kind": "note", "ids": ids })).unwrap_err();
     assert_eq!(asked["code"], "approval_required", "exporting asks first");
+
+    // v1.3.3: tag colors, chat groups, each list's saved view.
+    let tagged =
+        invoke(&main, APP_ORIGIN, "tag_items", json!({ "kind": "note", "ids": ids, "add": ["Plans"], "remove": [] }))
+            .expect("tag_items is allowed");
+    assert_eq!(tagged[0]["tags"], json!(["Plans"]));
+    let tags = invoke(&main, APP_ORIGIN, "tags", json!({})).expect("tags is allowed");
+    let colored = invoke(&main, APP_ORIGIN, "set_tag_color", json!({ "tagId": tags[0]["id"], "color": "green" }))
+        .expect("set_tag_color is allowed");
+    assert_eq!(colored[0]["color"], "green");
+    let group = invoke(&main, APP_ORIGIN, "create_chat_group", json!({ "name": "Trip" }))
+        .expect("create_chat_group is allowed");
+    let groups = invoke(&main, APP_ORIGIN, "rename_chat_group", json!({ "groupId": group["id"], "name": "Holiday" }))
+        .expect("rename_chat_group is allowed");
+    assert_eq!(groups[0]["name"], "Holiday");
+    let missing =
+        invoke(&main, APP_ORIGIN, "set_chat_group", json!({ "ids": ["nope"], "groupId": group["id"] })).unwrap_err();
+    assert_eq!(missing["code"], "not_found");
+    assert_eq!(
+        invoke(&main, APP_ORIGIN, "delete_chat_group", json!({ "groupId": group["id"] }))
+            .expect("delete_chat_group is allowed"),
+        json!([])
+    );
+    assert_eq!(invoke(&main, APP_ORIGIN, "chat_groups", json!({})).expect("chat_groups is allowed"), json!([]));
+    invoke(&main, APP_ORIGIN, "set_list_view", json!({ "list": "chats", "state": "{\"sort\":\"title\"}" }))
+        .expect("set_list_view is allowed");
+    let view = invoke(&main, APP_ORIGIN, "list_view", json!({ "list": "chats" })).expect("list_view is allowed");
+    assert_eq!(view, "{\"sort\":\"title\"}");
 }
 
 #[test]

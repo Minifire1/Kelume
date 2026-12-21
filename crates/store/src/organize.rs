@@ -1,4 +1,5 @@
-//! Pins, color marks and tags (v1.3.0), shared by chats and notes. The API
+//! Pins, color marks and tags (v1.3.0), shared by chats and notes, and chat
+//! groups (v1.3.3). The API
 //! layer owns the rules (which colors, what a tag name may hold); this module
 //! reads and writes rows.
 
@@ -39,12 +40,28 @@ pub struct LabelRow {
     pub color: Option<String>,
     /// Tag names, sorted without regard to case.
     pub tags: Vec<String>,
+    /// The chat group it is in (chats only, v1.3.3).
+    pub group_id: Option<String>,
 }
 
 impl LabelRow {
     pub fn is_empty(&self) -> bool {
-        self.pinned_at_ms.is_none() && self.color.is_none() && self.tags.is_empty()
+        self.pinned_at_ms.is_none() && self.color.is_none() && self.tags.is_empty() && self.group_id.is_none()
     }
+}
+
+/// Removes label rows that no longer hold anything.
+const DROP_EMPTY_LABELS: &str =
+    "DELETE FROM item_labels WHERE pinned_at_ms IS NULL AND color IS NULL AND group_id IS NULL";
+
+/// A named group of chats (v1.3.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupRow {
+    pub id: String,
+    pub name: String,
+    pub created_at_ms: i64,
+    /// Chats in it that are not in the trash.
+    pub chats: u32,
 }
 
 /// A tag and how many items carry it.
@@ -56,6 +73,8 @@ pub struct TagRow {
     pub chats: u32,
     /// Notes not in the trash.
     pub notes: u32,
+    /// One of the six colors, or none (v1.3.3).
+    pub color: Option<String>,
 }
 
 /// Leaves out conversations and notes that no longer exist, and trashed
@@ -78,16 +97,17 @@ impl Store {
     pub fn labels(&self) -> Result<BTreeMap<(ItemKind, String), LabelRow>> {
         let conn = self.conn();
         let mut out: BTreeMap<(ItemKind, String), LabelRow> = BTreeMap::new();
-        let mut stmt = conn.prepare("SELECT kind, item_id, pinned_at_ms, color FROM item_labels")?;
+        let mut stmt = conn.prepare("SELECT kind, item_id, pinned_at_ms, color, group_id FROM item_labels")?;
         let rows = stmt.query_map([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<i64>>(2)?, r.get(3)?))
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<i64>>(2)?, r.get(3)?, r.get(4)?))
         })?;
         for row in rows {
-            let (kind, id, pinned_at_ms, color) = row?;
+            let (kind, id, pinned_at_ms, color, group_id) = row?;
             let Some(kind) = ItemKind::parse(&kind) else { continue };
             let label = out.entry((kind, id)).or_default();
             label.pinned_at_ms = pinned_at_ms;
             label.color = color;
+            label.group_id = group_id;
         }
         let mut stmt = conn.prepare(
             "SELECT it.kind, it.item_id, t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
@@ -105,20 +125,20 @@ impl Store {
     /// One item's labels (empty if it has none).
     pub fn label(&self, kind: ItemKind, id: &str) -> Result<LabelRow> {
         let conn = self.conn();
-        let (pinned_at_ms, color) = conn
+        let (pinned_at_ms, color, group_id) = conn
             .query_row(
-                "SELECT pinned_at_ms, color FROM item_labels WHERE kind = ?1 AND item_id = ?2",
+                "SELECT pinned_at_ms, color, group_id FROM item_labels WHERE kind = ?1 AND item_id = ?2",
                 params![kind.as_str(), id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?
-            .unwrap_or((None, None));
+            .unwrap_or((None, None, None));
         let mut stmt = conn.prepare(
             "SELECT t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
              WHERE it.kind = ?1 AND it.item_id = ?2 ORDER BY t.name COLLATE NOCASE",
         )?;
         let tags = stmt.query_map(params![kind.as_str(), id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(LabelRow { pinned_at_ms, color, tags })
+        Ok(LabelRow { pinned_at_ms, color, tags, group_id })
     }
 
     /// Pins the item at `pinned_at_ms`, or unpins it with `None`.
@@ -148,10 +168,7 @@ impl Store {
             ),
             params![kind.as_str(), id, value],
         )?;
-        tx.execute(
-            "DELETE FROM item_labels WHERE kind = ?1 AND item_id = ?2 AND pinned_at_ms IS NULL AND color IS NULL",
-            params![kind.as_str(), id],
-        )?;
+        tx.execute(DROP_EMPTY_LABELS, [])?;
         tx.commit()?;
         Ok(())
     }
@@ -185,11 +202,19 @@ impl Store {
         let mut stmt = conn.prepare(&format!(
             "SELECT t.id, t.name, t.created_at_ms,
                 (SELECT count(*) FROM item_tags it WHERE it.tag_id = t.id AND it.kind = 'chat' AND {LIVE_ITEM}),
-                (SELECT count(*) FROM item_tags it WHERE it.tag_id = t.id AND it.kind = 'note' AND {LIVE_ITEM})
+                (SELECT count(*) FROM item_tags it WHERE it.tag_id = t.id AND it.kind = 'note' AND {LIVE_ITEM}),
+                t.color
              FROM tags t ORDER BY t.name COLLATE NOCASE"
         ))?;
         let rows = stmt.query_map([], |r| {
-            Ok(TagRow { id: r.get(0)?, name: r.get(1)?, created_at_ms: r.get(2)?, chats: r.get(3)?, notes: r.get(4)? })
+            Ok(TagRow {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                created_at_ms: r.get(2)?,
+                chats: r.get(3)?,
+                notes: r.get(4)?,
+                color: r.get(5)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -231,6 +256,78 @@ impl Store {
     pub fn delete_tag(&self, id: &str) -> Result<bool> {
         Ok(self.conn().execute("DELETE FROM tags WHERE id = ?1", [id])? > 0)
     }
+
+    /// Sets a tag's color, or clears it with `None`. Returns false if the
+    /// tag does not exist. The database refuses names other than the six.
+    pub fn set_tag_color(&self, id: &str, color: Option<&str>) -> Result<bool> {
+        Ok(self.conn().execute("UPDATE tags SET color = ?2 WHERE id = ?1", params![id, color])? > 0)
+    }
+
+    /// Every chat group, by name.
+    pub fn chat_groups(&self) -> Result<Vec<GroupRow>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT g.id, g.name, g.created_at_ms,
+                (SELECT count(*) FROM item_labels l JOIN conversations c ON c.id = l.item_id
+                 WHERE l.kind = 'chat' AND l.group_id = g.id AND c.trashed_at_ms IS NULL)
+             FROM chat_groups g ORDER BY g.name COLLATE NOCASE",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(GroupRow { id: r.get(0)?, name: r.get(1)?, created_at_ms: r.get(2)?, chats: r.get(3)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The id of the group with this name (whatever its case), if any.
+    pub fn chat_group_named(&self, name: &str) -> Result<Option<String>> {
+        Ok(self.conn().query_row("SELECT id FROM chat_groups WHERE name = ?1", [name], |r| r.get(0)).optional()?)
+    }
+
+    pub fn chat_group_exists(&self, id: &str) -> Result<bool> {
+        Ok(self.conn().query_row("SELECT 1 FROM chat_groups WHERE id = ?1", [id], |_| Ok(())).optional()?.is_some())
+    }
+
+    pub fn create_chat_group(&self, id: &str, name: &str, now_ms: i64) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO chat_groups (id, name, created_at_ms) VALUES (?1, ?2, ?3)",
+            params![id, name, now_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Returns false if the group does not exist.
+    pub fn rename_chat_group(&self, id: &str, name: &str) -> Result<bool> {
+        Ok(self.conn().execute("UPDATE chat_groups SET name = ?2 WHERE id = ?1", params![id, name])? > 0)
+    }
+
+    /// Deletes the group. Its chats stay, out of any group. Returns false
+    /// if it does not exist.
+    pub fn delete_chat_group(&self, id: &str) -> Result<bool> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute("UPDATE item_labels SET group_id = NULL WHERE group_id = ?1", [id])?;
+        let gone = tx.execute("DELETE FROM chat_groups WHERE id = ?1", [id])? > 0;
+        tx.execute(DROP_EMPTY_LABELS, [])?;
+        tx.commit()?;
+        Ok(gone)
+    }
+
+    /// Puts the chats in a group, or takes them out of any with `None`,
+    /// in one transaction.
+    pub fn set_chat_group(&self, ids: &[String], group_id: Option<&str>) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for id in ids {
+            tx.execute(
+                "INSERT INTO item_labels (kind, item_id, group_id) VALUES ('chat', ?1, ?2)
+                 ON CONFLICT (kind, item_id) DO UPDATE SET group_id = excluded.group_id",
+                params![id, group_id],
+            )?;
+        }
+        tx.execute(DROP_EMPTY_LABELS, [])?;
+        tx.commit()?;
+        Ok(())
+    }
 }
 
 fn drop_unused_tags(tx: &Transaction<'_>) -> Result<()> {
@@ -266,7 +363,7 @@ mod tests {
         store.set_color(ItemKind::Chat, "c1", Some("green")).unwrap();
         assert_eq!(
             store.label(ItemKind::Chat, "c1").unwrap(),
-            LabelRow { pinned_at_ms: Some(10), color: Some("green".into()), tags: vec![] }
+            LabelRow { pinned_at_ms: Some(10), color: Some("green".into()), tags: vec![], group_id: None }
         );
         assert!(store.set_color(ItemKind::Chat, "c1", Some("pink")).is_err());
         store.set_pinned(ItemKind::Chat, "c1", None).unwrap();
@@ -314,6 +411,43 @@ mod tests {
 
         assert!(store.delete_tag(&drafts.id).unwrap());
         assert!(store.labels().unwrap().is_empty());
+    }
+
+    #[test]
+    fn tag_colors_are_kept_until_the_tag_goes() {
+        let store = store_with_items();
+        store.set_tags(ItemKind::Chat, "c1", &tags(&["Work"]), 1).unwrap();
+        let id = store.tags().unwrap()[0].id.clone();
+        assert!(store.set_tag_color(&id, Some("orange")).unwrap());
+        assert_eq!(store.tags().unwrap()[0].color.as_deref(), Some("orange"));
+        assert!(store.set_tag_color(&id, Some("pink")).is_err());
+        assert!(!store.set_tag_color("missing", None).unwrap());
+        store.set_tags(ItemKind::Chat, "c1", &[], 2).unwrap();
+        store.set_tags(ItemKind::Chat, "c1", &tags(&["Work"]), 3).unwrap();
+        assert_eq!(store.tags().unwrap()[0].color, None, "a tag that went and came back starts plain");
+    }
+
+    #[test]
+    fn chats_go_in_and_out_of_groups() {
+        let store = store_with_items();
+        store.create_chat_group("g1", "Trip", 1).unwrap();
+        assert!(store.create_chat_group("g2", "trip", 1).is_err(), "names are unique whatever the case");
+        assert_eq!(store.chat_group_named("TRIP").unwrap().as_deref(), Some("g1"));
+        store.set_chat_group(&["c1".into(), "c2".into()], Some("g1")).unwrap();
+        store.set_pinned(ItemKind::Chat, "c2", Some(4)).unwrap();
+        assert_eq!(store.chat_groups().unwrap()[0].chats, 2);
+        assert_eq!(store.label(ItemKind::Chat, "c1").unwrap().group_id.as_deref(), Some("g1"));
+
+        store.conn().execute("UPDATE conversations SET trashed_at_ms = 9 WHERE id = 'c1'", []).unwrap();
+        assert_eq!(store.chat_groups().unwrap()[0].chats, 1, "a chat in the trash is not counted");
+
+        assert!(store.rename_chat_group("g1", "Holiday").unwrap());
+        assert!(store.delete_chat_group("g1").unwrap());
+        assert!(store.chat_groups().unwrap().is_empty());
+        assert!(store.label(ItemKind::Chat, "c1").unwrap().is_empty(), "nothing is left on c1");
+        assert_eq!(store.label(ItemKind::Chat, "c2").unwrap().pinned_at_ms, Some(4), "c2 keeps its pin");
+        assert_eq!(store.labels().unwrap().len(), 1);
+        assert!(!store.delete_chat_group("g1").unwrap());
     }
 
     #[test]

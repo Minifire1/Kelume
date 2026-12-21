@@ -131,6 +131,14 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::empty_chat_trash,
         commands::export_items,
         commands::tag_items,
+        commands::set_tag_color,
+        commands::chat_groups,
+        commands::create_chat_group,
+        commands::rename_chat_group,
+        commands::delete_chat_group,
+        commands::set_chat_group,
+        commands::list_view,
+        commands::set_list_view,
     ])
 }
 

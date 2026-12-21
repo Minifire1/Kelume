@@ -1,5 +1,6 @@
 //! How the window looks and where it was left (v1.2.1): text size, zoom,
-//! window size and place, and the last open chat.
+//! window size and place, and the last open chat. Since v1.3.3 also how
+//! each list was last sorted and filtered.
 //!
 //! Text size is a setting the user picks in Settings, so it goes through
 //! `write_setting` and the audit log like every other setting. Zoom, the
@@ -17,6 +18,27 @@ pub(crate) const TEXT_SIZE_KEY: &str = "ui.text_size";
 const ZOOM_KEY: &str = "view.zoom";
 const WINDOW_KEY: &str = "view.window";
 const LAST_CONVERSATION_KEY: &str = "view.last_conversation";
+
+/// The most a list's saved view may take, as JSON.
+pub const MAX_LIST_VIEW_BYTES: usize = 8 * 1024;
+
+/// A list that remembers its own sort, filter and folded groups (v1.3.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ListName {
+    Chats,
+    Notes,
+}
+
+impl ListName {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Chats => "view.list.chats",
+            Self::Notes => "view.list.notes",
+        }
+    }
+}
 
 /// How big the interface text is (v1.2.1). Scales every font size and the
 /// spacing tied to it; zoom scales everything, pictures included.
@@ -169,6 +191,34 @@ impl Api {
         };
         if self.store.get_setting(LAST_CONVERSATION_KEY)?.as_deref() != Some(value) {
             self.store.set_setting(LAST_CONVERSATION_KEY, value)?;
+        }
+        Ok(())
+    }
+}
+
+impl Api {
+    /// How the list was last sorted and filtered, as the JSON object the UI
+    /// saved, or `None`. The UI checks each field, so a value from another
+    /// version is read as far as it makes sense.
+    pub fn list_view(&self, list: ListName) -> Result<Option<String>, ApiError> {
+        Ok(self
+            .store
+            .get_setting(list.key())?
+            .filter(|raw| serde_json::from_str::<serde_json::Value>(raw).is_ok_and(|v| v.is_object())))
+    }
+
+    /// Remembers how the list is sorted and filtered (view state, not
+    /// audited, like the zoom). Must be a JSON object of at most
+    /// [`MAX_LIST_VIEW_BYTES`].
+    pub fn set_list_view(&self, list: ListName, state: &str) -> Result<(), ApiError> {
+        if state.len() > MAX_LIST_VIEW_BYTES {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "That list view is too large to save."));
+        }
+        if !serde_json::from_str::<serde_json::Value>(state).is_ok_and(|v| v.is_object()) {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "A list view must be a JSON object."));
+        }
+        if self.store.get_setting(list.key())?.as_deref() != Some(state) {
+            self.store.set_setting(list.key(), state)?;
         }
         Ok(())
     }

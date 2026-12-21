@@ -54,6 +54,8 @@ import type { ItemColor } from "./bindings/ItemColor";
 import type { ItemKind } from "./bindings/ItemKind";
 import type { ItemLabels } from "./bindings/ItemLabels";
 import type { TagInfo } from "./bindings/TagInfo";
+import type { ChatGroup } from "./bindings/ChatGroup";
+import type { ListName } from "./bindings/ListName";
 import type { SelectionExport } from "./bindings/SelectionExport";
 import type { TrashRetention } from "./bindings/TrashRetention";
 
@@ -108,6 +110,8 @@ export type {
   ItemKind,
   ItemLabels,
   TagInfo,
+  ChatGroup,
+  ListName,
   SelectionExport,
   TrashRetention,
 };
@@ -344,6 +348,19 @@ export const api = {
   renameTag: (tagId: string, name: string) => invoke<TagInfo[]>("rename_tag", { tagId, name }),
   /** Takes the tag off every chat and note; they stay. */
   deleteTag: (tagId: string) => invoke<TagInfo[]>("delete_tag", { tagId }),
+  /** Gives a tag one of the six colors, or none (v1.3.3). */
+  setTagColor: (tagId: string, color: ItemColor | null) => invoke<TagInfo[]>("set_tag_color", { tagId, color }),
+  /** Named groups of chats (v1.3.3). */
+  chatGroups: () => invoke<ChatGroup[]>("chat_groups"),
+  createChatGroup: (name: string) => invoke<ChatGroup>("create_chat_group", { name }),
+  renameChatGroup: (groupId: string, name: string) => invoke<ChatGroup[]>("rename_chat_group", { groupId, name }),
+  /** The chats stay, out of any group. */
+  deleteChatGroup: (groupId: string) => invoke<ChatGroup[]>("delete_chat_group", { groupId }),
+  /** Puts chats in a group, or out of their group with null. */
+  setChatGroup: (ids: string[], groupId: string | null) => invoke<ItemLabels[]>("set_chat_group", { ids, groupId }),
+  /** How a list was last sorted and filtered, as the JSON the UI saved (view state). */
+  listView: (list: ListName) => invoke<string | null>("list_view", { list }),
+  setListView: (list: ListName, state: string) => invoke<null>("set_list_view", { list, state }),
 
   folders: () => invoke<Folder[]>("folders"),
   createFolder: (parentId: string | null, name: string) =>

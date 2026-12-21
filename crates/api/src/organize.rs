@@ -1,4 +1,5 @@
-//! Organize commands (v1.3.0): pin, color-mark and tag chats and notes.
+//! Organize commands (v1.3.0): pin, color-mark and tag chats and notes;
+//! since v1.3.3 also color tags and put chats in named groups.
 //!
 //! Labels are kept apart from conversations and notes, so none of the chat
 //! or note commands change: the UI loads every label once with
@@ -6,7 +7,7 @@
 //! Nothing here sends or deletes content, so nothing asks for approval.
 
 use kelume_security::iso_utc;
-use kelume_store::{ItemKind as StoreKind, LabelRow, TagRow};
+use kelume_store::{GroupRow, ItemKind as StoreKind, LabelRow, TagRow};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -16,6 +17,8 @@ use crate::{Api, ApiError, ErrorCode};
 pub const MAX_TAGS_PER_ITEM: usize = 12;
 /// The longest tag name, in characters.
 pub const MAX_TAG_CHARS: usize = 32;
+/// The longest chat group name, in characters.
+pub const MAX_GROUP_CHARS: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -87,6 +90,8 @@ pub struct ItemLabels {
     pub color: Option<ItemColor>,
     /// Tag names, in alphabetical order.
     pub tags: Vec<String>,
+    /// The id of the chat group it is in (chats only); null if none.
+    pub group: Option<String>,
 }
 
 impl ItemLabels {
@@ -97,7 +102,25 @@ impl ItemLabels {
             pinned_at: row.pinned_at_ms.map(iso_utc),
             color: row.color.as_deref().and_then(ItemColor::parse),
             tags: row.tags,
+            group: row.group_id,
         }
+    }
+}
+
+/// A named group of chats (v1.3.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ChatGroup {
+    pub id: String,
+    pub name: String,
+    /// Chats in it, leaving out the trash.
+    pub chats: u32,
+}
+
+impl From<GroupRow> for ChatGroup {
+    fn from(g: GroupRow) -> Self {
+        Self { id: g.id, name: g.name, chats: g.chats }
     }
 }
 
@@ -110,12 +133,30 @@ pub struct TagInfo {
     pub name: String,
     pub chats: u32,
     pub notes: u32,
+    /// The tag's own color (v1.3.3), shown as a small mark next to it.
+    pub color: Option<ItemColor>,
 }
 
 impl From<TagRow> for TagInfo {
     fn from(t: TagRow) -> Self {
-        Self { id: t.id, name: t.name, chats: t.chats, notes: t.notes }
+        let color = t.color.as_deref().and_then(ItemColor::parse);
+        Self { id: t.id, name: t.name, chats: t.chats, notes: t.notes, color }
     }
+}
+
+/// A group name as typed, trimmed and with inner runs of spaces made one.
+pub fn group_name(typed: &str) -> Result<String, ApiError> {
+    let name = typed.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err(ApiError::new(ErrorCode::InvalidInput, "A group needs a name."));
+    }
+    if name.chars().count() > MAX_GROUP_CHARS {
+        return Err(ApiError::new(
+            ErrorCode::InvalidInput,
+            format!("A group name can be at most {MAX_GROUP_CHARS} characters long."),
+        ));
+    }
+    Ok(name)
 }
 
 /// Turns what was typed into a tag name: spaces around it and leading `#`
@@ -250,6 +291,66 @@ impl Api {
         self.tags()
     }
 
+    /// Gives a tag one of the six colors, or takes its color off.
+    pub fn set_tag_color(&self, tag_id: &str, color: Option<ItemColor>) -> Result<Vec<TagInfo>, ApiError> {
+        if !self.store.set_tag_color(tag_id, color.map(ItemColor::as_str))? {
+            return Err(ApiError::new(ErrorCode::NotFound, "That tag no longer exists."));
+        }
+        self.tags()
+    }
+
+    pub fn chat_groups(&self) -> Result<Vec<ChatGroup>, ApiError> {
+        Ok(self.store.chat_groups()?.into_iter().map(Into::into).collect())
+    }
+
+    /// Makes a new, empty chat group.
+    pub fn create_chat_group(&self, name: &str) -> Result<ChatGroup, ApiError> {
+        let name = group_name(name)?;
+        if self.store.chat_group_named(&name)?.is_some() {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "There is already a group with that name."));
+        }
+        let id = uuid::Uuid::now_v7().to_string();
+        self.store.create_chat_group(&id, &name, self.security.now_ms())?;
+        tracing::info!(group = %id, "chat group created");
+        Ok(ChatGroup { id, name, chats: 0 })
+    }
+
+    pub fn rename_chat_group(&self, group_id: &str, name: &str) -> Result<Vec<ChatGroup>, ApiError> {
+        let name = group_name(name)?;
+        if self.store.chat_group_named(&name)?.is_some_and(|other| other != group_id) {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "There is already a group with that name."));
+        }
+        if !self.store.rename_chat_group(group_id, &name)? {
+            return Err(ApiError::new(ErrorCode::NotFound, "That group no longer exists."));
+        }
+        self.chat_groups()
+    }
+
+    /// Deletes a group. Its chats stay, out of any group.
+    pub fn delete_chat_group(&self, group_id: &str) -> Result<Vec<ChatGroup>, ApiError> {
+        if !self.store.delete_chat_group(group_id)? {
+            return Err(ApiError::new(ErrorCode::NotFound, "That group no longer exists."));
+        }
+        tracing::info!(group = group_id, "chat group deleted");
+        self.chat_groups()
+    }
+
+    /// Puts chats in a group, or takes them out of their group with `None`.
+    /// Every chat is checked first, so a missing one changes nothing.
+    pub fn set_chat_group(&self, ids: &[String], group_id: Option<&str>) -> Result<Vec<ItemLabels>, ApiError> {
+        let ids = crate::trash::unique(ids)?;
+        if let Some(group) = group_id
+            && !self.store.chat_group_exists(group)?
+        {
+            return Err(ApiError::new(ErrorCode::NotFound, "That group no longer exists."));
+        }
+        for id in &ids {
+            self.existing_item(ItemKind::Chat, id)?;
+        }
+        self.store.set_chat_group(&ids, group_id)?;
+        ids.iter().map(|id| self.item_labels(ItemKind::Chat, id)).collect()
+    }
+
     fn existing_item(&self, kind: ItemKind, id: &str) -> Result<(), ApiError> {
         if self.store.item_exists(kind.into(), id)? {
             Ok(())
@@ -281,6 +382,13 @@ mod tests {
         for bad in ["", " # ", "a/b", "x".repeat(MAX_TAG_CHARS + 1).as_str(), "c++"] {
             assert_eq!(tag_name(bad).unwrap_err().code, ErrorCode::InvalidInput, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn group_names_are_tidied_or_refused() {
+        assert_eq!(group_name("  Road   trip ").unwrap(), "Road trip");
+        assert_eq!(group_name("   ").unwrap_err().code, ErrorCode::InvalidInput);
+        assert_eq!(group_name(&"g".repeat(MAX_GROUP_CHARS + 1)).unwrap_err().code, ErrorCode::InvalidInput);
     }
 
     #[test]
