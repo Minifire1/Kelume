@@ -31,7 +31,7 @@ pub use grants::GrantRow;
 pub use maintenance::StoreCounts;
 pub use migrations::LATEST_SCHEMA_VERSION;
 pub use notes::{FolderRow, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote, SaveOutcome};
-pub use organize::{GroupRow, ItemKind, LabelRow, TagRow};
+pub use organize::{GroupRow, ItemKind, LabelRow, SmartListRow, TagRow};
 pub use search::{IndexStatus, SearchRow, fts_query};
 pub use usage::UsageRow;
 

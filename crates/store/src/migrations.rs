@@ -299,6 +299,23 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
           ) STRICT;
           ALTER TABLE item_labels ADD COLUMN group_id TEXT REFERENCES chat_groups (id) ON DELETE SET NULL;",
     },
+    Migration {
+        version: 12,
+        name: "archive_and_smart_lists",
+        // v1.3.4. An archived chat or note is hidden from the lists, Home and
+        // Ctrl+O but stays as it was (not in the trash, nothing is deleted).
+        // A smart list is a saved filter for one list, kept as the JSON the
+        // UI wrote; names are unique within a list whatever their case.
+        sql: "ALTER TABLE item_labels ADD COLUMN archived_at_ms INTEGER;
+          CREATE TABLE smart_lists (
+              id            TEXT PRIMARY KEY NOT NULL,
+              kind          TEXT NOT NULL CHECK (kind IN ('chat', 'note')),
+              name          TEXT NOT NULL COLLATE NOCASE,
+              filter        TEXT NOT NULL,
+              created_at_ms INTEGER NOT NULL,
+              UNIQUE (kind, name)
+          ) STRICT;",
+    },
 ];
 
 /// The schema version this build of Kelume writes.
@@ -603,6 +620,39 @@ mod tests {
             .query_row("SELECT pinned_at_ms, group_id FROM item_labels", [], |r| Ok((r.get(0)?, r.get(1)?)))
             .unwrap();
         assert_eq!((pinned, group), (Some(5), None), "the chat keeps its pin and leaves the deleted group");
+    }
+
+    #[test]
+    fn upgrades_a_version_11_database_adding_archive_and_smart_lists() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        for m in &MIGRATIONS[..11] {
+            tx.execute_batch(m.sql).unwrap();
+        }
+        tx.pragma_update(None, "user_version", 11).unwrap();
+        tx.execute("INSERT INTO item_labels (kind, item_id, color) VALUES ('note', 'n1', 'red')", []).unwrap();
+        tx.commit().unwrap();
+
+        assert_eq!(migrate(&mut conn).unwrap(), LATEST_SCHEMA_VERSION - 11);
+        let archived: Option<i64> = conn.query_row("SELECT archived_at_ms FROM item_labels", [], |r| r.get(0)).unwrap();
+        assert_eq!(archived, None, "nothing is archived by the upgrade");
+        conn.execute(
+            "INSERT INTO smart_lists (id, kind, name, filter, created_at_ms) VALUES ('s1', 'chat', 'Work', '{}', 1)",
+            [],
+        )
+        .unwrap();
+        assert!(
+            conn.execute(
+                "INSERT INTO smart_lists (id, kind, name, filter, created_at_ms) VALUES ('s2', 'chat', 'WORK', '{}', 1)",
+                []
+            )
+            .is_err()
+        );
+        conn.execute(
+            "INSERT INTO smart_lists (id, kind, name, filter, created_at_ms) VALUES ('s3', 'note', 'Work', '{}', 1)",
+            [],
+        )
+        .unwrap();
     }
 
     #[test]

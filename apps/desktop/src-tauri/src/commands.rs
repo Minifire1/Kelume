@@ -8,7 +8,7 @@ use kelume_api::{
     OllamaStatus, Preferences, ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TagInfo,
     TextSize, ThemePreference, UpdateStatus,
 };
-use kelume_api::{ChatGroup, ListName, SelectionExport, TrashRetention};
+use kelume_api::{ChatGroup, ListName, SelectionExport, SmartList, TrashRetention};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -605,4 +605,39 @@ pub fn list_view(core: State<'_, Core>, list: ListName) -> Result<Option<String>
 #[tauri::command]
 pub fn set_list_view(core: State<'_, Core>, list: ListName, state: String) -> Result<(), ApiError> {
     core.api()?.set_list_view(list, &state)
+}
+
+#[tauri::command]
+pub fn set_archived(
+    core: State<'_, Core>,
+    kind: ItemKind,
+    ids: Vec<String>,
+    archived: bool,
+) -> Result<Vec<ItemLabels>, ApiError> {
+    core.api()?.set_archived(kind, &ids, archived)
+}
+
+#[tauri::command]
+pub fn smart_lists(core: State<'_, Core>) -> Result<Vec<SmartList>, ApiError> {
+    core.api()?.smart_lists()
+}
+
+#[tauri::command]
+pub fn create_smart_list(
+    core: State<'_, Core>,
+    kind: ItemKind,
+    name: String,
+    filter: String,
+) -> Result<SmartList, ApiError> {
+    core.api()?.create_smart_list(kind, &name, &filter)
+}
+
+#[tauri::command]
+pub fn delete_smart_list(core: State<'_, Core>, smart_list_id: String) -> Result<Vec<SmartList>, ApiError> {
+    core.api()?.delete_smart_list(&smart_list_id)
+}
+
+#[tauri::command]
+pub async fn suggest_tags(core: State<'_, Core>, kind: ItemKind, id: String) -> Result<Vec<String>, ApiError> {
+    core.api()?.suggest_tags(kind, &id).await
 }

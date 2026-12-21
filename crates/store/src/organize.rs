@@ -42,17 +42,23 @@ pub struct LabelRow {
     pub tags: Vec<String>,
     /// The chat group it is in (chats only, v1.3.3).
     pub group_id: Option<String>,
+    /// When it was archived (v1.3.4).
+    pub archived_at_ms: Option<i64>,
 }
 
 impl LabelRow {
     pub fn is_empty(&self) -> bool {
-        self.pinned_at_ms.is_none() && self.color.is_none() && self.tags.is_empty() && self.group_id.is_none()
+        self.pinned_at_ms.is_none()
+            && self.color.is_none()
+            && self.tags.is_empty()
+            && self.group_id.is_none()
+            && self.archived_at_ms.is_none()
     }
 }
 
 /// Removes label rows that no longer hold anything.
-const DROP_EMPTY_LABELS: &str =
-    "DELETE FROM item_labels WHERE pinned_at_ms IS NULL AND color IS NULL AND group_id IS NULL";
+const DROP_EMPTY_LABELS: &str = "DELETE FROM item_labels
+     WHERE pinned_at_ms IS NULL AND color IS NULL AND group_id IS NULL AND archived_at_ms IS NULL";
 
 /// A named group of chats (v1.3.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +68,17 @@ pub struct GroupRow {
     pub created_at_ms: i64,
     /// Chats in it that are not in the trash.
     pub chats: u32,
+}
+
+/// A saved filter for the chat or notes list (v1.3.4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SmartListRow {
+    pub id: String,
+    pub kind: ItemKind,
+    pub name: String,
+    /// The filter as the UI wrote it (a JSON object).
+    pub filter: String,
+    pub created_at_ms: i64,
 }
 
 /// A tag and how many items carry it.
@@ -97,17 +114,26 @@ impl Store {
     pub fn labels(&self) -> Result<BTreeMap<(ItemKind, String), LabelRow>> {
         let conn = self.conn();
         let mut out: BTreeMap<(ItemKind, String), LabelRow> = BTreeMap::new();
-        let mut stmt = conn.prepare("SELECT kind, item_id, pinned_at_ms, color, group_id FROM item_labels")?;
+        let mut stmt =
+            conn.prepare("SELECT kind, item_id, pinned_at_ms, color, group_id, archived_at_ms FROM item_labels")?;
         let rows = stmt.query_map([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<i64>>(2)?, r.get(3)?, r.get(4)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<i64>>(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get::<_, Option<i64>>(5)?,
+            ))
         })?;
         for row in rows {
-            let (kind, id, pinned_at_ms, color, group_id) = row?;
+            let (kind, id, pinned_at_ms, color, group_id, archived_at_ms) = row?;
             let Some(kind) = ItemKind::parse(&kind) else { continue };
             let label = out.entry((kind, id)).or_default();
             label.pinned_at_ms = pinned_at_ms;
             label.color = color;
             label.group_id = group_id;
+            label.archived_at_ms = archived_at_ms;
         }
         let mut stmt = conn.prepare(
             "SELECT it.kind, it.item_id, t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
@@ -125,20 +151,20 @@ impl Store {
     /// One item's labels (empty if it has none).
     pub fn label(&self, kind: ItemKind, id: &str) -> Result<LabelRow> {
         let conn = self.conn();
-        let (pinned_at_ms, color, group_id) = conn
+        let (pinned_at_ms, color, group_id, archived_at_ms) = conn
             .query_row(
-                "SELECT pinned_at_ms, color, group_id FROM item_labels WHERE kind = ?1 AND item_id = ?2",
+                "SELECT pinned_at_ms, color, group_id, archived_at_ms FROM item_labels WHERE kind = ?1 AND item_id = ?2",
                 params![kind.as_str(), id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()?
-            .unwrap_or((None, None, None));
+            .unwrap_or((None, None, None, None));
         let mut stmt = conn.prepare(
             "SELECT t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
              WHERE it.kind = ?1 AND it.item_id = ?2 ORDER BY t.name COLLATE NOCASE",
         )?;
         let tags = stmt.query_map(params![kind.as_str(), id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(LabelRow { pinned_at_ms, color, tags, group_id })
+        Ok(LabelRow { pinned_at_ms, color, tags, group_id, archived_at_ms })
     }
 
     /// Pins the item at `pinned_at_ms`, or unpins it with `None`.
@@ -312,6 +338,67 @@ impl Store {
         Ok(gone)
     }
 
+    /// Archives the items at `at_ms`, or takes them out of the archive with
+    /// `None`, in one transaction. An item already archived keeps its time.
+    pub fn set_archived(&self, kind: ItemKind, ids: &[String], at_ms: Option<i64>) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for id in ids {
+            tx.execute(
+                "INSERT INTO item_labels (kind, item_id, archived_at_ms) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (kind, item_id) DO UPDATE SET archived_at_ms =
+                     CASE WHEN excluded.archived_at_ms IS NULL THEN NULL
+                          ELSE coalesce(item_labels.archived_at_ms, excluded.archived_at_ms) END",
+                params![kind.as_str(), id, at_ms],
+            )?;
+        }
+        tx.execute(DROP_EMPTY_LABELS, [])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Every smart list, by list and then name.
+    pub fn smart_lists(&self) -> Result<Vec<SmartListRow>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT id, kind, name, filter, created_at_ms FROM smart_lists ORDER BY kind, name COLLATE NOCASE",
+        )?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, kind, name, filter, created_at_ms) = row?;
+            if let Some(kind) = ItemKind::parse(&kind) {
+                out.push(SmartListRow { id, kind, name, filter, created_at_ms });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether the list already has a smart list with this name (any case).
+    pub fn smart_list_named(&self, kind: ItemKind, name: &str) -> Result<bool> {
+        Ok(self
+            .conn()
+            .query_row("SELECT 1 FROM smart_lists WHERE kind = ?1 AND name = ?2", params![kind.as_str(), name], |_| {
+                Ok(())
+            })
+            .optional()?
+            .is_some())
+    }
+
+    pub fn create_smart_list(&self, row: &SmartListRow) -> Result<()> {
+        self.conn().execute(
+            "INSERT INTO smart_lists (id, kind, name, filter, created_at_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![row.id, row.kind.as_str(), row.name, row.filter, row.created_at_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Returns false if it does not exist.
+    pub fn delete_smart_list(&self, id: &str) -> Result<bool> {
+        Ok(self.conn().execute("DELETE FROM smart_lists WHERE id = ?1", [id])? > 0)
+    }
+
     /// Puts the chats in a group, or takes them out of any with `None`,
     /// in one transaction.
     pub fn set_chat_group(&self, ids: &[String], group_id: Option<&str>) -> Result<()> {
@@ -363,7 +450,13 @@ mod tests {
         store.set_color(ItemKind::Chat, "c1", Some("green")).unwrap();
         assert_eq!(
             store.label(ItemKind::Chat, "c1").unwrap(),
-            LabelRow { pinned_at_ms: Some(10), color: Some("green".into()), tags: vec![], group_id: None }
+            LabelRow {
+                pinned_at_ms: Some(10),
+                color: Some("green".into()),
+                tags: vec![],
+                group_id: None,
+                archived_at_ms: None
+            }
         );
         assert!(store.set_color(ItemKind::Chat, "c1", Some("pink")).is_err());
         store.set_pinned(ItemKind::Chat, "c1", None).unwrap();
@@ -448,6 +541,36 @@ mod tests {
         assert_eq!(store.label(ItemKind::Chat, "c2").unwrap().pinned_at_ms, Some(4), "c2 keeps its pin");
         assert_eq!(store.labels().unwrap().len(), 1);
         assert!(!store.delete_chat_group("g1").unwrap());
+    }
+
+    #[test]
+    fn archiving_keeps_the_first_time_and_unarchiving_clears_it() {
+        let store = store_with_items();
+        store.set_archived(ItemKind::Chat, &["c1".into()], Some(5)).unwrap();
+        store.set_archived(ItemKind::Chat, &["c1".into(), "c2".into()], Some(9)).unwrap();
+        assert_eq!(store.label(ItemKind::Chat, "c1").unwrap().archived_at_ms, Some(5));
+        assert_eq!(store.label(ItemKind::Chat, "c2").unwrap().archived_at_ms, Some(9));
+        store.set_archived(ItemKind::Chat, &["c1".into(), "c2".into()], None).unwrap();
+        assert!(store.labels().unwrap().is_empty(), "nothing is left once both are back");
+    }
+
+    #[test]
+    fn smart_lists_are_kept_per_list() {
+        let store = store_with_items();
+        let row = |id: &str, kind, name: &str| SmartListRow {
+            id: id.into(),
+            kind,
+            name: name.into(),
+            filter: "{}".into(),
+            created_at_ms: 1,
+        };
+        store.create_smart_list(&row("s1", ItemKind::Chat, "Work")).unwrap();
+        store.create_smart_list(&row("s2", ItemKind::Note, "work")).unwrap();
+        assert!(store.create_smart_list(&row("s3", ItemKind::Chat, "WORK")).is_err());
+        assert!(store.smart_list_named(ItemKind::Chat, "wOrK").unwrap());
+        assert_eq!(store.smart_lists().unwrap().len(), 2);
+        assert!(store.delete_smart_list("s1").unwrap());
+        assert!(!store.delete_smart_list("s1").unwrap());
     }
 
     #[test]

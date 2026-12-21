@@ -13,6 +13,7 @@ mod export;
 mod notes;
 mod organize;
 mod permissions;
+mod suggest;
 mod trash;
 mod types;
 mod updates;
@@ -39,8 +40,8 @@ pub use notes::{
     SearchIndexStatus,
 };
 pub use organize::{
-    ChatGroup, ItemColor, ItemKind, ItemLabels, MAX_GROUP_CHARS, MAX_TAG_CHARS, MAX_TAGS_PER_ITEM, TagInfo, group_name,
-    tag_name,
+    ChatGroup, ItemColor, ItemKind, ItemLabels, MAX_GROUP_CHARS, MAX_SMART_LIST_CHARS, MAX_SMART_LISTS,
+    MAX_SUGGESTED_TAGS, MAX_TAG_CHARS, MAX_TAGS_PER_ITEM, SmartList, TagInfo, group_name, tag_name,
 };
 pub use permissions::{
     ApprovalAnswer, ApprovalChoice, ApprovalRequest, AuditChain, AuditEntry, AuditExport, AuditFilter, AuditPage,
@@ -58,7 +59,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{ListName, MAX_LIST_VIEW_BYTES, TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 22;
+pub const API_VERSION: u32 = 23;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;

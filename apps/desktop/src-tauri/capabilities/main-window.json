@@ -101,6 +101,11 @@
     "allow-delete-chat-group",
     "allow-set-chat-group",
     "allow-list-view",
-    "allow-set-list-view"
+    "allow-set-list-view",
+    "allow-set-archived",
+    "allow-smart-lists",
+    "allow-create-smart-list",
+    "allow-delete-smart-list",
+    "allow-suggest-tags"
   ]
 }

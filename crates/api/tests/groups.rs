@@ -75,3 +75,62 @@ fn each_list_remembers_its_own_view() {
     let api = Api::open(DataDir::at(tmp.path().join("data")), "0.0.0-test").unwrap();
     assert_eq!(api.list_view(ListName::Chats).unwrap().as_deref(), Some(r#"{"sort":"title"}"#), "kept on restart");
 }
+
+#[tokio::test]
+async fn archived_items_stay_and_come_back() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (api, _mock, ids) = api_with_chats(&tmp, 2).await;
+    let archived = api.set_archived(ItemKind::Chat, &ids, true).unwrap();
+    assert!(archived.iter().all(|l| l.archived_at.is_some()));
+    assert_eq!(api.conversations("").unwrap().len(), 2, "archived chats are not deleted");
+    assert_eq!(
+        api.set_archived(ItemKind::Chat, &[ids[0].clone(), "missing".into()], false).unwrap_err().code,
+        ErrorCode::NotFound
+    );
+    api.set_archived(ItemKind::Chat, &ids, false).unwrap();
+    assert!(api.labels().unwrap().is_empty());
+}
+
+#[test]
+fn smart_lists_are_saved_per_list_with_their_filter() {
+    let tmp = tempfile::tempdir().unwrap();
+    let api = Api::open(DataDir::at(tmp.path().join("data")), "0.0.0-test").unwrap();
+    let work = api.create_smart_list(ItemKind::Chat, " Work  chats ", r#"{"tag":"work"}"#).unwrap();
+    assert_eq!(work.name, "Work chats");
+    assert_eq!(
+        api.create_smart_list(ItemKind::Chat, "work CHATS", "{}").unwrap_err().code,
+        ErrorCode::InvalidInput,
+        "one name once per list"
+    );
+    api.create_smart_list(ItemKind::Note, "Work chats", "{}").unwrap();
+    assert_eq!(api.create_smart_list(ItemKind::Note, "Bad", "[]").unwrap_err().code, ErrorCode::InvalidInput);
+    assert_eq!(api.smart_lists().unwrap().len(), 2);
+    assert_eq!(api.delete_smart_list(&work.id).unwrap().len(), 1);
+    assert_eq!(api.delete_smart_list(&work.id).unwrap_err().code, ErrorCode::NotFound);
+}
+
+#[tokio::test]
+async fn the_local_model_suggests_tags_the_item_does_not_have() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (api, mock, ids) = api_with_chats(&tmp, 1).await;
+    api.set_tags(ItemKind::Chat, &ids[0], &["Travel".into()]).unwrap();
+    mock.script(kelume_ai::testing::ChatScript::reply(&["travel, Lisbon, food tips"]));
+    let ideas = api.suggest_tags(ItemKind::Chat, &ids[0]).await.unwrap();
+    assert_eq!(ideas, ["lisbon", "food-tips"]);
+    let asked = mock.chat_requests().last().unwrap().to_string();
+    assert!(asked.contains("Chat number 0"), "the model read the chat");
+    assert!(asked.contains("Travel"), "existing tags are offered");
+    assert_eq!(api.labels().unwrap()[0].tags, ["Travel"], "nothing is tagged until accepted");
+
+    let note = api.create_note(None, "Empty").unwrap();
+    let fresh = tempfile::tempdir().unwrap();
+    let other = Api::open(DataDir::at(fresh.path().join("data")), "0.0.0-test").unwrap();
+    let lone = other.create_note(None, "Lone").unwrap();
+    assert_eq!(other.suggest_tags(ItemKind::Note, &lone.id).await.unwrap_err().code, ErrorCode::InvalidInput);
+    mock.script(kelume_ai::testing::ChatScript::reply(&["notes"]));
+    assert_eq!(
+        api.suggest_tags(ItemKind::Note, &note.id).await.unwrap(),
+        ["notes"],
+        "the default model writes for notes"
+    );
+}

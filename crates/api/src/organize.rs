@@ -1,5 +1,6 @@
 //! Organize commands (v1.3.0): pin, color-mark and tag chats and notes;
-//! since v1.3.3 also color tags and put chats in named groups.
+//! since v1.3.3 also color tags and put chats in named groups; since v1.3.4
+//! archive items, save smart lists and ask the local model for tag ideas.
 //!
 //! Labels are kept apart from conversations and notes, so none of the chat
 //! or note commands change: the UI loads every label once with
@@ -7,7 +8,7 @@
 //! Nothing here sends or deletes content, so nothing asks for approval.
 
 use kelume_security::iso_utc;
-use kelume_store::{GroupRow, ItemKind as StoreKind, LabelRow, TagRow};
+use kelume_store::{GroupRow, ItemKind as StoreKind, LabelRow, SmartListRow, TagRow};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -19,6 +20,12 @@ pub const MAX_TAGS_PER_ITEM: usize = 12;
 pub const MAX_TAG_CHARS: usize = 32;
 /// The longest chat group name, in characters.
 pub const MAX_GROUP_CHARS: usize = 60;
+/// The longest smart list name, in characters.
+pub const MAX_SMART_LIST_CHARS: usize = 40;
+/// The most smart lists one list can keep.
+pub const MAX_SMART_LISTS: usize = 20;
+/// The most tags the local model may suggest at once.
+pub const MAX_SUGGESTED_TAGS: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -92,6 +99,8 @@ pub struct ItemLabels {
     pub tags: Vec<String>,
     /// The id of the chat group it is in (chats only); null if none.
     pub group: Option<String>,
+    /// When it was archived (v1.3.4); null if it is not.
+    pub archived_at: Option<String>,
 }
 
 impl ItemLabels {
@@ -103,6 +112,7 @@ impl ItemLabels {
             color: row.color.as_deref().and_then(ItemColor::parse),
             tags: row.tags,
             group: row.group_id,
+            archived_at: row.archived_at_ms.map(iso_utc),
         }
     }
 }
@@ -141,6 +151,24 @@ impl From<TagRow> for TagInfo {
     fn from(t: TagRow) -> Self {
         let color = t.color.as_deref().and_then(ItemColor::parse);
         Self { id: t.id, name: t.name, chats: t.chats, notes: t.notes, color }
+    }
+}
+
+/// A saved filter for the chat or notes list (v1.3.4). `filter` is the JSON
+/// object the UI saved; the core only checks that it is one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SmartList {
+    pub id: String,
+    pub kind: ItemKind,
+    pub name: String,
+    pub filter: String,
+}
+
+impl From<SmartListRow> for SmartList {
+    fn from(r: SmartListRow) -> Self {
+        Self { id: r.id, kind: r.kind.into(), name: r.name, filter: r.filter }
     }
 }
 
@@ -349,6 +377,64 @@ impl Api {
         }
         self.store.set_chat_group(&ids, group_id)?;
         ids.iter().map(|id| self.item_labels(ItemKind::Chat, id)).collect()
+    }
+
+    /// Archives chats or notes (hidden from the lists, nothing deleted), or
+    /// brings them back with `archived` false. Every item is checked first.
+    pub fn set_archived(&self, kind: ItemKind, ids: &[String], archived: bool) -> Result<Vec<ItemLabels>, ApiError> {
+        let ids = crate::trash::unique(ids)?;
+        for id in &ids {
+            self.existing_item(kind, id)?;
+        }
+        self.store.set_archived(kind.into(), &ids, archived.then(|| self.security.now_ms()))?;
+        tracing::info!(kind = StoreKind::from(kind).as_str(), items = ids.len(), archived, "archive changed");
+        ids.iter().map(|id| self.item_labels(kind, id)).collect()
+    }
+
+    pub fn smart_lists(&self) -> Result<Vec<SmartList>, ApiError> {
+        Ok(self.store.smart_lists()?.into_iter().map(Into::into).collect())
+    }
+
+    /// Saves a filter under a name, for the chat list or the notes list.
+    pub fn create_smart_list(&self, kind: ItemKind, name: &str, filter: &str) -> Result<SmartList, ApiError> {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        if name.is_empty() || name.chars().count() > MAX_SMART_LIST_CHARS {
+            return Err(ApiError::new(
+                ErrorCode::InvalidInput,
+                format!("A smart list needs a name of at most {MAX_SMART_LIST_CHARS} characters."),
+            ));
+        }
+        if filter.len() > crate::MAX_LIST_VIEW_BYTES
+            || !serde_json::from_str::<serde_json::Value>(filter).is_ok_and(|v| v.is_object())
+        {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "That filter cannot be saved."));
+        }
+        if self.store.smart_list_named(kind.into(), &name)? {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "There is already a smart list with that name."));
+        }
+        if self.store.smart_lists()?.iter().filter(|l| ItemKind::from(l.kind) == kind).count() >= MAX_SMART_LISTS {
+            return Err(ApiError::new(
+                ErrorCode::InvalidInput,
+                format!("A list can keep at most {MAX_SMART_LISTS} smart lists. Delete one first."),
+            ));
+        }
+        let row = SmartListRow {
+            id: uuid::Uuid::now_v7().to_string(),
+            kind: kind.into(),
+            name,
+            filter: filter.to_owned(),
+            created_at_ms: self.security.now_ms(),
+        };
+        self.store.create_smart_list(&row)?;
+        Ok(row.into())
+    }
+
+    /// Deletes a saved filter; no chat or note changes.
+    pub fn delete_smart_list(&self, id: &str) -> Result<Vec<SmartList>, ApiError> {
+        if !self.store.delete_smart_list(id)? {
+            return Err(ApiError::new(ErrorCode::NotFound, "That smart list no longer exists."));
+        }
+        self.smart_lists()
     }
 
     fn existing_item(&self, kind: ItemKind, id: &str) -> Result<(), ApiError> {

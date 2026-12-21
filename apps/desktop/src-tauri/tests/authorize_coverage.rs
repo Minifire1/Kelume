@@ -162,6 +162,11 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("set_chat_group", Exempt("moves chats in or out of a group in the database only, like a title change")),
     ("list_view", Exempt("reads a view setting")),
     ("set_list_view", Exempt("view state, like the zoom: not audited")),
+    ("set_archived", Exempt("hides or shows items in the lists; nothing is changed or removed")),
+    ("smart_lists", Exempt("reads the database")),
+    ("create_smart_list", Exempt("saves a filter in the database only")),
+    ("delete_smart_list", Exempt("removes a saved filter; no chat or note changes")),
+    ("suggest_tags", Audited("provider.send")),
 ];
 
 /// The command names declared in build.rs.
@@ -238,6 +243,7 @@ async fn every_sensitive_command_records_a_decision() {
                 let named = api.name_conversation(&spare).await.unwrap().expect("titled");
                 assert_eq!(named.title, "Hello from the mock");
             }
+            "suggest_tags" => drop(api.suggest_tags(kelume_api::ItemKind::Chat, &id).await.unwrap()),
             "set_reply_length" => drop(api.set_reply_length(kelume_api::ReplyLength::Short).unwrap()),
             "set_conversation_model" => drop(api.set_conversation_model(&id, "ollama", "gemma3:4b").unwrap()),
             "save_anthropic_key" => drop(api.save_anthropic_key(kelume_ai::testing::MockAnthropic::KEY).await.unwrap()),
