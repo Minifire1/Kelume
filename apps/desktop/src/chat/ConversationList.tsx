@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 
 import type { Conversation } from "../api/client";
+import { ChatGroupHeader } from "./ChatGroupHeader";
 import { ChatListSort } from "./ChatListSort";
 import { ItemMenu } from "../organize/ItemMenu";
 import { ListFilter } from "../organize/ListFilter";
-import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
+import { isFiltering, organize, useLabels, type LabelFilter } from "../organize/labels";
+import { useListMemory } from "../organize/listMemory";
 import { ColorMark, TagLine } from "../organize/marks";
 import { SelectionBar } from "../organize/SelectionBar";
 import { useSelection } from "../organize/selection";
 import { shortDate } from "./format";
-import { DEFAULT_VIEW, applyView, isFiltered, modelLabel, type ListView } from "./listView";
+import { DEFAULT_CHAT_LIST, applyView, isFiltered, modelLabel, readChatList, type ListView } from "./listView";
 
 interface Props {
   conversations: Conversation[];
@@ -42,18 +44,82 @@ export function ConversationList({
   onTrashed,
 }: Props) {
   const labels = useLabels();
-  const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
-  const [view, setView] = useState<ListView>(DEFAULT_VIEW);
+  // Sort, filters and folded groups, kept between starts (v1.3.3).
+  const [saved, remember] = useListMemory("chats", DEFAULT_CHAT_LIST, readChatList);
+  const view = saved.view;
+  // A saved tag that no longer exists filters nothing.
+  const tagKnown = saved.tag !== null && labels.tags.some((t) => t.name.toLowerCase() === saved.tag?.toLowerCase());
+  const filter: LabelFilter = { tag: tagKnown ? saved.tag : null, color: saved.color };
+  const setFilter = (next: LabelFilter) => {
+    remember((s) => ({ ...s, tag: next.tag, color: next.color }));
+  };
+  const setView = (next: ListView) => {
+    remember((s) => ({ ...s, view: next }));
+  };
+  const closed = new Set(saved.closed);
+  const fold = (groupId: string) => {
+    remember((s) => ({
+      ...s,
+      closed: s.closed.includes(groupId) ? s.closed.filter((g) => g !== groupId) : [...s.closed, groupId],
+    }));
+  };
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+
   const viewed = applyView(conversations, view);
   const { pinned, rest } = organize(viewed, "chat", labels.get, filter);
-  const shown = [...pinned, ...rest];
+  const narrowed = isFiltering(filter) || isFiltered(view) || query.trim() !== "";
+  // Groups by name; while filtering or searching, only groups with a match show.
+  const known = new Set(labels.groups.map((g) => g.id));
+  const groupOf = (c: Conversation) => {
+    const g = labels.get("chat", c.id)?.group ?? null;
+    return g !== null && known.has(g) ? g : null;
+  };
+  const grouped = labels.groups
+    .map((group) => ({ group, chats: rest.filter((c) => groupOf(c) === group.id) }))
+    .filter((g) => g.chats.length > 0 || !narrowed);
+  const loose = rest.filter((c) => groupOf(c) === null);
+  // Top to bottom as listed (folded groups hide their chats), for Shift runs.
+  const shown = [...pinned, ...grouped.flatMap((g) => (closed.has(g.group.id) ? [] : g.chats)), ...loose];
+  const matching = pinned.length + rest.length;
   const selection = useSelection(shown.map((c) => c.id));
   const picking = selection.active;
+
+  const dropTarget = (target: string, groupId: string | null) => ({
+    "data-drop": dropOn === target ? "true" : undefined,
+    onDragOver: (e: DragEvent) => {
+      if (dragging === null) return;
+      e.preventDefault();
+      setDropOn(target);
+    },
+    onDragLeave: () => {
+      setDropOn((d) => (d === target ? null : d));
+    },
+    onDrop: (e: DragEvent) => {
+      if (dragging === null) return;
+      e.preventDefault();
+      const id = dragging;
+      setDragging(null);
+      setDropOn(null);
+      if (groupOf({ id } as Conversation) !== groupId) void labels.moveToGroup([id], groupId);
+    },
+  });
+
   const row = (c: Conversation) => (
     <li key={c.id} className="item-row" data-picked={picking && selection.has(c.id) ? "true" : undefined}>
       <button
         type="button"
         className="conversation-item"
+        draggable={!picking}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", c.title);
+          setDragging(c.id);
+        }}
+        onDragEnd={() => {
+          setDragging(null);
+          setDropOn(null);
+        }}
         aria-current={!picking && !trashOpen && c.id === selectedId ? "true" : undefined}
         role={picking ? "checkbox" : undefined}
         aria-checked={picking ? selection.has(c.id) : undefined}
@@ -117,7 +183,7 @@ export function ConversationList({
       {picking ? (
         <SelectionBar kind="chat" selection={selection} shown={shown.length} onTrashed={onTrashed} />
       ) : (
-        shown.length > 0 && (
+        matching > 0 && (
           <button type="button" className="link-button list-select" onClick={selection.start}>
             Select
           </button>
@@ -125,9 +191,9 @@ export function ConversationList({
       )}
       <ListFilter kind="chat" filter={filter} onChange={setFilter} ids={conversations.map((c) => c.id)} />
       {conversations.length > 0 || isFiltered(view) ? (
-        <ChatListSort conversations={conversations} view={view} onView={setView} shown={shown.length} />
+        <ChatListSort conversations={conversations} view={view} onView={setView} shown={matching} />
       ) : null}
-      {shown.length === 0 ? (
+      {matching === 0 && grouped.length === 0 ? (
         <p className="conversations-empty hint">
           {conversations.length > 0 && (isFiltering(filter) || isFiltered(view))
             ? "No conversation matches these filters."
@@ -143,12 +209,37 @@ export function ConversationList({
               <ul className="conversation-list pinned-list" aria-label="Pinned conversations">
                 {pinned.map(row)}
               </ul>
-              {rest.length > 0 && <h2 className="list-group-label label">Conversations</h2>}
             </>
           )}
-          {rest.length > 0 && (
+          {grouped.map(({ group, chats }) => (
+            <section key={group.id} className="chat-group" aria-label={`Group ${group.name}`}>
+              <ChatGroupHeader
+                group={group}
+                shown={chats.length}
+                open={!closed.has(group.id)}
+                onToggle={() => {
+                  fold(group.id);
+                }}
+                drop={dropTarget(`group:${group.id}`, group.id)}
+              />
+              {!closed.has(group.id) &&
+                (chats.length > 0 ? (
+                  <ul className="conversation-list" aria-label={`Conversations in ${group.name}`}>
+                    {chats.map(row)}
+                  </ul>
+                ) : (
+                  <p className="chat-group-empty hint">Empty. Move a chat here from its ⋯ menu, or drag it.</p>
+                ))}
+            </section>
+          ))}
+          {(pinned.length > 0 || grouped.length > 0) && (loose.length > 0 || dragging !== null) && (
+            <h2 className="list-group-label label" {...dropTarget("loose", null)}>
+              Conversations
+            </h2>
+          )}
+          {loose.length > 0 && (
             <ul className="conversation-list" aria-label="Conversations">
-              {rest.map(row)}
+              {loose.map(row)}
             </ul>
           )}
         </div>

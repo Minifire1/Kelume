@@ -8,7 +8,7 @@ use kelume_api::{
     OllamaStatus, Preferences, ReplyLength, ReplyTime, SearchHit, SearchIndexStatus, SoundPreferences, TagInfo,
     TextSize, ThemePreference, UpdateStatus,
 };
-use kelume_api::{SelectionExport, TrashRetention};
+use kelume_api::{ChatGroup, ListName, SelectionExport, TrashRetention};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -557,4 +557,52 @@ pub fn tag_items(
     remove: Vec<String>,
 ) -> Result<Vec<ItemLabels>, ApiError> {
     core.api()?.tag_items(kind, &ids, &add, &remove)
+}
+
+#[tauri::command]
+pub fn set_tag_color(
+    core: State<'_, Core>,
+    tag_id: String,
+    color: Option<ItemColor>,
+) -> Result<Vec<TagInfo>, ApiError> {
+    core.api()?.set_tag_color(&tag_id, color)
+}
+
+#[tauri::command]
+pub fn chat_groups(core: State<'_, Core>) -> Result<Vec<ChatGroup>, ApiError> {
+    core.api()?.chat_groups()
+}
+
+#[tauri::command]
+pub fn create_chat_group(core: State<'_, Core>, name: String) -> Result<ChatGroup, ApiError> {
+    core.api()?.create_chat_group(&name)
+}
+
+#[tauri::command]
+pub fn rename_chat_group(core: State<'_, Core>, group_id: String, name: String) -> Result<Vec<ChatGroup>, ApiError> {
+    core.api()?.rename_chat_group(&group_id, &name)
+}
+
+#[tauri::command]
+pub fn delete_chat_group(core: State<'_, Core>, group_id: String) -> Result<Vec<ChatGroup>, ApiError> {
+    core.api()?.delete_chat_group(&group_id)
+}
+
+#[tauri::command]
+pub fn set_chat_group(
+    core: State<'_, Core>,
+    ids: Vec<String>,
+    group_id: Option<String>,
+) -> Result<Vec<ItemLabels>, ApiError> {
+    core.api()?.set_chat_group(&ids, group_id.as_deref())
+}
+
+#[tauri::command]
+pub fn list_view(core: State<'_, Core>, list: ListName) -> Result<Option<String>, ApiError> {
+    core.api()?.list_view(list)
+}
+
+#[tauri::command]
+pub fn set_list_view(core: State<'_, Core>, list: ListName, state: String) -> Result<(), ApiError> {
+    core.api()?.set_list_view(list, &state)
 }

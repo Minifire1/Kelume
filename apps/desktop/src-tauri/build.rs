@@ -90,6 +90,14 @@ const COMMANDS: &[&str] = &[
     "empty_chat_trash",
     "export_items",
     "tag_items",
+    "set_tag_color",
+    "chat_groups",
+    "create_chat_group",
+    "rename_chat_group",
+    "delete_chat_group",
+    "set_chat_group",
+    "list_view",
+    "set_list_view",
 ];
 
 fn main() {

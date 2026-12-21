@@ -13,4 +13,8 @@ pinnedAt: string | null, color: ItemColor | null,
 /**
  * Tag names, in alphabetical order.
  */
-tags: Array<string>, };
+tags: Array<string>, 
+/**
+ * The id of the chat group it is in (chats only); null if none.
+ */
+group: string | null, };

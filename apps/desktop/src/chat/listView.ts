@@ -1,4 +1,6 @@
-import type { Conversation } from "../api/client";
+import type { Conversation, ItemColor } from "../api/client";
+import { COLORS } from "../organize/labels";
+import { savedChoice, savedString, savedStrings } from "../organize/listMemory";
 
 export type SortKey = "recent" | "oldest" | "title" | "model";
 export type DateRange = "any" | "today" | "week" | "month";
@@ -82,4 +84,34 @@ export function applyView(conversations: Conversation[], view: ListView, now: Da
     case "model":
       return sorted.sort((a, b) => modelLabel(a).localeCompare(modelLabel(b)) || byDate(a, b));
   }
+}
+
+/** Everything the chat list remembers between starts (v1.3.3). */
+export interface ChatListState {
+  view: ListView;
+  /** The tag and color filter (organize/ListFilter). */
+  tag: string | null;
+  color: ItemColor | null;
+  /** Chat groups folded shut, by id. */
+  closed: string[];
+}
+
+export const DEFAULT_CHAT_LIST: ChatListState = { view: DEFAULT_VIEW, tag: null, color: null, closed: [] };
+
+const SORTS = Object.keys(SORT_LABELS) as SortKey[];
+const RANGES = Object.keys(RANGE_LABELS) as DateRange[];
+
+/** A saved chat list state, keeping only what still makes sense. */
+export function readChatList(saved: Record<string, unknown>): ChatListState {
+  const view = (saved.view ?? {}) as Record<string, unknown>;
+  return {
+    view: {
+      sort: savedChoice(view.sort, SORTS, DEFAULT_VIEW.sort),
+      range: savedChoice(view.range, RANGES, DEFAULT_VIEW.range),
+      model: savedString(view.model) ?? "",
+    },
+    tag: savedString(saved.tag),
+    color: savedChoice<ItemColor | "">(saved.color, [...COLORS, ""], "") || null,
+    closed: savedStrings(saved.closed),
+  };
 }

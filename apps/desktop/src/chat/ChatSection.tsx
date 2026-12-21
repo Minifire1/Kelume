@@ -14,6 +14,8 @@ import {
 import { Contours } from "../living/Contours";
 import { living } from "../living/engine";
 import { IDLE, type ChatActivity } from "../living/modelState";
+import { useLabels } from "../organize/labels";
+import { splitQuickTags } from "../organize/quickTag";
 import { ITEMS_RESTORED, useOfferUndo } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import type { CloudCheck } from "../shell/cloud";
@@ -84,6 +86,7 @@ export function ChatSection({
 }: Props) {
   const withApproval = useApproval();
   const offerUndo = useOfferUndo();
+  const labels = useLabels();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   /** Conversations in the trash (v1.3.2), and whether the trash is on screen. */
   const [trash, setTrash] = useState<Conversation[]>([]);
@@ -366,8 +369,10 @@ export function ChatSection({
       .catch(() => undefined);
   }
 
-  async function send(text: string, notes: NoteRef[], searchChats: boolean): Promise<boolean> {
+  async function send(typed: string, notes: NoteRef[], searchChats: boolean): Promise<boolean> {
     if (!choice) return false;
+    // Quick tag (v1.3.3): #tags at the end tag the chat and are not sent.
+    const { text, tags: quickTags } = splitQuickTags(typed);
     playSound("send");
     setError(null);
     const conversationId = selectedId;
@@ -382,6 +387,7 @@ export function ChatSection({
       const final = await pending;
       if (final === null) return false; // denied: nothing was sent or saved
       settle(final);
+      if (quickTags.length > 0) void labels.tagMany("chat", [final.conversationId], quickTags, []);
       // The core decides whether the title needs writing or updating.
       if (choice.provider === "ollama" && final.status === "complete") nameConversation(final.conversationId);
       return true;

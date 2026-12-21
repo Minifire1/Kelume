@@ -30,6 +30,8 @@ import type {
   ItemKind,
   ItemLabels,
   TagInfo,
+  ChatGroup,
+  ListName,
   Message,
   MotionPreference,
   MessageAttachment,
@@ -48,8 +50,8 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 20,
-  appVersion: "1.3.2",
-  schemaVersion: 10,
+  appVersion: "1.3.3",
+  schemaVersion: 11,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -120,7 +122,13 @@ interface Options {
   notes?: Note[];
   folders?: Folder[];
   /** Pins, color marks and tags that exist at startup (v1.3.0). */
-  labels?: ItemLabels[];
+  labels?: (Omit<ItemLabels, "group"> & { group?: string | null })[];
+  /** Chat groups that exist at startup (v1.3.3). */
+  groups?: { id: string; name: string }[];
+  /** Tag colors at startup, by tag name in lower case (v1.3.3). */
+  tagColors?: Record<string, ItemColor>;
+  /** Saved list views at startup, by list (v1.3.3). */
+  listViews?: Partial<Record<ListName, string>>;
   /** The chat that was open when Kelume last closed. */
   lastConversation?: string;
   /** Text size and zoom saved from an earlier run. */
@@ -450,13 +458,15 @@ export function fakeCore(options: Options = {}) {
   };
 
   // ---- Pins, color marks and tags, as crates/api keeps them (v1.3.0) ----
-  const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l }]));
+  const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l, group: l.group ?? null }]));
   const itemExists = (kind: ItemKind, id: string) =>
     kind === "chat" ? liveChat(id) : notes.get(id)?.trashedAt === null;
   const labelsOf = (kind: ItemKind, id: string): ItemLabels =>
-    labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [] };
+    labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [], group: null };
   const storeLabels = (next: ItemLabels): ItemLabels => {
-    if (next.pinnedAt === null && next.color === null && next.tags.length === 0) labelMap.delete(`${next.kind}:${next.id}`);
+    if (next.pinnedAt === null && next.color === null && next.tags.length === 0 && next.group === null) {
+      labelMap.delete(`${next.kind}:${next.id}`);
+    }
     else labelMap.set(`${next.kind}:${next.id}`, next);
     return next;
   };
@@ -473,6 +483,26 @@ export function fakeCore(options: Options = {}) {
     if (!/^[\p{L}\p{N}_-]+$/u.test(name)) fail("invalid_input", "A tag can hold letters, digits, - and _ only.");
     return name;
   };
+  // ---- Tag colors, chat groups and saved list views (v1.3.3) ----
+  const tagColors = new Map<string, ItemColor>(Object.entries(options.tagColors ?? {}));
+  const groups = new Map<string, { id: string; name: string }>((options.groups ?? []).map((g) => [g.id, { ...g }]));
+  const listViews = new Map<string, string>(Object.entries(options.listViews ?? {}));
+  const groupList = (): ChatGroup[] =>
+    [...groups.values()]
+      .map((g) => ({
+        ...g,
+        chats: [...labelMap.values()].filter((l) => l.kind === "chat" && l.group === g.id && liveChat(l.id)).length,
+      }))
+      .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  const groupName = (typed: string, except?: string) => {
+    const name = typed.trim().split(/\s+/).filter(Boolean).join(" ");
+    if (!name) fail("invalid_input", "A group needs a name.");
+    if (name.length > 60) fail("invalid_input", "A group name can be at most 60 characters long.");
+    if ([...groups.values()].some((g) => g.id !== except && g.name.toLowerCase() === name.toLowerCase())) {
+      fail("invalid_input", "There is already a group with that name.");
+    }
+    return name;
+  };
   /** Tags in use, spelled as first typed, with how many items carry each. */
   const tagList = (): TagInfo[] => {
     const found = new Map<string, TagInfo>();
@@ -480,7 +510,7 @@ export function fakeCore(options: Options = {}) {
       if (!itemExists(l.kind, l.id) && !(l.kind === "note" && notes.has(l.id))) continue;
       for (const t of l.tags) {
         const key = t.toLowerCase();
-        const entry = found.get(key) ?? { id: `tag-${key}`, name: t, chats: 0, notes: 0 };
+        const entry = found.get(key) ?? { id: `tag-${key}`, name: t, chats: 0, notes: 0, color: tagColors.get(key) ?? null };
         if (l.kind === "chat") entry.chats += 1;
         else if (itemExists("note", l.id)) entry.notes += 1;
         found.set(key, entry);
@@ -1324,6 +1354,43 @@ export function fakeCore(options: Options = {}) {
         }
         return tagList();
       }
+      case "set_tag_color": {
+        const tag = tagList().find((t) => t.id === String(args.tagId)) ?? fail("not_found", "That tag no longer exists.");
+        const color = (args.color as ItemColor | null) ?? null;
+        if (color === null) tagColors.delete(tag.name.toLowerCase());
+        else tagColors.set(tag.name.toLowerCase(), color);
+        return tagList();
+      }
+      case "chat_groups":
+        return groupList();
+      case "create_chat_group": {
+        const group = { id: nextId(), name: groupName(String(args.name)) };
+        groups.set(group.id, group);
+        return { ...group, chats: 0 };
+      }
+      case "rename_chat_group": {
+        const group = groups.get(String(args.groupId)) ?? fail("not_found", "That group no longer exists.");
+        group.name = groupName(String(args.name), group.id);
+        return groupList();
+      }
+      case "delete_chat_group": {
+        const id = String(args.groupId);
+        if (!groups.delete(id)) fail("not_found", "That group no longer exists.");
+        for (const l of [...labelMap.values()]) if (l.group === id) storeLabels({ ...l, group: null });
+        return groupList();
+      }
+      case "set_chat_group": {
+        const ids = selection(args);
+        const group = (args.groupId as string | null) ?? null;
+        if (group !== null && !groups.has(group)) fail("not_found", "That group no longer exists.");
+        for (const id of ids) if (!liveChat(id)) fail("not_found", "That item no longer exists.");
+        return ids.map((id) => storeLabels({ ...labelsOf("chat", id), group }));
+      }
+      case "list_view":
+        return listViews.get(String(args.list)) ?? null;
+      case "set_list_view":
+        listViews.set(String(args.list), String(args.state));
+        return null;
       case "notes":
         return live().map(summary).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       case "note":
@@ -1457,6 +1524,9 @@ export function fakeCore(options: Options = {}) {
     lastConversation: () => lastConversation,
     githubRequests: () => githubRequests,
     openedPages: () => [...openedPages],
+    /** A list's saved view, as the UI last wrote it (v1.3.3). */
+    listView: (list: ListName) => listViews.get(list) ?? null,
+    labelsOf: (kind: ItemKind, id: string) => ({ ...labelsOf(kind, id) }),
     /** Publishes a release on the fake GitHub. */
     publish: (version: string | null) => {
       latestRelease = version;

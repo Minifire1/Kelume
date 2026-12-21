@@ -154,6 +154,14 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("empty_chat_trash", Audited("conversation.delete")),
     ("export_items", Audited("data.export")),
     ("tag_items", Exempt("changes several items' tags in the database only, like set_tags")),
+    ("set_tag_color", Exempt("changes a tag's color in the database only, like a title change")),
+    ("chat_groups", Exempt("reads the database")),
+    ("create_chat_group", Exempt("adds an empty group to the database")),
+    ("rename_chat_group", Exempt("changes a group's name in the database only")),
+    ("delete_chat_group", Exempt("removes a group; its chats stay, out of any group")),
+    ("set_chat_group", Exempt("moves chats in or out of a group in the database only, like a title change")),
+    ("list_view", Exempt("reads a view setting")),
+    ("set_list_view", Exempt("view state, like the zoom: not audited")),
 ];
 
 /// The command names declared in build.rs.

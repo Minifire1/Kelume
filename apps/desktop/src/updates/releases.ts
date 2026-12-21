@@ -14,6 +14,14 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.3",
+    summary: "Colored tags, chat groups, lists that remember how you left them, and #tags as you type.",
+    notes: `- **Tag colors.** In **Settings › Tags**, give any tag one of six colors. A small mark of that color shows next to the tag in the chat list, the notes list and **Ctrl+O**, which now shows tags too.
+- **Lists remember.** The chat list keeps its sort, date and model filter, tag and color filter, and folded groups between starts. The notes list keeps its filter and folded folders.
+- **Chat groups.** Open a chat's **⋯** menu and pick a group, or **New group…** to make one. Grouped chats sit under the group's name in the chat list. Click the name to fold it. Drag a chat onto a group to move it there, or use **Group** after **Select** to move several at once. **rename** and **delete** are beside each group's name. Deleting a group keeps its chats.
+- **Quick tag.** End a message with tags, like "Plan the route #trip", and the chat gets tagged #trip. The tags are not sent. The same works at the end of a note's title (press Enter). A number on its own, like #42, stays as text, and so does anything inside a code block.`,
+  },
+  {
     version: "1.3.2",
     summary: "Work on many chats or notes at once, and a trash for chats with 30 days to change your mind.",
     notes: `- **Select.** Press **Select** above the chat list or the notes list (or Ctrl+click a row), then tick chats or notes. Shift+click ticks everything in between, **All** ticks the whole list. Then **Tag** adds or takes off a tag on all of them, **Export** saves them as Markdown files in one new folder, and **Move to trash** puts them in the trash. **Done** or Esc leaves.

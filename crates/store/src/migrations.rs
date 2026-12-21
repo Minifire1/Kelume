@@ -283,6 +283,22 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
               VALUES ('trash.expires_from_ms',
                       CAST(CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER) AS TEXT));",
     },
+    Migration {
+        version: 11,
+        name: "tag_colors_and_chat_groups",
+        // v1.3.3. A tag can have one of the six colors, shown as a small
+        // mark next to it. Chats can sit in a named group; a chat is in at
+        // most one. Deleting a group leaves its chats, out of any group.
+        // Group membership lives with the other labels in item_labels.
+        sql: "ALTER TABLE tags ADD COLUMN color TEXT
+                  CHECK (color IN ('red', 'orange', 'yellow', 'green', 'blue', 'violet'));
+          CREATE TABLE chat_groups (
+              id            TEXT PRIMARY KEY NOT NULL,
+              name          TEXT NOT NULL UNIQUE COLLATE NOCASE,
+              created_at_ms INTEGER NOT NULL
+          ) STRICT;
+          ALTER TABLE item_labels ADD COLUMN group_id TEXT REFERENCES chat_groups (id) ON DELETE SET NULL;",
+    },
 ];
 
 /// The schema version this build of Kelume writes.
@@ -550,6 +566,43 @@ mod tests {
             conn.query_row("SELECT value FROM settings WHERE key = 'ui.theme'", [], |r| r.get(0)).unwrap();
         assert_eq!(theme, "dark");
         assert!(table_exists(&conn, "messages"));
+    }
+
+    #[test]
+    fn upgrades_a_version_10_database_keeping_labels_and_adding_groups() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        for m in &MIGRATIONS[..10] {
+            tx.execute_batch(m.sql).unwrap();
+        }
+        tx.pragma_update(None, "user_version", 10).unwrap();
+        tx.execute_batch(
+            "INSERT INTO conversations (id, title) VALUES ('c1', 'Kept');
+             INSERT INTO item_labels (kind, item_id, pinned_at_ms, color) VALUES ('chat', 'c1', 5, 'blue');
+             INSERT INTO tags (id, name, created_at_ms) VALUES ('t1', 'Work', 1);
+             INSERT INTO item_tags (kind, item_id, tag_id) VALUES ('chat', 'c1', 't1');",
+        )
+        .unwrap();
+        tx.commit().unwrap();
+
+        assert_eq!(migrate(&mut conn).unwrap(), LATEST_SCHEMA_VERSION - 10);
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        let color: Option<String> = conn.query_row("SELECT color FROM tags", [], |r| r.get(0)).unwrap();
+        assert_eq!(color, None, "old tags have no color");
+        assert!(conn.execute("UPDATE tags SET color = 'pink'", []).is_err());
+        conn.execute_batch(
+            "INSERT INTO chat_groups (id, name, created_at_ms) VALUES ('g1', 'Trip', 1);
+             UPDATE item_labels SET group_id = 'g1' WHERE item_id = 'c1';",
+        )
+        .unwrap();
+        assert!(
+            conn.execute("INSERT INTO chat_groups (id, name, created_at_ms) VALUES ('g2', 'TRIP', 1)", []).is_err()
+        );
+        conn.execute("DELETE FROM chat_groups WHERE id = 'g1'", []).unwrap();
+        let (pinned, group): (Option<i64>, Option<String>) = conn
+            .query_row("SELECT pinned_at_ms, group_id FROM item_labels", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!((pinned, group), (Some(5), None), "the chat keeps its pin and leaves the deleted group");
     }
 
     #[test]

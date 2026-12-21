@@ -3,6 +3,9 @@ import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/r
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, toUiError, type Folder, type Note } from "../api/client";
+import { useLabels } from "../organize/labels";
+import { TagText } from "../organize/marks";
+import { splitQuickTags } from "../organize/quickTag";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { noteExtensions, noteMarkdown } from "./extensions";
 import { HistoryPanel } from "./HistoryPanel";
@@ -58,6 +61,9 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
   const timer = useRef<number | undefined>(undefined);
   const inFlight = useRef<Promise<void> | null>(null);
   const blocked = useRef(false);
+  const labels = useLabels();
+  // Quick tag (v1.3.3): #tags at the end of the title become the note's tags.
+  const quickTags = splitQuickTags(title).tags;
 
   const editor = useEditor({
     extensions: noteExtensions("Write here. Markdown shortcuts work: # heading, - list, > quote, ``` code."),
@@ -244,6 +250,16 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
     }
   }
 
+  /** Moves #tags at the end of the title onto the note (Enter, or leaving the title). */
+  function takeQuickTags() {
+    const { text, tags } = splitQuickTags(draft.current.title);
+    if (tags.length === 0) return;
+    setTitle(text);
+    draft.current.title = text;
+    schedule();
+    void labels.tagMany("note", [initial.id], tags, []);
+  }
+
   return (
     <div
       className="note"
@@ -267,9 +283,11 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
               draft.current.title = e.target.value;
               schedule();
             }}
+            onBlur={takeQuickTags}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
+                takeQuickTags();
                 // Focus now, not on the next frame as Tiptap's focus command
                 // does, so keys typed right after Enter land in the text.
                 const { state, view } = editor;
@@ -278,6 +296,15 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
               }
             }}
           />
+          {quickTags.length > 0 && (
+            <p className="note-quick-tags quick-tags" aria-live="polite">
+              Enter adds
+              {quickTags.map((t) => (
+                <TagText key={t.toLowerCase()} name={t} />
+              ))}
+              as {quickTags.length === 1 ? "a tag" : "tags"}
+            </p>
+          )}
           <div className="note-meta">
             <label className="note-folder">
               <span className="label">Folder</span>

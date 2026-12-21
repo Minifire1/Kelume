@@ -252,6 +252,14 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         },
       },
       {
+        id: "tag-settings",
+        label: "Rename, color or delete tags",
+        keywords: ["tags", "tag colors", "labels", "organize"],
+        run: () => {
+          select("settings", false);
+        },
+      },
+      {
         id: "switcher",
         label: "Go to a chat or note by name",
         keywords: ["open", "jump", "switch", "quick"],

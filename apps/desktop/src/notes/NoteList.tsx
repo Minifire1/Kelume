@@ -1,10 +1,11 @@
 import { useState, type DragEvent } from "react";
 
-import type { Folder, NoteSummary } from "../api/client";
+import type { Folder, ItemColor, NoteSummary } from "../api/client";
 import { shortDate } from "../chat/format";
 import { ItemMenu } from "../organize/ItemMenu";
 import { ListFilter } from "../organize/ListFilter";
-import { isFiltering, NO_FILTER, organize, useLabels, type LabelFilter } from "../organize/labels";
+import { COLORS, isFiltering, organize, useLabels, type LabelFilter } from "../organize/labels";
+import { savedChoice, savedString, savedStrings, useListMemory } from "../organize/listMemory";
 import { ColorMark, TagLine } from "../organize/marks";
 import { SelectionBar } from "../organize/SelectionBar";
 import { useSelection, type Selection } from "../organize/selection";
@@ -46,6 +47,24 @@ interface Tree {
   pick: Selection;
 }
 
+/** What the notes list remembers between starts (v1.3.3). */
+interface NoteListState {
+  tag: string | null;
+  color: ItemColor | null;
+  /** Folders folded shut, by id. */
+  closed: string[];
+}
+
+const DEFAULT_NOTE_LIST: NoteListState = { tag: null, color: null, closed: [] };
+
+function readNoteList(saved: Record<string, unknown>): NoteListState {
+  return {
+    tag: savedString(saved.tag),
+    color: savedChoice<ItemColor | "">(saved.color, [...COLORS, ""], "") || null,
+    closed: savedStrings(saved.closed),
+  };
+}
+
 /** The folder with every folder inside it, at any depth. */
 function withinFolder(folders: Folder[], id: string): Set<string> {
   const found = new Set([id]);
@@ -79,9 +98,16 @@ export function NoteList(props: Props) {
   const labels = useLabels();
   const [creating, setCreating] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  // Filters and folded folders are kept between starts (v1.3.3).
+  const [saved, remember] = useListMemory("notes", DEFAULT_NOTE_LIST, readNoteList);
+  const closed: ReadonlySet<string> = new Set(saved.closed);
   const [overTop, setOverTop] = useState(false);
-  const [filter, setFilter] = useState<LabelFilter>(NO_FILTER);
+  // A saved tag that no longer exists filters nothing.
+  const tagKnown = saved.tag !== null && labels.tags.some((t) => t.name.toLowerCase() === saved.tag?.toLowerCase());
+  const filter: LabelFilter = { tag: tagKnown ? saved.tag : null, color: saved.color };
+  const setFilter = (next: LabelFilter) => {
+    remember((s) => ({ ...s, tag: next.tag, color: next.color }));
+  };
   const filtering = isFiltering(filter);
   // Pinned notes sit at the top whatever their folder; with a filter on, the
   // folder tree gives way to a flat list of what matches.
@@ -103,11 +129,7 @@ export function NoteList(props: Props) {
     setDrag,
     closed,
     toggle: (id) => {
-      setClosed((was) => {
-        const next = new Set(was);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      });
+      remember((s) => ({ ...s, closed: s.closed.includes(id) ? s.closed.filter((c) => c !== id) : [...s.closed, id] }));
     },
     pick,
   };

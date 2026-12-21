@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { ItemKind } from "../api/client";
+import { GroupPicker } from "./GroupPicker";
 import { COLORS, colorName, useLabels } from "./labels";
+import { tagLabel } from "./marks";
 
 interface Props {
   kind: ItemKind;
@@ -106,12 +108,15 @@ export function ItemMenu({ kind, id, title, titleId }: Props) {
               no mark
             </button>
           </div>
+          {kind === "chat" && (
+            <GroupPicker ids={[id]} current={own?.group ?? ""} label="Chat group" />
+          )}
           <div className="item-menu-tags">
             {tags.length > 0 && (
               <ul className="tag-chips" aria-label="Tags">
                 {tags.map((t) => (
                   <li key={t}>
-                    <span>#{t}</span>
+                    <span>{tagLabel(t, labels.tagColor(t))}</span>
                     <button
                       type="button"
                       aria-label={`Remove tag ${t}`}

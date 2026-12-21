@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 
 import { SearchPalette } from "../notes/SearchPalette";
+import { TagText } from "../organize/marks";
+import { splitQuickTags } from "../organize/quickTag";
 
 /** A note attached to the message being written. */
 export interface NoteRef {
@@ -35,6 +37,8 @@ export function Composer({ busy, blockedReason, onSend, onStop, incoming = null,
   const attachButton = useRef<HTMLButtonElement>(null);
   const canSend = !busy && !sending && blockedReason === null && text.trim().length > 0;
   const full = notes.length >= MAX_ATTACHED_NOTES;
+  // #tags at the end become the chat's tags when it is sent (v1.3.3).
+  const quickTags = splitQuickTags(text).tags;
 
   const incomingSeq = incoming?.seq;
   useEffect(() => {
@@ -126,7 +130,18 @@ export function Composer({ busy, blockedReason, onSend, onStop, incoming = null,
       </div>
       <div className="composer-bar">
         <span className="composer-hint mono">
-          {blockedReason ??
+          {blockedReason === null && !busy && quickTags.length > 0 ? (
+            <span className="quick-tags" aria-live="polite">
+              Tags this chat
+              {quickTags.map((t) => (
+                <TagText key={t.toLowerCase()} name={t} />
+              ))}
+              · not sent
+            </span>
+          ) : null}
+          {blockedReason === null && !busy && quickTags.length > 0
+            ? null
+            : blockedReason ??
             (busy
               ? "Esc stops the reply"
               : searchChats

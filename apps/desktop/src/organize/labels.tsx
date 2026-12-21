@@ -4,6 +4,7 @@ import {
   AUDIT_CHANGED,
   api,
   toUiError,
+  type ChatGroup,
   type ItemColor,
   type ItemKind,
   type ItemLabels,
@@ -25,6 +26,10 @@ interface LabelsValue {
   get: (kind: ItemKind, id: string) => ItemLabels | null;
   /** Every tag that is on at least one chat or note. */
   tags: TagInfo[];
+  /** A tag's own color (v1.3.3), by name in any case. */
+  tagColor: (name: string) => ItemColor | null;
+  /** Named chat groups, by name (v1.3.3). */
+  groups: ChatGroup[];
   error: UiError | null;
   pin: (kind: ItemKind, id: string, pinned: boolean) => Promise<boolean>;
   setColor: (kind: ItemKind, id: string, color: ItemColor | null) => Promise<boolean>;
@@ -33,12 +38,21 @@ interface LabelsValue {
   tagMany: (kind: ItemKind, ids: string[], add: string[], remove: string[]) => Promise<boolean>;
   renameTag: (tagId: string, name: string) => Promise<boolean>;
   deleteTag: (tagId: string) => Promise<boolean>;
+  setTagColor: (tagId: string, color: ItemColor | null) => Promise<boolean>;
+  /** Makes a group and resolves with it, or null if it was refused. */
+  createGroup: (name: string) => Promise<ChatGroup | null>;
+  renameGroup: (groupId: string, name: string) => Promise<boolean>;
+  deleteGroup: (groupId: string) => Promise<boolean>;
+  /** Puts chats in a group, or out of their group with null. */
+  moveToGroup: (ids: string[], groupId: string | null) => Promise<boolean>;
   refresh: () => void;
 }
 
 const none: LabelsValue = {
   get: () => null,
   tags: [],
+  tagColor: () => null,
+  groups: [],
   error: null,
   pin: () => Promise.resolve(false),
   setColor: () => Promise.resolve(false),
@@ -46,6 +60,11 @@ const none: LabelsValue = {
   tagMany: () => Promise.resolve(false),
   renameTag: () => Promise.resolve(false),
   deleteTag: () => Promise.resolve(false),
+  setTagColor: () => Promise.resolve(false),
+  createGroup: () => Promise.resolve(null),
+  renameGroup: () => Promise.resolve(false),
+  deleteGroup: () => Promise.resolve(false),
+  moveToGroup: () => Promise.resolve(false),
   refresh: () => undefined,
 };
 
@@ -63,16 +82,18 @@ export function useLabels(): LabelsValue {
 export function LabelsProvider({ children }: { children: ReactNode }) {
   const [byItem, setByItem] = useState<ReadonlyMap<string, ItemLabels>>(new Map());
   const [tags, setTags] = useState<TagInfo[]>([]);
+  const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [error, setError] = useState<UiError | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const alive = useRef(true);
 
   const load = useCallback(async () => {
     try {
-      const [all, list] = await Promise.all([api.labels(), api.tags()]);
+      const [all, list, grouped] = await Promise.all([api.labels(), api.tags(), api.chatGroups()]);
       if (!alive.current) return;
       setByItem(new Map(all.map((l) => [keyOf(l.kind, l.id), l])));
       setTags(list);
+      setGroups(grouped);
     } catch {
       // Labels are optional: lists still work without them.
     }
@@ -103,15 +124,17 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
         setByItem((current) => {
           const map = new Map(current);
           for (const next of changed) {
-            const empty = next.pinnedAt === null && next.color === null && next.tags.length === 0;
+            const empty = next.pinnedAt === null && next.color === null && next.tags.length === 0 && next.group === null;
             if (empty) map.delete(keyOf(next.kind, next.id));
             else map.set(keyOf(next.kind, next.id), next);
           }
           return map;
         });
-        // Tag counts and the list of tags may have changed.
-        void api.tags().then((list) => {
-          if (alive.current) setTags(list);
+        // Tag and group counts may have changed.
+        void Promise.all([api.tags(), api.chatGroups()]).then(([list, grouped]) => {
+          if (!alive.current) return;
+          setTags(list);
+          setGroups(grouped);
         });
         return true;
       } catch (e) {
@@ -137,10 +160,32 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
     [load],
   );
 
+  const groupChange = useCallback(
+    async <T,>(run: () => Promise<T>, after: (result: T) => void): Promise<T | null> => {
+      setError(null);
+      try {
+        const result = await run();
+        after(result);
+        return result;
+      } catch (e) {
+        setError(toUiError(e));
+        return null;
+      }
+    },
+    [],
+  );
+
+  const colorOfTag = useMemo(() => {
+    const map = new Map(tags.flatMap((t) => (t.color ? [[t.name.toLowerCase(), t.color] as const] : [])));
+    return (name: string) => map.get(name.toLowerCase()) ?? null;
+  }, [tags]);
+
   const value = useMemo<LabelsValue>(
     () => ({
       get: (kind, id) => byItem.get(keyOf(kind, id)) ?? null,
       tags,
+      tagColor: colorOfTag,
+      groups,
       error,
       pin: (kind, id, pinned) => apply(() => api.setPinned(kind, id, pinned)),
       setColor: (kind, id, color) => apply(() => api.setColor(kind, id, color)),
@@ -148,9 +193,29 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
       tagMany: (kind, ids, add, remove) => apply(() => api.tagItems(kind, ids, add, remove)),
       renameTag: (tagId, name) => tagChange(() => api.renameTag(tagId, name)),
       deleteTag: (tagId) => tagChange(() => api.deleteTag(tagId)),
+      setTagColor: async (tagId, color) =>
+        (await groupChange(() => api.setTagColor(tagId, color), setTags)) !== null,
+      createGroup: (name) =>
+        groupChange(
+          () => api.createChatGroup(name),
+          (created) => {
+            setGroups((current) =>
+              [...current, created].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+            );
+          },
+        ),
+      renameGroup: async (groupId, name) =>
+        (await groupChange(() => api.renameChatGroup(groupId, name), setGroups)) !== null,
+      deleteGroup: async (groupId) => {
+        const done = (await groupChange(() => api.deleteChatGroup(groupId), setGroups)) !== null;
+        // Its chats left the group: reload their labels.
+        if (done) await load();
+        return done;
+      },
+      moveToGroup: (ids, groupId) => apply(() => api.setChatGroup(ids, groupId)),
       refresh: () => void load(),
     }),
-    [byItem, tags, error, apply, tagChange, load],
+    [byItem, tags, colorOfTag, groups, error, apply, tagChange, groupChange, load],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
