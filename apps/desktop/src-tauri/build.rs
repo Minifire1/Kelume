@@ -82,6 +82,14 @@ const COMMANDS: &[&str] = &[
     "tags",
     "rename_tag",
     "delete_tag",
+    "trashed_conversations",
+    "trash_retention",
+    "trash_items",
+    "restore_items",
+    "delete_items",
+    "empty_chat_trash",
+    "export_items",
+    "tag_items",
 ];
 
 fn main() {

@@ -130,6 +130,8 @@ impl From<ChatError> for ApiError {
             | ChatError::NothingToRetry
             | ChatError::NothingToContinue
             | ChatError::NotEditable
+            | ChatError::InTrash
+            | ChatError::NotInTrash
             | ChatError::ApprovalOutdated
             | ChatError::TooManyAttachments
             | ChatError::AttachmentsTooLong { .. }

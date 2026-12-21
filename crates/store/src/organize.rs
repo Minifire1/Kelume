@@ -60,14 +60,15 @@ pub struct TagRow {
 
 /// Leaves out conversations and notes that no longer exist, and trashed
 /// notes, so counts match what the lists show.
-const LIVE_ITEM: &str = "((it.kind = 'chat' AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = it.item_id))
+const LIVE_ITEM: &str =
+    "((it.kind = 'chat' AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = it.item_id AND c.trashed_at_ms IS NULL))
      OR (it.kind = 'note' AND EXISTS (SELECT 1 FROM notes n WHERE n.id = it.item_id AND n.trashed_at_ms IS NULL)))";
 
 impl Store {
     /// Whether the item exists (a note in the trash counts as not there).
     pub fn item_exists(&self, kind: ItemKind, id: &str) -> Result<bool> {
         let sql = match kind {
-            ItemKind::Chat => "SELECT 1 FROM conversations WHERE id = ?1",
+            ItemKind::Chat => "SELECT 1 FROM conversations WHERE id = ?1 AND trashed_at_ms IS NULL",
             ItemKind::Note => "SELECT 1 FROM notes WHERE id = ?1 AND trashed_at_ms IS NULL",
         };
         Ok(self.conn().query_row(sql, [id], |_| Ok(())).optional()?.is_some())

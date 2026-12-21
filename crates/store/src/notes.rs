@@ -311,6 +311,14 @@ impl Store {
         Ok(self.conn().execute("UPDATE notes SET folder_id = ?2 WHERE id = ?1", params![id, folder_id])? > 0)
     }
 
+    /// Ids of notes moved to the trash before `cutoff_ms`.
+    pub fn notes_trashed_before(&self, cutoff_ms: i64) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT id FROM notes WHERE trashed_at_ms < ?1 ORDER BY trashed_at_ms")?;
+        let rows = stmt.query_map([cutoff_ms], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Moves a note into the trash (`Some(time)`) or back out (`None`).
     /// Returns false if the note does not exist.
     pub fn set_note_trashed(&self, id: &str, trashed_at_ms: Option<i64>) -> Result<bool> {

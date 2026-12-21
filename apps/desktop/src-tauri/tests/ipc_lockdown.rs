@@ -91,6 +91,33 @@ fn the_main_window_can_use_the_command_api() {
     assert!(bad.is_string() || bad.is_object(), "an unknown color does not reach the database: {bad}");
     let all = invoke(&main, APP_ORIGIN, "labels", json!({})).expect("labels is allowed");
     assert_eq!(all.as_array().map(Vec::len), Some(1));
+
+    // v1.3.2: many items at once, and the chat trash.
+    let ids = json!([note["id"]]);
+    let tagged = invoke(
+        &main,
+        APP_ORIGIN,
+        "tag_items",
+        json!({ "kind": "note", "ids": ids, "add": ["Plans"], "remove": ["Work"] }),
+    )
+    .expect("tag_items is allowed");
+    assert_eq!(tagged[0]["tags"], json!(["Plans"]));
+    let moved = invoke(&main, APP_ORIGIN, "trash_items", json!({ "kind": "note", "ids": ids }))
+        .expect("trash_items is allowed");
+    assert_eq!(moved, 1);
+    let back = invoke(&main, APP_ORIGIN, "restore_items", json!({ "kind": "note", "ids": ids }))
+        .expect("restore_items is allowed");
+    assert_eq!(back, 1);
+    let refused = invoke(&main, APP_ORIGIN, "delete_items", json!({ "kind": "note", "ids": ids })).unwrap_err();
+    assert_eq!(refused["code"], "invalid_input", "only from the trash");
+    let trash =
+        invoke(&main, APP_ORIGIN, "trashed_conversations", json!({})).expect("trashed_conversations is allowed");
+    assert_eq!(trash, json!([]));
+    assert_eq!(invoke(&main, APP_ORIGIN, "empty_chat_trash", json!({})).expect("empty_chat_trash is allowed"), 0);
+    let retention = invoke(&main, APP_ORIGIN, "trash_retention", json!({})).expect("trash_retention is allowed");
+    assert_eq!(retention["days"], 30);
+    let asked = invoke(&main, APP_ORIGIN, "export_items", json!({ "kind": "note", "ids": ids })).unwrap_err();
+    assert_eq!(asked["code"], "approval_required", "exporting asks first");
 }
 
 #[test]

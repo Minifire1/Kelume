@@ -102,6 +102,10 @@ pub enum ChatError {
     NothingToContinue,
     #[error("Only your own messages in this conversation can be edited and sent again.")]
     NotEditable,
+    #[error("This conversation is in the trash. Restore it first.")]
+    InTrash,
+    #[error("Only a conversation in the trash can be deleted for good. Move it to the trash first.")]
+    NotInTrash,
     /// The caller's permit does not cover this action. A bug in the caller,
     /// never something the user can cause.
     #[error("This action was not authorized.")]
@@ -216,6 +220,7 @@ impl Chat {
         if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
             return Err(ChatError::InvalidTitle);
         }
+        self.live(conversation_id)?;
         if !self.store.rename_conversation(conversation_id, title)? {
             return Err(ChatError::NotFound);
         }
@@ -352,16 +357,72 @@ impl Chat {
         if model.is_empty() {
             return Err(ChatError::NoModel);
         }
+        self.live(conversation_id)?;
         if !self.store.set_conversation_model(conversation_id, provider, model)? {
             return Err(ChatError::NotFound);
         }
         self.existing(conversation_id)
     }
 
-    /// Deletes the conversation and its messages. A reply in progress is
-    /// stopped first. Needs a `conversation.delete` permit for it.
+    /// Conversations in the trash, most recently trashed first.
+    pub fn trash(&self) -> Result<Vec<ConversationRow>, ChatError> {
+        Ok(self.store.trashed_conversations()?)
+    }
+
+    /// Moves a conversation to the trash, where it can be restored from. A
+    /// reply in progress is stopped first. Needs a `conversation.trash`
+    /// permit for it.
+    pub fn move_to_trash(&self, permit: &Permit, conversation_id: &str) -> Result<ConversationRow, ChatError> {
+        require(permit, Action::ConversationTrash, conversation_id)?;
+        if self.existing(conversation_id)?.trashed_at_ms.is_none() {
+            self.stop(conversation_id);
+            self.store.set_conversation_trashed(conversation_id, Some(now_ms()))?;
+            tracing::info!(conversation = conversation_id, "conversation moved to the trash");
+        }
+        self.existing(conversation_id)
+    }
+
+    /// Takes a conversation out of the trash. Needs a `conversation.trash`
+    /// permit for it.
+    pub fn restore_from_trash(&self, permit: &Permit, conversation_id: &str) -> Result<ConversationRow, ChatError> {
+        require(permit, Action::ConversationTrash, conversation_id)?;
+        if self.existing(conversation_id)?.trashed_at_ms.is_some() {
+            self.store.set_conversation_trashed(conversation_id, None)?;
+            tracing::info!(conversation = conversation_id, "conversation restored from the trash");
+        }
+        self.existing(conversation_id)
+    }
+
+    /// Deletes a conversation in the trash and its messages for good.
+    /// Needs a `conversation.delete` permit for it.
     pub fn delete(&self, permit: &Permit, conversation_id: &str) -> Result<(), ChatError> {
         require(permit, Action::ConversationDelete, conversation_id)?;
+        self.delete_unchecked(conversation_id)
+    }
+
+    /// Deletes several conversations in the trash for good under one
+    /// permit, whose resource names the batch (such as `selection` or
+    /// `trash`). Every id must be in the trash, or nothing is deleted.
+    pub fn delete_batch(&self, permit: &Permit, batch: &str, ids: &[String]) -> Result<u32, ChatError> {
+        let allowed = [Action::ConversationDelete, Action::TrashExpire];
+        if !allowed.iter().any(|a| permit.covers(*a, batch)) {
+            return Err(ChatError::NotAuthorized);
+        }
+        for id in ids {
+            if self.existing(id)?.trashed_at_ms.is_none() {
+                return Err(ChatError::NotInTrash);
+            }
+        }
+        for id in ids {
+            self.delete_unchecked(id)?;
+        }
+        Ok(u32::try_from(ids.len()).unwrap_or(u32::MAX))
+    }
+
+    fn delete_unchecked(&self, conversation_id: &str) -> Result<(), ChatError> {
+        if self.existing(conversation_id)?.trashed_at_ms.is_none() {
+            return Err(ChatError::NotInTrash);
+        }
         self.stop(conversation_id);
         if !self.store.delete_conversation(conversation_id)? {
             return Err(ChatError::NotFound);
@@ -440,7 +501,7 @@ impl Chat {
 
         let conversation = match conversation_id {
             Some(id) => {
-                let existing = self.existing(id)?;
+                let existing = self.live(id)?;
                 if existing.model.as_deref() != Some(model) || existing.provider != route.provider {
                     self.store.set_conversation_model(id, &route.provider, model)?;
                 }
@@ -471,7 +532,7 @@ impl Chat {
         conversation_id: &str,
         sink: &mut (dyn FnMut(Update) + Send),
     ) -> Result<MessageRow, ChatError> {
-        let conversation = self.existing(conversation_id)?;
+        let conversation = self.live(conversation_id)?;
         let model = conversation.model.clone().ok_or(ChatError::NoModel)?;
         let route = Route {
             provider: OLLAMA_PROVIDER.into(),
@@ -496,7 +557,7 @@ impl Chat {
         sink: &mut (dyn FnMut(Update) + Send),
     ) -> Result<MessageRow, ChatError> {
         require(permit, Action::ProviderSend, &route.provider)?;
-        self.existing(conversation_id)?;
+        self.live(conversation_id)?;
         let request = match &backend {
             Backend::Local(_) => None,
             Backend::Cloud(call) => {
@@ -527,7 +588,7 @@ impl Chat {
         sink: &mut (dyn FnMut(Update) + Send),
     ) -> Result<MessageRow, ChatError> {
         require(permit, Action::ProviderSend, &route.provider)?;
-        self.existing(conversation_id)?;
+        self.live(conversation_id)?;
         let original = self.editable(conversation_id, message_id)?;
         check_outgoing(&Outgoing { text, attachments: original.attachments.clone() })?;
         let request = match &backend {
@@ -565,7 +626,7 @@ impl Chat {
         sink: &mut (dyn FnMut(Update) + Send),
     ) -> Result<MessageRow, ChatError> {
         require(permit, Action::ProviderSend, &route.provider)?;
-        self.existing(conversation_id)?;
+        self.live(conversation_id)?;
         let request = match &backend {
             Backend::Local(_) => None,
             Backend::Cloud(call) => {
@@ -596,7 +657,7 @@ impl Chat {
         check_outgoing(&message)?;
         let mut turns = match conversation_id {
             Some(id) => {
-                self.existing(id)?;
+                self.live(id)?;
                 planned_turns(&self.store.messages(id)?, exclude)
             }
             None => Vec::new(),
@@ -622,7 +683,7 @@ impl Chat {
         text: &str,
         exclude: &[String],
     ) -> Result<CloudPlan, ChatError> {
-        self.existing(conversation_id)?;
+        self.live(conversation_id)?;
         let original = self.editable(conversation_id, message_id)?;
         check_outgoing(&Outgoing { text, attachments: original.attachments.clone() })?;
         let before: Vec<MessageRow> =
@@ -647,7 +708,7 @@ impl Chat {
         model: &str,
         exclude: &[String],
     ) -> Result<CloudPlan, ChatError> {
-        self.existing(conversation_id)?;
+        self.live(conversation_id)?;
         self.continuable_reply(conversation_id)?;
         let mut turns = planned_turns(&self.store.messages(conversation_id)?, exclude);
         turns.push(continue_turn());
@@ -668,7 +729,7 @@ impl Chat {
     /// The cloud request that writing the last reply again would make,
     /// without saving or sending anything.
     pub fn plan_retry(&self, conversation_id: &str, model: &str, exclude: &[String]) -> Result<CloudPlan, ChatError> {
-        self.existing(conversation_id)?;
+        self.live(conversation_id)?;
         let replaced = self.replaceable_reply(conversation_id)?;
         let messages: Vec<MessageRow> =
             self.store.messages(conversation_id)?.into_iter().filter(|m| m.id != replaced.id).collect();
@@ -814,6 +875,13 @@ impl Chat {
 
     fn existing(&self, id: &str) -> Result<ConversationRow, ChatError> {
         self.store.conversation(id)?.ok_or(ChatError::NotFound)
+    }
+
+    /// The conversation, if it exists and is not in the trash: only those
+    /// take new messages, replies and changes.
+    fn live(&self, id: &str) -> Result<ConversationRow, ChatError> {
+        let conversation = self.existing(id)?;
+        if conversation.trashed_at_ms.is_some() { Err(ChatError::InTrash) } else { Ok(conversation) }
     }
 
     fn start_running(&self, conversation_id: &str) -> Result<Running<'_>, ChatError> {

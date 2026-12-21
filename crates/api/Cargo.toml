@@ -27,6 +27,7 @@ zip.workspace = true
 kelume-store = { workspace = true, features = ["test-support"] }
 kelume-ai = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+rusqlite.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }
 
 [lints]

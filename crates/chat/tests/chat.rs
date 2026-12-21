@@ -293,7 +293,15 @@ async fn rename_search_and_delete() {
     let wrong = authorize(Action::ConversationDelete, "another");
     assert!(matches!(f.chat.delete(&wrong, &id), Err(ChatError::NotAuthorized)));
     assert!(matches!(f.chat.delete(&permit(), &id), Err(ChatError::NotAuthorized)));
-    f.chat.delete(&authorize(Action::ConversationDelete, &id), &id).unwrap();
+    let delete = authorize(Action::ConversationDelete, &id);
+    assert!(matches!(f.chat.delete(&delete, &id), Err(ChatError::NotInTrash)), "the trash comes first");
+    assert!(matches!(f.chat.move_to_trash(&permit(), &id), Err(ChatError::NotAuthorized)));
+    f.chat.move_to_trash(&authorize(Action::ConversationTrash, &id), &id).unwrap();
+    assert_eq!(f.chat.conversations("").unwrap().len(), 1, "out of the list");
+    assert!(matches!(f.chat.rename(&id, "x"), Err(ChatError::InTrash)));
+    let more = f.chat.send(&f.ollama(), &permit(), Some(&id), "qwen3:8b", "More", &mut sink).await;
+    assert!(matches!(more, Err(ChatError::InTrash)));
+    f.chat.delete(&delete, &id).unwrap();
     assert!(matches!(f.chat.messages(&id), Err(ChatError::NotFound)));
     assert_eq!(f.chat.conversations("").unwrap().len(), 1);
 }

@@ -85,6 +85,14 @@
     "allow-set-tags",
     "allow-tags",
     "allow-rename-tag",
-    "allow-delete-tag"
+    "allow-delete-tag",
+    "allow-trashed-conversations",
+    "allow-trash-retention",
+    "allow-trash-items",
+    "allow-restore-items",
+    "allow-delete-items",
+    "allow-empty-chat-trash",
+    "allow-export-items",
+    "allow-tag-items"
   ]
 }

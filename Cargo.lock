@@ -1854,6 +1854,7 @@ dependencies = [
  "kelume-knowledge",
  "kelume-security",
  "kelume-store",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
