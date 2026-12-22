@@ -57,7 +57,8 @@ export function useZoomKeys(zoom: number | undefined, onZoom: (next: number) => 
 
   const ready = zoom !== undefined;
 
-  useEffect(() => {
+  // Listening from the moment the screen shows, so no early press is lost.
+  useLayoutEffect(() => {
     if (!enabled || !ready) return;
     const go = (next: number) => {
       if (next === current.current) return;

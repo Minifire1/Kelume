@@ -118,7 +118,10 @@ describe("notes in chat", () => {
   it("shows attached notes on the cloud consent screen", async () => {
     const core = fakeCore({ cloud: { keySaved: true, capCents: 500 }, notes: [note({ title: "Budget", body: "Rent 900" })] });
     const user = await openApp();
-    await user.selectOptions(await screen.findByRole("combobox"), "cloud claude-sonnet-5-5");
+    await waitFor(() => {
+      expect(screen.getByRole("option", { name: "Claude Sonnet 5.5" })).toBeEnabled();
+    });
+    await user.selectOptions(screen.getByRole("combobox"), "cloud claude-sonnet-5-5");
     await user.click(screen.getByRole("button", { name: "Attach note" }));
     await user.click(await screen.findByRole("option", { name: /Budget/ }));
     await user.type(screen.getByRole("textbox", { name: "Message" }), "Check{Enter}");
