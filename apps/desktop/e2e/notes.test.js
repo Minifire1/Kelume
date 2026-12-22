@@ -139,7 +139,7 @@ describe("M4 notes and search", () => {
       await page.getByRole("listbox", { name: "Link to a note" }).getByRole("option", { name: "Garden" }).waitFor();
       await page.keyboard.press("Enter");
       await page.keyboard.type(" today");
-      await page.locator(".wikilink", { hasText: "[[Garden]]" }).click({ modifiers: ["Control"] });
+      await page.locator(".wikilink", { hasText: "Garden" }).click({ modifiers: ["Control"] });
       await page.getByRole("button", { name: "Links 1" }).click();
       const panel = page.getByRole("complementary", { name: "Note links" });
       await panel.getByText("weeded the Garden today").waitFor();

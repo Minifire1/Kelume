@@ -4669,6 +4669,11 @@ button {
   text-underline-offset: 3px;
 }
 
+/* The brackets (and the title behind other words) of a finished link. */
+.wikilink-mark {
+  display: none;
+}
+
 .wikilink-new {
   color: var(--ink-muted);
   text-decoration-style: dashed;

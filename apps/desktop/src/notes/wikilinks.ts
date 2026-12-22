@@ -9,6 +9,9 @@ export interface WikiLink {
   to: number;
   /** The note it names (with `#Heading`, if written). */
   target: string;
+  /** What a reader sees: the text after `|`, or else the target. */
+  shownFrom: number;
+  shownTo: number;
 }
 
 /** Every link in one line or block of plain text. */
@@ -23,7 +26,12 @@ export function findLinks(text: string): WikiLink[] {
       continue;
     }
     const target = (content.split("|")[0] ?? "").trim();
-    if (target) links.push({ from: m.index, to: m.index + m[0].length, target });
+    if (!target) continue;
+    const alias = content.includes("|") ? content.slice(content.indexOf("|") + 1) : "";
+    const shown = alias.trim() || target;
+    const start = m.index + 2 + (alias.trim() ? content.length - alias.length : 0);
+    const shownFrom = text.indexOf(shown, start);
+    links.push({ from: m.index, to: m.index + m[0].length, target, shownFrom, shownTo: shownFrom + shown.length });
   }
   return links;
 }

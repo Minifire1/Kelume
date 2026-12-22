@@ -737,7 +737,8 @@ API 25, no schema change.
   version and a `note.write` row, but keeps its time of last change. `rename_items` does the same
   for all its notes in one pass. The renamed note is open in an editor, so `ownLinks` tells the
   editor to change that note's links to itself.
-- **Editor.** Links stay plain text with a decoration (`notes/linkExtension.ts`), so nothing is lost
+- **Editor.** Links stay plain text with a decoration (`notes/linkExtension.ts`) that hides the
+  brackets and keeps the cursor out of a finished link, so nothing is lost
   on the way to Markdown and back. Tiptap escapes brackets; `noteMarkdown` takes the backslashes of a
   link out again. `notes/wikilinks.ts` follows the same reading rules as the core.
 - **Word count.** UI only, from the Markdown, without marks, link addresses and list numbers.

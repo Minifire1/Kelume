@@ -104,9 +104,10 @@ Each note shows its **word count** and reading time (at 230 words a minute) unde
 ## Links between notes
 
 Type `[[` in a note (or press **[[** in the toolbar) and pick another note from the list. The link
-is ordinary text you can edit: `[[Title]]`, or `[[Title|other words]]` to say it your own way.
+shows as highlighted words without the brackets, and Backspace right after it removes it. Write
+`[[Title|other words]]` to say it your own way.
 **Ctrl+click** a link to open the note. A dashed link names a note that does not exist yet;
-Ctrl+click creates it. The Markdown view takes links too, without the list or the clicks.
+Ctrl+click creates it. The Markdown view shows links with their brackets and takes them too, without the list or the clicks.
 
 **Links** in a note's header opens a panel with the notes that link to it, each with the text around
 the link, and the notes it links to. The number on the button is how many notes link here.

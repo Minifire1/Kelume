@@ -15,6 +15,8 @@ describe("wikilinks", () => {
       "Plan [draft]",
       "Odd",
     ]);
+    const text = "[[Trip]] [[Trip| the trip ]] [[a|a]]";
+    expect(findLinks(text).map((l) => text.slice(l.shownFrom, l.shownTo))).toEqual(["Trip", "the trip", "a"]);
     expect(targets("[[]] [[ ]] [Trip] [[a [[b]]")).toEqual(["b"]);
   });
 

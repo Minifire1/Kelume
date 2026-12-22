@@ -59,7 +59,7 @@ describe("v1.4.0 links between notes", () => {
     await waitFor(() => {
       expect(core.notes().find((n) => n.id === "n3")?.body).toBe("Planned the [[Trip 2027]] today");
     });
-    expect(await screen.findByText("[[Trip 2027]]")).toBeInTheDocument();
+    expect(await screen.findByText("Trip 2027", { selector: ".wikilink" })).toBeInTheDocument();
     const title = screen.getByRole("textbox", { name: "Note title" });
     await user.type(title, " mine{Enter}");
     await waitFor(() => {
