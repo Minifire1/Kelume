@@ -52,6 +52,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       { keys: ["Ctrl+N"], does: "New note" },
       { keys: ["Ctrl+S"], does: "Save now" },
+      { keys: ["[["], does: "Link to another note" },
+      { keys: ["Ctrl+click"], does: "Open a link, or create the note it names" },
     ],
   },
 ];

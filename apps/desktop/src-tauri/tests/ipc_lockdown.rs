@@ -188,6 +188,13 @@ fn the_main_window_can_use_the_command_api() {
     let missing = json!({ "ids": ["missing"], "folderId": null });
     let refused = invoke(&main, APP_ORIGIN, "set_chat_folder", missing).expect_err("there is no such chat");
     assert_eq!(refused["code"], "not_found", "set_chat_folder is allowed and reaches the core");
+
+    // v1.4.0: links between notes.
+    let links = invoke(&main, APP_ORIGIN, "note_links", json!({ "noteId": made[0] })).expect("note_links is allowed");
+    assert_eq!(links["linkedFrom"], json!([]));
+    let relinked = invoke(&main, APP_ORIGIN, "relink_note", json!({ "noteId": made[0], "oldTitle": "Twin" }))
+        .expect("relink_note is allowed");
+    assert_eq!(relinked, json!({ "notes": 0, "leftBehind": false, "ownLinks": false }));
 }
 
 #[test]
