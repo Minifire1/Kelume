@@ -44,6 +44,8 @@ pub struct LabelRow {
     pub group_id: Option<String>,
     /// When it was archived (v1.3.4).
     pub archived_at_ms: Option<i64>,
+    /// The note folder it sits in (chats only, v1.3.5).
+    pub folder_id: Option<String>,
 }
 
 impl LabelRow {
@@ -53,12 +55,14 @@ impl LabelRow {
             && self.tags.is_empty()
             && self.group_id.is_none()
             && self.archived_at_ms.is_none()
+            && self.folder_id.is_none()
     }
 }
 
 /// Removes label rows that no longer hold anything.
-const DROP_EMPTY_LABELS: &str = "DELETE FROM item_labels
-     WHERE pinned_at_ms IS NULL AND color IS NULL AND group_id IS NULL AND archived_at_ms IS NULL";
+pub(crate) const DROP_EMPTY_LABELS: &str = "DELETE FROM item_labels
+     WHERE pinned_at_ms IS NULL AND color IS NULL AND group_id IS NULL AND archived_at_ms IS NULL
+         AND folder_id IS NULL";
 
 /// A named group of chats (v1.3.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,8 +118,9 @@ impl Store {
     pub fn labels(&self) -> Result<BTreeMap<(ItemKind, String), LabelRow>> {
         let conn = self.conn();
         let mut out: BTreeMap<(ItemKind, String), LabelRow> = BTreeMap::new();
-        let mut stmt =
-            conn.prepare("SELECT kind, item_id, pinned_at_ms, color, group_id, archived_at_ms FROM item_labels")?;
+        let mut stmt = conn.prepare(
+            "SELECT kind, item_id, pinned_at_ms, color, group_id, archived_at_ms, folder_id FROM item_labels",
+        )?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -124,16 +129,18 @@ impl Store {
                 r.get(3)?,
                 r.get(4)?,
                 r.get::<_, Option<i64>>(5)?,
+                r.get(6)?,
             ))
         })?;
         for row in rows {
-            let (kind, id, pinned_at_ms, color, group_id, archived_at_ms) = row?;
+            let (kind, id, pinned_at_ms, color, group_id, archived_at_ms, folder_id) = row?;
             let Some(kind) = ItemKind::parse(&kind) else { continue };
             let label = out.entry((kind, id)).or_default();
             label.pinned_at_ms = pinned_at_ms;
             label.color = color;
             label.group_id = group_id;
             label.archived_at_ms = archived_at_ms;
+            label.folder_id = folder_id;
         }
         let mut stmt = conn.prepare(
             "SELECT it.kind, it.item_id, t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
@@ -151,20 +158,30 @@ impl Store {
     /// One item's labels (empty if it has none).
     pub fn label(&self, kind: ItemKind, id: &str) -> Result<LabelRow> {
         let conn = self.conn();
-        let (pinned_at_ms, color, group_id, archived_at_ms) = conn
+        let mut label = conn
             .query_row(
-                "SELECT pinned_at_ms, color, group_id, archived_at_ms FROM item_labels WHERE kind = ?1 AND item_id = ?2",
+                "SELECT pinned_at_ms, color, group_id, archived_at_ms, folder_id FROM item_labels
+                 WHERE kind = ?1 AND item_id = ?2",
                 params![kind.as_str(), id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| {
+                    Ok(LabelRow {
+                        pinned_at_ms: r.get(0)?,
+                        color: r.get(1)?,
+                        tags: Vec::new(),
+                        group_id: r.get(2)?,
+                        archived_at_ms: r.get(3)?,
+                        folder_id: r.get(4)?,
+                    })
+                },
             )
             .optional()?
-            .unwrap_or((None, None, None, None));
+            .unwrap_or_default();
         let mut stmt = conn.prepare(
             "SELECT t.name FROM item_tags it JOIN tags t ON t.id = it.tag_id
              WHERE it.kind = ?1 AND it.item_id = ?2 ORDER BY t.name COLLATE NOCASE",
         )?;
-        let tags = stmt.query_map(params![kind.as_str(), id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(LabelRow { pinned_at_ms, color, tags, group_id, archived_at_ms })
+        label.tags = stmt.query_map(params![kind.as_str(), id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(label)
     }
 
     /// Pins the item at `pinned_at_ms`, or unpins it with `None`.
@@ -402,13 +419,25 @@ impl Store {
     /// Puts the chats in a group, or takes them out of any with `None`,
     /// in one transaction.
     pub fn set_chat_group(&self, ids: &[String], group_id: Option<&str>) -> Result<()> {
+        self.set_chats_place(ids, "group_id", group_id)
+    }
+
+    /// Puts the chats in a note folder (v1.3.5), or takes them out of any
+    /// with `None`, in one transaction.
+    pub fn set_chat_folder(&self, ids: &[String], folder_id: Option<&str>) -> Result<()> {
+        self.set_chats_place(ids, "folder_id", folder_id)
+    }
+
+    fn set_chats_place(&self, ids: &[String], column: &'static str, place: Option<&str>) -> Result<()> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         for id in ids {
             tx.execute(
-                "INSERT INTO item_labels (kind, item_id, group_id) VALUES ('chat', ?1, ?2)
-                 ON CONFLICT (kind, item_id) DO UPDATE SET group_id = excluded.group_id",
-                params![id, group_id],
+                &format!(
+                    "INSERT INTO item_labels (kind, item_id, {column}) VALUES ('chat', ?1, ?2)
+                     ON CONFLICT (kind, item_id) DO UPDATE SET {column} = excluded.{column}"
+                ),
+                params![id, place],
             )?;
         }
         tx.execute(DROP_EMPTY_LABELS, [])?;
@@ -450,13 +479,7 @@ mod tests {
         store.set_color(ItemKind::Chat, "c1", Some("green")).unwrap();
         assert_eq!(
             store.label(ItemKind::Chat, "c1").unwrap(),
-            LabelRow {
-                pinned_at_ms: Some(10),
-                color: Some("green".into()),
-                tags: vec![],
-                group_id: None,
-                archived_at_ms: None
-            }
+            LabelRow { pinned_at_ms: Some(10), color: Some("green".into()), tags: vec![], ..LabelRow::default() }
         );
         assert!(store.set_color(ItemKind::Chat, "c1", Some("pink")).is_err());
         store.set_pinned(ItemKind::Chat, "c1", None).unwrap();
@@ -541,6 +564,23 @@ mod tests {
         assert_eq!(store.label(ItemKind::Chat, "c2").unwrap().pinned_at_ms, Some(4), "c2 keeps its pin");
         assert_eq!(store.labels().unwrap().len(), 1);
         assert!(!store.delete_chat_group("g1").unwrap());
+    }
+
+    #[test]
+    fn chats_go_in_and_out_of_note_folders() {
+        let store = store_with_items();
+        store.create_folder("f1", None, "Trip", 1).unwrap();
+        store.set_chat_folder(&["c1".into(), "c2".into()], Some("f1")).unwrap();
+        store.set_color(ItemKind::Chat, "c2", Some("red")).unwrap();
+        assert!(store.set_chat_folder(&["c1".into()], Some("missing")).is_err());
+        assert_eq!(store.label(ItemKind::Chat, "c1").unwrap().folder_id.as_deref(), Some("f1"));
+        assert_eq!(store.labels().unwrap()[&(ItemKind::Chat, "c2".to_owned())].folder_id.as_deref(), Some("f1"));
+
+        assert!(store.delete_folder("f1").unwrap(), "chats do not hold a folder back");
+        let labels = store.labels().unwrap();
+        assert_eq!(labels.len(), 1, "nothing is left on c1");
+        let c2 = &labels[&(ItemKind::Chat, "c2".to_owned())];
+        assert_eq!((c2.folder_id.as_deref(), c2.color.as_deref()), (None, Some("red")));
     }
 
     #[test]

@@ -103,6 +103,11 @@ const COMMANDS: &[&str] = &[
     "create_smart_list",
     "delete_smart_list",
     "suggest_tags",
+    "duplicate_notes",
+    "preview_merge",
+    "merge_notes",
+    "set_chat_folder",
+    "rename_items",
 ];
 
 fn main() {

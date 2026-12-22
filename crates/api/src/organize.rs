@@ -1,6 +1,7 @@
 //! Organize commands (v1.3.0): pin, color-mark and tag chats and notes;
 //! since v1.3.3 also color tags and put chats in named groups; since v1.3.4
-//! archive items, save smart lists and ask the local model for tag ideas.
+//! archive items, save smart lists and ask the local model for tag ideas;
+//! since v1.3.5 keep chats in note folders and rename many items at once.
 //!
 //! Labels are kept apart from conversations and notes, so none of the chat
 //! or note commands change: the UI loads every label once with
@@ -101,6 +102,9 @@ pub struct ItemLabels {
     pub group: Option<String>,
     /// When it was archived (v1.3.4); null if it is not.
     pub archived_at: Option<String>,
+    /// The id of the note folder it sits in (chats only, v1.3.5; a note's
+    /// folder is on the note itself); null if none.
+    pub folder: Option<String>,
 }
 
 impl ItemLabels {
@@ -113,8 +117,18 @@ impl ItemLabels {
             tags: row.tags,
             group: row.group_id,
             archived_at: row.archived_at_ms.map(iso_utc),
+            folder: row.folder_id,
         }
     }
+}
+
+/// A chat's or note's title, for renaming several at once (v1.3.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ItemTitle {
+    pub id: String,
+    pub title: String,
 }
 
 /// A named group of chats (v1.3.3).
@@ -377,6 +391,65 @@ impl Api {
         }
         self.store.set_chat_group(&ids, group_id)?;
         ids.iter().map(|id| self.item_labels(ItemKind::Chat, id)).collect()
+    }
+
+    /// Puts chats in a note folder (v1.3.5), or takes them out with `None`.
+    /// They stay in the chat list too. Every chat is checked first.
+    pub fn set_chat_folder(&self, ids: &[String], folder_id: Option<&str>) -> Result<Vec<ItemLabels>, ApiError> {
+        let ids = crate::trash::unique(ids)?;
+        if let Some(folder) = folder_id {
+            self.notes.folder(folder)?;
+        }
+        for id in &ids {
+            self.existing_item(ItemKind::Chat, id)?;
+        }
+        self.store.set_chat_folder(&ids, folder_id)?;
+        ids.iter().map(|id| self.item_labels(ItemKind::Chat, id)).collect()
+    }
+
+    /// Gives several chats or notes a new title each (v1.3.5). Every title
+    /// and item is checked before any changes. Returns the titles they had,
+    /// leaving out items whose title stays, so the change can be undone by
+    /// passing them back.
+    pub fn rename_items(&self, kind: ItemKind, titles: &[ItemTitle]) -> Result<Vec<ItemTitle>, ApiError> {
+        let ids: Vec<String> = titles.iter().map(|t| t.id.clone()).collect();
+        if crate::trash::unique(&ids)?.len() != ids.len() {
+            return Err(ApiError::new(ErrorCode::InvalidInput, "Each item can get one title only."));
+        }
+        let longest = match kind {
+            ItemKind::Chat => kelume_chat::MAX_TITLE_CHARS,
+            ItemKind::Note => kelume_knowledge::MAX_TITLE_CHARS,
+        };
+        let mut before = Vec::new();
+        let mut changes = Vec::new();
+        for item in titles {
+            let title = item.title.trim();
+            if title.is_empty() || title.chars().count() > longest {
+                return Err(ApiError::new(
+                    ErrorCode::InvalidInput,
+                    format!("Every title needs at least one character and at most {longest}. Nothing was renamed."),
+                ));
+            }
+            self.existing_item(kind, &item.id)?;
+            let current = match kind {
+                ItemKind::Chat => self.chat.conversation(&item.id)?.title,
+                ItemKind::Note => self.notes.note(&item.id)?.title,
+            };
+            if current != title {
+                before.push(ItemTitle { id: item.id.clone(), title: current });
+                changes.push((item.id.as_str(), title));
+            }
+        }
+        for (id, title) in changes {
+            match kind {
+                ItemKind::Chat => drop(self.chat.rename(id, title)?),
+                ItemKind::Note => {
+                    let note = self.notes.note(id)?;
+                    self.save_note(id, note.revision, title, &note.body)?;
+                }
+            }
+        }
+        Ok(before)
     }
 
     /// Archives chats or notes (hidden from the lists, nothing deleted), or

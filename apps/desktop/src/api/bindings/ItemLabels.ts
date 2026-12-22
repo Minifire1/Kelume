@@ -21,4 +21,9 @@ group: string | null,
 /**
  * When it was archived (v1.3.4); null if it is not.
  */
-archivedAt: string | null, };
+archivedAt: string | null, 
+/**
+ * The id of the note folder it sits in (chats only, v1.3.5; a note's
+ * folder is on the note itself); null if none.
+ */
+folder: string | null, };

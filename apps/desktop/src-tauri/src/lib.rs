@@ -144,6 +144,11 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::create_smart_list,
         commands::delete_smart_list,
         commands::suggest_tags,
+        commands::duplicate_notes,
+        commands::preview_merge,
+        commands::merge_notes,
+        commands::set_chat_folder,
+        commands::rename_items,
     ])
 }
 

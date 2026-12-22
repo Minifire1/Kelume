@@ -9,6 +9,7 @@ use kelume_api::{
     TextSize, ThemePreference, UpdateStatus,
 };
 use kelume_api::{ChatGroup, ListName, SelectionExport, SmartList, TrashRetention};
+use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -640,4 +641,38 @@ pub fn delete_smart_list(core: State<'_, Core>, smart_list_id: String) -> Result
 #[tauri::command]
 pub async fn suggest_tags(core: State<'_, Core>, kind: ItemKind, id: String) -> Result<Vec<String>, ApiError> {
     core.api()?.suggest_tags(kind, &id).await
+}
+
+/// Compares every note, so it runs off the main thread.
+#[tauri::command(async)]
+pub fn duplicate_notes(core: State<'_, Core>) -> Result<Vec<DuplicateGroup>, ApiError> {
+    core.api()?.duplicate_notes()
+}
+
+#[tauri::command]
+pub fn preview_merge(
+    core: State<'_, Core>,
+    keep_id: String,
+    other_ids: Vec<String>,
+) -> Result<Vec<MergeAddition>, ApiError> {
+    core.api()?.preview_merge(&keep_id, &other_ids)
+}
+
+#[tauri::command]
+pub fn merge_notes(core: State<'_, Core>, keep_id: String, other_ids: Vec<String>) -> Result<MergedNotes, ApiError> {
+    core.api()?.merge_notes(&keep_id, &other_ids)
+}
+
+#[tauri::command]
+pub fn set_chat_folder(
+    core: State<'_, Core>,
+    ids: Vec<String>,
+    folder_id: Option<String>,
+) -> Result<Vec<ItemLabels>, ApiError> {
+    core.api()?.set_chat_folder(&ids, folder_id.as_deref())
+}
+
+#[tauri::command]
+pub fn rename_items(core: State<'_, Core>, kind: ItemKind, titles: Vec<ItemTitle>) -> Result<Vec<ItemTitle>, ApiError> {
+    core.api()?.rename_items(kind, &titles)
 }
