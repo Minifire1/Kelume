@@ -64,12 +64,12 @@ describe("v1.3.5 duplicate notes", () => {
     render(<App initialSection="home" />);
     await screen.findByRole("heading", { name: "Recent notes" });
     await user.keyboard("{Control>}k{/Control}");
-    await user.keyboard("duplicate");
+    await user.type(await screen.findByRole("combobox", { name: "Search notes and commands" }), "duplicate");
     await user.click(await screen.findByRole("option", { name: /Find duplicate notes/ }));
     expect(await screen.findByRole("heading", { name: "Duplicates" })).toBeInTheDocument();
     // Asking for the trash from there leaves the duplicates.
     await user.keyboard("{Control>}k{/Control}");
-    await user.keyboard("notes trash");
+    await user.type(await screen.findByRole("combobox", { name: "Search notes and commands" }), "notes trash");
     await user.click(await screen.findByRole("option", { name: /Open the notes trash/ }));
     expect(screen.queryByRole("heading", { name: "Duplicates" })).not.toBeInTheDocument();
   });
@@ -186,7 +186,7 @@ describe("v1.3.5 recently deleted", () => {
     render(<App initialSection="home" />);
     await screen.findByRole("heading", { name: /Recent notes|Start/ }).catch(() => undefined);
     await user.keyboard("{Control>}k{/Control}");
-    await user.keyboard("lost");
+    await user.type(await screen.findByRole("combobox", { name: "Search notes and commands" }), "lost");
     expect(await screen.findByText(/^No command or note matches “lost” · Enter restores/)).toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: /Restore note ?Lost list/i }));
     await waitFor(() => {
