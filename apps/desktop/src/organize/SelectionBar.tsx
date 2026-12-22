@@ -14,6 +14,8 @@ interface Props {
   shown: number;
   /** After items moved to the trash, so the list reloads. */
   onTrashed: (ids: string[]) => void;
+  /** The list shows the archive (v1.3.4): Archive becomes "Take out". */
+  inArchive?: boolean;
 }
 
 const nouns = (kind: ItemKind, n: number) =>
@@ -25,7 +27,7 @@ const nouns = (kind: ItemKind, n: number) =>
  * Moving to the trash never asks (Undo, and 30 days in the trash); export
  * asks once for the whole selection.
  */
-export function SelectionBar({ kind, selection, shown, onTrashed }: Props) {
+export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = false }: Props) {
   const labels = useLabels();
   const withApproval = useApproval();
   const offerUndo = useOfferUndo();
@@ -116,6 +118,21 @@ export function SelectionBar({ kind, selection, shown, onTrashed }: Props) {
             }
           >
             Export
+          </button>
+          <button
+            type="button"
+            className="link-button"
+            disabled={none}
+            onClick={() =>
+              void run(async () => {
+                const picked = [...ids];
+                if (await labels.setArchived(kind, picked, !inArchive)) {
+                  selection.stop();
+                }
+              })
+            }
+          >
+            {inArchive ? "Take out" : "Archive"}
           </button>
           <button
             type="button"

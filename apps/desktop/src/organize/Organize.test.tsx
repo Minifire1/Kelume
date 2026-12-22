@@ -20,12 +20,12 @@ async function openChat() {
 }
 
 describe("organize (pure)", () => {
-  const label = (id: string, extra: object) => ({ kind: "chat" as const, id, pinnedAt: null, color: null, tags: [], group: null, ...extra });
+  const label = (id: string, extra: object) => ({ kind: "chat" as const, id, pinnedAt: null, color: null, tags: [], group: null, archivedAt: null, ...extra });
   const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
   const byId = new Map([
-    ["a", label("a", { tags: ["Work"], group: null })],
+    ["a", label("a", { tags: ["Work"], group: null, archivedAt: null })],
     ["b", label("b", { pinnedAt: "2026-12-18T10:00:00Z", color: "green" })],
-    ["c", label("c", { pinnedAt: "2026-12-18T11:00:00Z", tags: ["work"], group: null })],
+    ["c", label("c", { pinnedAt: "2026-12-18T11:00:00Z", tags: ["work"], group: null, archivedAt: null })],
   ]);
   const get = (_kind: "chat" | "note", id: string) => byId.get(id) ?? null;
 
@@ -100,7 +100,7 @@ describe("notes", () => {
         note({ id: "n1", title: "Roadmap", folderId: "f1", updatedAt: at(3) }),
         note({ id: "n2", title: "Groceries", updatedAt: at(2) }),
       ],
-      labels: [{ kind: "note", id: "n1", pinnedAt: at(8), color: "blue", tags: ["plan"], group: null }],
+      labels: [{ kind: "note", id: "n1", pinnedAt: at(8), color: "blue", tags: ["plan"], group: null, archivedAt: null }],
     });
     const user = userEvent.setup();
     render(<App initialSection="notes" />);
@@ -125,8 +125,8 @@ describe("Settings › Tags", () => {
     const core = fakeCore({
       notes: [note({ id: "n1", title: "A" }), note({ id: "n2", title: "B" })],
       labels: [
-        { kind: "note", id: "n1", pinnedAt: null, color: null, tags: ["idea"], group: null },
-        { kind: "note", id: "n2", pinnedAt: null, color: null, tags: ["ideas", "later"], group: null },
+        { kind: "note", id: "n1", pinnedAt: null, color: null, tags: ["idea"], group: null, archivedAt: null },
+        { kind: "note", id: "n2", pinnedAt: null, color: null, tags: ["ideas", "later"], group: null, archivedAt: null },
       ],
     });
     const user = userEvent.setup();
@@ -159,8 +159,8 @@ describe("Ctrl+O", () => {
       conversations: [chat("c1", "Old chat", 1)],
       notes: [note({ id: "n1", title: "Recipe", updatedAt: at(2) }), note({ id: "n2", title: "Pinned thing", updatedAt: at(0) })],
       labels: [
-        { kind: "note", id: "n2", pinnedAt: at(9), color: null, tags: [], group: null },
-        { kind: "note", id: "n1", pinnedAt: null, color: null, tags: ["dinner"], group: null },
+        { kind: "note", id: "n2", pinnedAt: at(9), color: null, tags: [], group: null, archivedAt: null },
+        { kind: "note", id: "n1", pinnedAt: null, color: null, tags: ["dinner"], group: null, archivedAt: null },
       ],
     });
     const user = userEvent.setup();

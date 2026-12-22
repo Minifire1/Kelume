@@ -74,17 +74,24 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
     if (!items) return null;
     // Pinned items come first, then the most recent (v1.3.0). Typing also
     // matches a tag: "#work" or "work".
+    // Archived items (v1.3.4) are left out until a name is typed, and then
+    // come after everything else.
     if (!typed) {
-      const pinned = items
+      const live = items.filter((i) => !labels.archived(i.kind, i.id));
+      const pinned = live
         .filter((i) => labels.get(i.kind, i.id)?.pinnedAt)
         .sort((a, b) => (labels.get(b.kind, b.id)?.pinnedAt ?? "").localeCompare(labels.get(a.kind, a.id)?.pinnedAt ?? ""));
-      const others = items.filter((i) => !labels.get(i.kind, i.id)?.pinnedAt);
+      const others = live.filter((i) => !labels.get(i.kind, i.id)?.pinnedAt);
       return [...pinned, ...others].slice(0, Math.max(RECENT, pinned.length));
     }
-    return rankByName(items, typed, (item) => [
+    const found = rankByName(items, typed, (item) => [
       item.title,
       ...(labels.get(item.kind, item.id)?.tags.map((t) => `#${t}`) ?? []),
-    ]).slice(0, MAX_SHOWN);
+    ]);
+    return [
+      ...found.filter((i) => !labels.archived(i.kind, i.id)),
+      ...found.filter((i) => labels.archived(i.kind, i.id)),
+    ].slice(0, MAX_SHOWN);
   }, [items, typed, labels]);
 
   function onKey(e: React.KeyboardEvent) {
@@ -170,7 +177,11 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
               </span>
               <ColorMark labels={labels.get(item.kind, item.id)} />
               {item.title}
-              {labels.get(item.kind, item.id)?.pinnedAt ? <span className="palette-pin mono"> · pinned</span> : null}
+              {labels.archived(item.kind, item.id) ? (
+                <span className="palette-pin mono"> · archived</span>
+              ) : labels.get(item.kind, item.id)?.pinnedAt ? (
+                <span className="palette-pin mono"> · pinned</span>
+              ) : null}
             </span>
             <span className="palette-hit-meta mono">
               <TagLine labels={labels.get(item.kind, item.id)} />

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-smart-list"
+description = "Enables the delete_smart_list command without any pre-configured scope."
+commands.allow = ["delete_smart_list"]
+
+[[permission]]
+identifier = "deny-delete-smart-list"
+description = "Denies the delete_smart_list command without any pre-configured scope."
+commands.deny = ["delete_smart_list"]

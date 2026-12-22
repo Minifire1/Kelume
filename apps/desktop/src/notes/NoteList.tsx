@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 
 import type { Folder, ItemColor, NoteSummary } from "../api/client";
 import { shortDate } from "../chat/format";
@@ -8,6 +8,7 @@ import { COLORS, isFiltering, organize, useLabels, type LabelFilter } from "../o
 import { savedChoice, savedString, savedStrings, useListMemory } from "../organize/listMemory";
 import { ColorMark, TagLine } from "../organize/marks";
 import { SelectionBar } from "../organize/SelectionBar";
+import { SmartLists } from "../organize/SmartLists";
 import { useSelection, type Selection } from "../organize/selection";
 
 interface Props {
@@ -56,6 +57,11 @@ interface NoteListState {
 }
 
 const DEFAULT_NOTE_LIST: NoteListState = { tag: null, color: null, closed: [] };
+
+/** The part a smart list keeps (v1.3.4), as JSON written one way only. */
+function noteSmartFilter(state: NoteListState): string {
+  return JSON.stringify({ tag: state.tag, color: state.color });
+}
 
 function readNoteList(saved: Record<string, unknown>): NoteListState {
   return {
@@ -108,10 +114,37 @@ export function NoteList(props: Props) {
   const setFilter = (next: LabelFilter) => {
     remember((s) => ({ ...s, tag: next.tag, color: next.color }));
   };
-  const filtering = isFiltering(filter);
-  // Pinned notes sit at the top whatever their folder; with a filter on, the
-  // folder tree gives way to a flat list of what matches.
-  const { pinned, rest: unpinned } = organize(props.notes, "note", labels.get, filter);
+  // The archive (v1.3.4) shows in place of the tree, as a flat list.
+  const [inArchive, setInArchive] = useState(false);
+  const applySmart = (json: string) => {
+    try {
+      const next = readNoteList(JSON.parse(json) as Record<string, unknown>);
+      remember((s) => ({ ...s, tag: next.tag, color: next.color }));
+    } catch {
+      // A smart list that cannot be read changes nothing.
+    }
+  };
+  const request = labels.listRequest?.kind === "note" ? labels.listRequest : null;
+  useEffect(() => {
+    if (!request) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a request from Ctrl+K, taken once
+    if (request.show.type === "archived") setInArchive(true);
+    else {
+      const id = request.show.id;
+      const found = labels.smartLists.find((l) => l.id === id);
+      if (found) {
+        setInArchive(false);
+        applySmart(found.filter);
+      }
+    }
+    labels.tookList(request.seq);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per request
+  }, [request?.seq]);
+  const archivedCount = props.notes.filter((n) => labels.archived("note", n.id)).length;
+  // Pinned notes sit at the top whatever their folder; with a filter on, or
+  // in the archive, the folder tree gives way to a flat list.
+  const filtering = isFiltering(filter) || inArchive;
+  const { pinned, rest: unpinned } = organize(props.notes, "note", labels.get, filter, inArchive);
   const notes = unpinned;
   const known = new Set(folders.map((f) => f.id));
   const loose = notes.filter((n) => n.folderId === null || !known.has(n.folderId));
@@ -183,13 +216,43 @@ export function NoteList(props: Props) {
         )}
       </div>
       {pick.active ? (
-        <SelectionBar kind="note" selection={pick} shown={order.length} onTrashed={props.onTrashed} />
+        <SelectionBar
+          kind="note"
+          selection={pick}
+          shown={order.length}
+          onTrashed={props.onTrashed}
+          inArchive={inArchive}
+        />
       ) : (
         props.notes.length > 0 && (
           <button type="button" className="link-button list-select" onClick={pick.start}>
             Select
           </button>
         )
+      )}
+      {inArchive ? (
+        <div className="archive-head">
+          <h2 className="label">Archived notes</h2>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setInArchive(false);
+            }}
+          >
+            Back
+          </button>
+        </div>
+      ) : (
+        <SmartLists
+          kind="note"
+          current={noteSmartFilter(saved)}
+          filtered={isFiltering(filter)}
+          onApply={applySmart}
+          onClear={() => {
+            remember((s) => ({ ...s, tag: null, color: null }));
+          }}
+        />
       )}
       <ListFilter kind="note" filter={filter} onChange={setFilter} ids={props.notes.map((n) => n.id)} />
       <div
@@ -215,7 +278,11 @@ export function NoteList(props: Props) {
           <p className="conversations-empty hint">Notes you write appear here.</p>
         ) : null}
         {filtering && pinned.length + notes.length === 0 && (
-          <p className="conversations-empty hint">No note matches this filter.</p>
+          <p className="conversations-empty hint">
+            {inArchive
+              ? "No archived note matches. Archive a note from its ⋯ menu to hide it here."
+              : "No note matches this filter."}
+          </p>
         )}
         {pinned.length > 0 && (
           <>
@@ -226,8 +293,9 @@ export function NoteList(props: Props) {
         {filtering ? (
           notes.length > 0 && (
             <>
-              <h2 className="list-group-label label">Matching notes</h2>
-              <NoteItems label="Matching notes" notes={notes} selectedId={selectedId} onSelect={onSelect} tree={tree} />
+              {!inArchive && <h2 className="list-group-label label">Matching notes</h2>}
+              <NoteItems
+                label={inArchive ? "Archived notes" : "Matching notes"} notes={notes} selectedId={selectedId} onSelect={onSelect} tree={tree} />
             </>
           )
         ) : (
@@ -246,6 +314,19 @@ export function NoteList(props: Props) {
           </>
         )}
       </div>
+      {(archivedCount > 0 || inArchive) && (
+        <button
+          type="button"
+          className="conversation-item notes-trash list-archive"
+          aria-pressed={inArchive}
+          onClick={() => {
+            setInArchive((a) => !a);
+          }}
+        >
+          <span className="conversation-title">Archived</span>
+          <span className="conversation-meta mono">{archivedCount > 0 ? archivedCount : ""}</span>
+        </button>
+      )}
       <button
         type="button"
         className="conversation-item notes-trash"

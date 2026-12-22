@@ -17,4 +17,8 @@ tags: Array<string>,
 /**
  * The id of the chat group it is in (chats only); null if none.
  */
-group: string | null, };
+group: string | null, 
+/**
+ * When it was archived (v1.3.4); null if it is not.
+ */
+archivedAt: string | null, };

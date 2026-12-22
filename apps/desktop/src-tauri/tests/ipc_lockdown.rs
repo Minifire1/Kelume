@@ -53,7 +53,7 @@ fn the_main_window_can_use_the_command_api() {
     let main = window(&app, "main");
 
     let info = invoke(&main, APP_ORIGIN, "app_info", json!({})).expect("app_info is allowed");
-    assert_eq!(info["schemaVersion"], 11);
+    assert_eq!(info["schemaVersion"], 12);
     assert_eq!(info["auditChain"]["intact"], true);
 
     let prefs = invoke(&main, APP_ORIGIN, "set_theme", json!({ "theme": "dark" })).expect("set_theme is allowed");
@@ -146,6 +146,23 @@ fn the_main_window_can_use_the_command_api() {
         .expect("set_list_view is allowed");
     let view = invoke(&main, APP_ORIGIN, "list_view", json!({ "list": "chats" })).expect("list_view is allowed");
     assert_eq!(view, "{\"sort\":\"title\"}");
+
+    // v1.3.4: archive and smart lists.
+    let archived = invoke(&main, APP_ORIGIN, "set_archived", json!({ "kind": "note", "ids": ids, "archived": true }))
+        .expect("set_archived is allowed");
+    assert!(archived[0]["archivedAt"].is_string());
+    let saved = invoke(
+        &main,
+        APP_ORIGIN,
+        "create_smart_list",
+        json!({ "kind": "note", "name": "Plans", "filter": "{\"tag\":\"Plans\"}" }),
+    )
+    .expect("create_smart_list is allowed");
+    let lists = invoke(&main, APP_ORIGIN, "smart_lists", json!({})).expect("smart_lists is allowed");
+    assert_eq!(lists[0]["name"], "Plans");
+    let left = invoke(&main, APP_ORIGIN, "delete_smart_list", json!({ "smartListId": saved["id"] }))
+        .expect("delete_smart_list is allowed");
+    assert_eq!(left, json!([]));
 }
 
 #[test]

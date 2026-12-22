@@ -139,6 +139,11 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::set_chat_group,
         commands::list_view,
         commands::set_list_view,
+        commands::set_archived,
+        commands::smart_lists,
+        commands::create_smart_list,
+        commands::delete_smart_list,
+        commands::suggest_tags,
     ])
 }
 

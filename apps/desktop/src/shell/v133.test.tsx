@@ -26,6 +26,7 @@ const label = (id: string, extra: object) => ({
   color: null,
   tags: [],
   group: null,
+  archivedAt: null,
   ...extra,
 });
 

@@ -98,6 +98,11 @@ const COMMANDS: &[&str] = &[
     "set_chat_group",
     "list_view",
     "set_list_view",
+    "set_archived",
+    "smart_lists",
+    "create_smart_list",
+    "delete_smart_list",
+    "suggest_tags",
 ];
 
 fn main() {
