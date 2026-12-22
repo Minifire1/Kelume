@@ -6,6 +6,7 @@
  * command that returned `Err(ApiError)`.
  */
 /* eslint-disable @typescript-eslint/only-throw-error */
+import { findLinks, renameLinks, resolveTarget, titleIndex } from "../notes/wikilinks";
 import type { Channel } from "@tauri-apps/api/core";
 import { mockIPC } from "@tauri-apps/api/mocks";
 
@@ -51,7 +52,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 24,
-  appVersion: "1.3.5",
+  appVersion: "1.4.0",
   schemaVersion: 13,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
@@ -1570,6 +1571,34 @@ export function fakeCore(options: Options = {}) {
           (versions.get(String(args.noteId)) ?? []).find((v) => v.id === args.versionId) ??
           fail("not_found", "This version of the note no longer exists.");
         return writeNote(String(args.noteId), Number(args.baseRevision), version.title, version.body);
+      }
+      case "note_links": {
+        const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
+        const index = titleIndex(live());
+        const linkedFrom = live()
+          .filter((n) => n.id !== target.id)
+          .flatMap((n) => {
+            const mentions = n.body
+              .split("\n")
+              .filter((line) => findLinks(line).some((l) => resolveTarget(index, l.target)?.id === target.id));
+            return mentions.length ? [{ note: summary(n), links: mentions.length, mentions }] : [];
+          });
+        const linksTo = findLinks(target.body).map((l) => {
+          const found = resolveTarget(index, l.target);
+          return { title: l.target, note: found ? summary(found) : null };
+        });
+        return { linkedFrom, linksTo };
+      }
+      case "relink_note": {
+        const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
+        let changed = 0;
+        for (const n of live()) {
+          const body = renameLinks(n.body, String(args.oldTitle), target.title);
+          if (n.id === target.id || body === n.body) continue;
+          writeNote(n.id, n.revision, n.title, body);
+          changed += 1;
+        }
+        return { notes: changed, leftBehind: false };
       }
       case "search_notes": {
         const words = String(args.query).toLowerCase().split(/\s+/).filter(Boolean);

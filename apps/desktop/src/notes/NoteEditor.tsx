@@ -2,16 +2,19 @@ import { Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, toUiError, type Folder, type Note } from "../api/client";
+import { api, toUiError, type Folder, type Note, type NoteLinks, type NoteSummary } from "../api/client";
 import { useLabels } from "../organize/labels";
 import { TagText } from "../organize/marks";
 import { splitQuickTags } from "../organize/quickTag";
-import { ITEMS_RESTORED } from "../organize/undo";
+import { announceChanged, ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { noteExtensions, noteMarkdown } from "./extensions";
 import { HistoryPanel } from "./HistoryPanel";
+import { LinksPanel } from "./LinksPanel";
+import { LinkSuggest, type LinkSuggestHandle } from "./LinkSuggest";
 import { SourceEditor } from "./SourceEditor";
 import { savedAt } from "./time";
+import { renameLinks, resolveTarget, titleIndex, unescapeLinks, wordSummary } from "./wikilinks";
 
 /** How long typing must pause before the note is saved. */
 export const SAVE_DELAY_MS = 1000;
@@ -27,6 +30,13 @@ type SaveState =
 interface Props {
   initial: Note;
   folders: Folder[];
+  /** Every note not in the trash, for links between them (v1.4.0). */
+  notes: NoteSummary[];
+  /** Opens another note, for example from a link. */
+  onOpenNote: (noteId: string) => void;
+  /** Whether the Links panel is open; kept while moving from note to note. */
+  linksOpen: boolean;
+  onLinksOpen: (open: boolean) => void;
   /** The note was saved, moved or restored: the list should show it. */
   onChanged: (note: Note) => void;
   /** The note was moved to the trash. */
@@ -43,7 +53,18 @@ interface Props {
  * save names the revision it started from, so if the note was saved from
  * somewhere else in between, nothing is overwritten: the user chooses.
  */
-export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, onAttachToChat }: Props) {
+export function NoteEditor({
+  initial,
+  folders,
+  notes,
+  onOpenNote,
+  linksOpen,
+  onLinksOpen,
+  onChanged,
+  onTrashed,
+  onCreated,
+  onAttachToChat,
+}: Props) {
   const withApproval = useApproval();
   const [title, setTitle] = useState(initial.title);
   const [note, setNote] = useState(initial);
@@ -65,14 +86,35 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
   const labels = useLabels();
   // Quick tag (v1.3.3): #tags at the end of the title become the note's tags.
   const quickTags = splitQuickTags(title).tags;
+  // The title that links to this note use now; a new one is passed on once
+  // the user is done with it (v1.4.0).
+  const linkedTitle = useRef(initial.title);
+  const storedTitle = useRef(initial.title);
+  // While the title is being typed, links wait.
+  const titling = useRef(false);
+  const index = titleIndex(notes);
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const openTargetRef = useRef<(target: string) => void>(() => undefined);
+  const suggest = useRef<LinkSuggestHandle>(null);
+  const [links, setLinks] = useState<NoteLinks | null>(null);
+  const [linksStale, setLinksStale] = useState(0);
+  // The Markdown on screen, for the word count.
+  const [text, setText] = useState(initial.body);
 
   const editor = useEditor({
-    extensions: noteExtensions("Write here. Markdown shortcuts work: # heading, - list, > quote, ``` code."),
+    extensions: noteExtensions("Write here. Markdown shortcuts work: # heading, - list, > quote, ``` code. [[ links a note.", {
+      exists: (target) => resolveTarget(indexRef.current, target) !== undefined,
+      open: (target) => {
+        openTargetRef.current(target);
+      },
+    }),
     content: initial.body,
     contentType: "markdown",
     editorProps: { attributes: { class: "note-body md", "aria-label": "Note text", spellcheck: "true" } },
     onUpdate: ({ editor: e }) => {
       draft.current.body = noteMarkdown(e);
+      setText(draft.current.body);
       schedule();
     },
   });
@@ -104,6 +146,8 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
         const next = await api.saveNote(initial.id, saved.current.revision, t, body);
         // The core trims the title and fills in "Untitled"; the text is kept as written.
         saved.current = { revision: next.revision, title: t, body: next.body };
+        storedTitle.current = next.title;
+        if (!titling.current) void relinkRef.current();
         setNote(next);
         onChanged(next);
         setState(isDirty() ? { kind: "pending" } : { kind: "saved" });
@@ -145,9 +189,125 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
     document.addEventListener("visibilitychange", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      if (isDirty() && !blocked.current) void saveRef.current();
+      // Whatever is left is saved, then links follow a new title.
+      const last = isDirty() && !blocked.current ? saveRef.current() : Promise.resolve(inFlight.current);
+      void last.then(() => relinkRef.current()).catch(() => undefined);
     };
   }, []);
+
+  // Titles may have changed: draw the links again.
+  useEffect(() => {
+    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr);
+  }, [editor, notes]);
+
+  // Notes written before v1.4.0 may hold `\[\[Title\]\]`: save those as links.
+  useEffect(() => {
+    const fixed = unescapeLinks(initial.body);
+    if (fixed === initial.body) return;
+    draft.current.body = fixed;
+    schedule();
+    // Once, for the note as it was opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    function onChanged() {
+      setLinksStale((n) => n + 1);
+    }
+    window.addEventListener(ITEMS_RESTORED, onChanged);
+    return () => {
+      window.removeEventListener(ITEMS_RESTORED, onChanged);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.noteLinks(initial.id).then(
+      (found) => {
+        if (!cancelled) setLinks(found);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [initial.id, note.revision, linksStale]);
+
+  /**
+   * Passes a new title on to the links that use the old one: this note's own
+   * links here, the other notes' in the core.
+   */
+  async function relink() {
+    const before = linkedTitle.current;
+    const after = storedTitle.current;
+    if (before === after || blocked.current) return;
+    linkedTitle.current = after;
+    const body = renameLinks(draft.current.body, before, after);
+    if (body !== draft.current.body && !editor.isDestroyed) {
+      draft.current.body = body;
+      setText(body);
+      editor.commands.setContent(body, { contentType: "markdown", emitUpdate: false });
+      setLoads((n) => n + 1);
+      schedule();
+    }
+    try {
+      const done = await api.relinkNote(initial.id, before);
+      if (done.notes > 0 || done.leftBehind) {
+        const changed = done.notes === 1 ? "Links in 1 note now use" : `Links in ${String(done.notes)} notes now use`;
+        setNotice({
+          tone: "ok",
+          text: [
+            done.notes > 0 ? `${changed} the new title.` : "",
+            done.leftBehind ? "Some links keep the old title, because the new one cannot name this note." : "",
+          ]
+            .join(" ")
+            .trim(),
+        });
+      }
+      if (done.notes > 0) announceChanged("note", []);
+    } catch (e) {
+      linkedTitle.current = before;
+      setNotice({ tone: "error", text: toUiError(e).message });
+    }
+  }
+  const relinkRef = useRef(relink);
+  relinkRef.current = relink;
+
+  /** Leaving the title. A title not saved yet passes on after it is. */
+  function leaveTitle() {
+    takeQuickTags();
+    titling.current = false;
+    if (!isDirty()) void relink();
+  }
+
+  /** Enter in the title: save it now, so the links follow at once. */
+  async function commitTitle() {
+    takeQuickTags();
+    titling.current = false;
+    await save();
+    await relink();
+  }
+
+  async function createLinked(title: string) {
+    try {
+      await save();
+      const made = await api.createNote(note.folderId, title);
+      onCreated(made);
+    } catch (e) {
+      setNotice({ tone: "error", text: toUiError(e).message });
+    }
+  }
+
+  async function openNote(id: string) {
+    await save();
+    if (id !== initial.id) onOpenNote(id);
+  }
+
+  openTargetRef.current = (target) => {
+    const found = resolveTarget(indexRef.current, target);
+    if (found) void openNote(found.id);
+    else void createLinked(target.split("#")[0]?.trim() || target);
+  };
 
   /** Saves pending edits first, so an action works on what is on screen. */
   async function settle(): Promise<boolean> {
@@ -160,6 +320,9 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
     draft.current = { title: next.title, body: next.body };
     setTitle(next.title);
     setNote(next);
+    linkedTitle.current = next.title;
+    storedTitle.current = next.title;
+    setText(next.body);
     editor.commands.setContent(next.body, { contentType: "markdown", emitUpdate: false });
     if (!source) {
       // The editor may write the same text slightly differently; that is not an edit.
@@ -289,6 +452,13 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
     <div
       className="note"
       onKeyDownCapture={(e) => {
+        if (editor.view.dom.contains(e.target as Node) && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+          if (suggest.current?.onKey(e.key)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        }
         if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
           e.preventDefault();
           void save();
@@ -308,11 +478,14 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
               draft.current.title = e.target.value;
               schedule();
             }}
-            onBlur={takeQuickTags}
+            onFocus={() => {
+              titling.current = true;
+            }}
+            onBlur={leaveTitle}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                takeQuickTags();
+                void commitTitle();
                 // Focus now, not on the next frame as Tiptap's focus command
                 // does, so keys typed right after Enter land in the text.
                 const { state, view } = editor;
@@ -347,12 +520,32 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
               </select>
             </label>
             <SaveStatus state={state} updatedAt={note.updatedAt} revision={note.revision} onRetry={() => void save()} />
+            <p className="note-words mono">{wordSummary(text)}</p>
             <div className="note-actions">
+              <button
+                type="button"
+                className="button button-quiet"
+                aria-expanded={linksOpen}
+                title="What links here, and what this note links to"
+                onClick={() => {
+                  setHistoryOpen(false);
+                  onLinksOpen(!linksOpen);
+                }}
+              >
+                Links
+                {links && links.linkedFrom.length > 0 && (
+                  <>
+                    {" "}
+                    <span className="note-link-count mono">{links.linkedFrom.length}</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 className="button button-quiet"
                 aria-expanded={historyOpen}
                 onClick={() => {
+                  onLinksOpen(false);
                   setHistoryOpen((open) => !open);
                 }}
               >
@@ -421,6 +614,7 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
                 initial={draft.current.body}
                 onChange={(text) => {
                   draft.current.body = text;
+                  setText(text);
                   schedule();
                 }}
               />
@@ -429,7 +623,18 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
           {/* Kept mounted (only hidden) so the rich editor keeps its state. */}
           <EditorContent editor={editor} className="note-editor" hidden={source} />
         </div>
+        {!source && <LinkSuggest ref={suggest} editor={editor} notes={notes.filter((n) => n.id !== initial.id)} />}
       </div>
+      {linksOpen && !historyOpen && (
+        <LinksPanel
+          links={links}
+          onOpen={(id) => void openNote(id)}
+          onCreate={(t) => void createLinked(t)}
+          onClose={() => {
+            onLinksOpen(false);
+          }}
+        />
+      )}
       {historyOpen && (
         <HistoryPanel
           noteId={initial.id}

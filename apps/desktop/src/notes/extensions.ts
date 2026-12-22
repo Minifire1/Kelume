@@ -3,12 +3,15 @@ import { Markdown } from "@tiptap/markdown";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 
+import { wikiLinkExtension, type LinkHandlers } from "./linkExtension";
+import { unescapeLinks } from "./wikilinks";
+
 /**
  * The note editor's schema: Tiptap's built-in StarterKit nodes and marks,
  * read from and written back to Markdown. Links never open on click, so the
  * webview cannot be navigated away from a note.
  */
-export function noteExtensions(placeholder = "") {
+export function noteExtensions(placeholder = "", links?: LinkHandlers) {
   return [
     StarterKit.configure({
       link: { openOnClick: false, autolink: true, linkOnPaste: true },
@@ -16,6 +19,7 @@ export function noteExtensions(placeholder = "") {
       underline: false,
     }),
     Markdown,
+    wikiLinkExtension(links),
     Placeholder.configure({ placeholder }),
   ];
 }
@@ -30,5 +34,5 @@ export function noteExtensions(placeholder = "") {
  * text, so it is saved as a plain space.
  */
 export function noteMarkdown(editor: Editor): string {
-  return editor.getMarkdown().replace(/\u00a0/gu, " ").replace(/\s+$/u, "");
+  return unescapeLinks(editor.getMarkdown()).replace(/\u00a0/gu, " ").replace(/\s+$/u, "");
 }
