@@ -55,10 +55,12 @@ describe("wikilinks", () => {
     expect(renameLinks("[[trip]] [[Trip#Day|go]] [[Trips]] `[[Trip]]`", "Trip", "Turin")).toBe(
       "[[Turin]] [[Turin#Day|go]] [[Trips]] `[[Trip]]`",
     );
+    expect(renameLinks("[[ Plan [draft] |x]]", "plan [draft]", "Plan")).toBe("[[ Plan |x]]");
   });
 
   it("counts the words a reader reads", () => {
     expect(countWords("# A title\n\n1. **one** two\n- [three](http://x.example/a/b) [[Far note|four]] — ...")).toBe(6);
+    expect(countWords("a &amp; b\n\n&nbsp;")).toBe(2);
     expect(wordSummary("")).toBe("0 words");
     expect(wordSummary("Hi")).toBe("1 word · 1 min read");
     expect(wordSummary("word ".repeat(461))).toBe("461 words · 3 min read");

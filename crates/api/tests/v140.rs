@@ -53,7 +53,7 @@ fn links_follow_a_new_title_without_moving_the_note_up_the_list() {
     let before = api.note(&diary).unwrap();
 
     retitle(&api, &trip, "Trip to Turin");
-    assert_eq!(api.relink_note(&trip, "Trip").unwrap(), Relinked { notes: 1, left_behind: false });
+    assert_eq!(api.relink_note(&trip, "Trip").unwrap(), Relinked { notes: 1, left_behind: false, own_links: true });
     let after = api.note(&diary).unwrap();
     assert_eq!(after.body, "The [[Trip to Turin#Day 1|journey]], `[[Trip]]`, [[Trip to Turin ]] and [[Other]]");
     assert_eq!((after.updated_at, after.revision), (before.updated_at, before.revision + 1));
@@ -73,16 +73,16 @@ fn links_stay_when_the_new_title_could_not_name_the_note() {
     let diary = note(&api, "Diary", "[[Trip]]");
     for title in ["plan", "Trip | Turin"] {
         retitle(&api, &trip, title);
-        assert_eq!(api.relink_note(&trip, "Trip").unwrap(), Relinked { notes: 0, left_behind: true });
+        assert_eq!(api.relink_note(&trip, "Trip").unwrap(), Relinked { notes: 0, left_behind: true, own_links: false });
         assert_eq!(body(&api, &diary), "[[Trip]]");
     }
 
     // A second note with the title was never what the link meant.
     let first = note(&api, "Trip", "");
-    let second = note(&api, "Trip", "");
+    let second = note(&api, "Trip", "After the first [[Trip]]");
     retitle(&api, &second, "Elsewhere");
-    assert_eq!(api.relink_note(&second, "Trip").unwrap(), Relinked { notes: 0, left_behind: false });
-    assert_eq!(api.note_links(&first).unwrap().linked_from.len(), 1);
+    assert_eq!(api.relink_note(&second, "Trip").unwrap(), Relinked { notes: 0, left_behind: false, own_links: false });
+    assert_eq!(api.note_links(&first).unwrap().linked_from.len(), 2);
 }
 
 #[test]

@@ -49,6 +49,9 @@ pub struct Relinked {
     /// Some links keep the old title: an older note already has the new
     /// one, or it holds characters a link cannot (`|`, `[[` or `]]`).
     pub left_behind: bool,
+    /// The renamed note links to itself. Its open editor should give those
+    /// links the new title.
+    pub own_links: bool,
 }
 
 impl Api {
@@ -85,6 +88,6 @@ impl Api {
             self.notes.write_relink(&permit, note, body)?;
         }
         tracing::info!(notes = plan.changes.len(), left_behind = plan.left_behind, "links followed a new title");
-        Ok(Relinked { notes: plan.changes.len() as u32, left_behind: plan.left_behind })
+        Ok(Relinked { notes: plan.changes.len() as u32, left_behind: plan.left_behind, own_links: plan.own_links })
     }
 }

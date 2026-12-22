@@ -152,6 +152,9 @@ pub struct RelinkPlan {
     /// Some links were left with the old title, because the new one cannot
     /// name the renamed note: an older note has it, or no link can hold it.
     pub left_behind: bool,
+    /// The `except` note links to itself by an old title, and those links
+    /// should follow too.
+    pub own_links: bool,
 }
 
 pub struct Notes {
@@ -546,8 +549,8 @@ impl Notes {
     /// Works out which links have to change now that notes were renamed:
     /// `renamed` holds each one's id and the title it had. Links that meant
     /// one of them then are given its new title; their shown text and
-    /// `#Heading` stay. A renamed note's links to itself follow too, unless
-    /// it is `except` (open in an editor, which changes them itself).
+    /// `#Heading` stay. The note `except` is open in an editor, which has to
+    /// change its text itself: the plan only says whether it needs to.
     /// Writes nothing.
     pub fn plan_relink(&self, renamed: &[(String, String)], except: Option<&str>) -> Result<RelinkPlan> {
         let all = self.store.note_summaries(false)?;
@@ -558,11 +561,8 @@ impl Notes {
         }));
         let after = links::Titles::new(all.iter().map(|n| (n.id.as_str(), n.title.as_str(), n.created_at_ms)));
 
-        let mut plan = RelinkPlan { changes: Vec::new(), left_behind: false };
+        let mut plan = RelinkPlan { changes: Vec::new(), left_behind: false, own_links: false };
         for note in self.store.notes_with_brackets()? {
-            if Some(note.id.as_str()) == except {
-                continue;
-            }
             let mut body = String::with_capacity(note.body.len());
             let mut from = 0;
             for link in links::wiki_links(&note.body) {
@@ -580,7 +580,9 @@ impl Notes {
                 from = link.target.start + length;
             }
             body.push_str(&note.body[from..]);
-            if body != note.body {
+            if Some(note.id.as_str()) == except {
+                plan.own_links = body != note.body;
+            } else if body != note.body {
                 check_body(&body)?;
                 plan.changes.push((note, body));
             }

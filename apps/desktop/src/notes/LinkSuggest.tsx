@@ -10,6 +10,9 @@ export interface LinkSuggestHandle {
 }
 
 const MAX = 8;
+/** The list's width and greatest height in CSS, in pixels. */
+const WIDTH = 280;
+const HEIGHT = 260;
 
 /**
  * Note titles offered while typing `[[`. Picking one writes the whole link.
@@ -29,8 +32,11 @@ export function LinkSuggest({
     selector: ({ editor: e }) => {
       const { selection } = e.state;
       const { $from } = selection;
-      if (!selection.empty || $from.parent.type.spec.code || $from.marks().some((m) => m.type.spec.code)) return null;
+      if (!e.isFocused || !selection.empty || $from.parent.type.spec.code || $from.marks().some((m) => m.type.spec.code)) return null;
       const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\u0000");
+      // Inside a finished link the arrows and Enter belong to the text.
+      const rest = $from.parent.textBetween($from.parentOffset, $from.parent.content.size, undefined, "\u0000");
+      if (/^[^[]*\]\]/.test(rest)) return null;
       const match = /\[\[([^[\]|\n]*)$/.exec(before);
       return match ? { query: match[1] ?? "", from: selection.from - match[0].length, to: selection.from } : null;
     },
@@ -56,10 +62,8 @@ export function LinkSuggest({
 
   function pick(title: string) {
     if (!typed) return;
-    const after = editor.state.doc.textBetween(typed.to, Math.min(typed.to + 2, editor.state.doc.content.size));
-    const to = after === "]]" ? typed.to + 2 : typed.to;
     const { state, view } = editor;
-    view.dispatch(state.tr.insertText(`[[${title}]]`, typed.from, to));
+    view.dispatch(state.tr.insertText(`[[${title}]]`, typed.from, typed.to));
     view.focus();
   }
 
@@ -76,11 +80,18 @@ export function LinkSuggest({
   }));
 
   if (!open) return null;
-  let place = { left: 0, top: 0 };
+  let place: { left: number; top?: number; bottom?: number } = { left: 0, top: 0 };
   try {
     const caret = editor.view.coordsAtPos(typed.from);
     const box = editor.view.dom.closest(".note-main")?.getBoundingClientRect();
-    if (box) place = { left: Math.min(caret.left - box.left, box.width - 280), top: caret.bottom - box.top + 4 };
+    if (box) {
+      const left = Math.max(0, Math.min(caret.left - box.left, box.width - WIDTH));
+      // Above the line when there is no room below it.
+      place =
+        caret.bottom + HEIGHT > box.bottom
+          ? { left, bottom: box.bottom - caret.top + 4 }
+          : { left, top: caret.bottom - box.top + 4 };
+    }
   } catch {
     // No layout to measure (tests): the list sits at the top.
   }

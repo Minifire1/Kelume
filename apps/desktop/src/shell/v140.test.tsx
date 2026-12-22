@@ -48,6 +48,34 @@ describe("v1.4.0 links between notes", () => {
     await waitFor(() => {
       expect(core.notes().find((n) => n.id === "n3")?.body).toBe("Planned the [[Turin]] today");
     });
+    expect(core.notes().find((n) => n.id === "n1")?.title).toBe("Turin");
     expect(await screen.findByText("Links in 1 note now use the new title.")).toBeInTheDocument();
+  });
+
+  it("follows a new title even if another note is opened right away, and that note is up to date", async () => {
+    const { core, user } = await openTrip();
+    await user.type(screen.getByRole("textbox", { name: "Note title" }), " 2027");
+    await user.click(screen.getByRole("button", { name: /Diary/ }));
+    await waitFor(() => {
+      expect(core.notes().find((n) => n.id === "n3")?.body).toBe("Planned the [[Trip 2027]] today");
+    });
+    expect(await screen.findByText("[[Trip 2027]]")).toBeInTheDocument();
+    const title = screen.getByRole("textbox", { name: "Note title" });
+    await user.type(title, " mine{Enter}");
+    await waitFor(() => {
+      expect(core.notes().find((n) => n.id === "n3")?.title).toBe("Diary mine");
+    });
+    expect(screen.queryByText(/saved somewhere else/)).not.toBeInTheDocument();
+  });
+
+  it("does not touch a note that is only opened", async () => {
+    const core = fakeCore({ notes: [note({ id: "n1", title: "Old", body: "* star\n* list & \\[\\[x\\]\\]" })] });
+    const user = userEvent.setup();
+    render(<App initialSection="notes" />);
+    await user.click(await screen.findByRole("button", { name: /Old/ }));
+    await screen.findByRole("textbox", { name: "Note title" });
+    await new Promise((done) => setTimeout(done, 1200));
+    expect(screen.getByText(/rev 1/)).toBeInTheDocument();
+    expect(core.calls.filter((c) => c.cmd === "save_note")).toEqual([]);
   });
 });

@@ -1600,7 +1600,8 @@ export function fakeCore(options: Options = {}) {
           writeNote(n.id, n.revision, n.title, body);
           changed += 1;
         }
-        return { notes: changed, leftBehind: false };
+        const own = target.body !== renameLinks(target.body, String(args.oldTitle), target.title);
+        return { notes: changed, leftBehind: false, ownLinks: own };
       }
       case "search_notes": {
         const words = String(args.query).toLowerCase().split(/\s+/).filter(Boolean);

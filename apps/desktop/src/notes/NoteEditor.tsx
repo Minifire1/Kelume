@@ -14,7 +14,7 @@ import { LinksPanel } from "./LinksPanel";
 import { LinkSuggest, type LinkSuggestHandle } from "./LinkSuggest";
 import { SourceEditor } from "./SourceEditor";
 import { savedAt } from "./time";
-import { renameLinks, resolveTarget, titleIndex, unescapeLinks, wordSummary } from "./wikilinks";
+import { renameLinks, resolveTarget, titleIndex, wordSummary } from "./wikilinks";
 
 /** How long typing must pause before the note is saved. */
 export const SAVE_DELAY_MS = 1000;
@@ -90,6 +90,7 @@ export function NoteEditor({
   // the user is done with it (v1.4.0).
   const linkedTitle = useRef(initial.title);
   const storedTitle = useRef(initial.title);
+  const triedTitle = useRef<string | null>(null);
   // While the title is being typed, links wait.
   const titling = useRef(false);
   const index = titleIndex(notes);
@@ -195,20 +196,11 @@ export function NoteEditor({
     };
   }, []);
 
-  // Titles may have changed: draw the links again.
+  // Titles may have changed: draw the links again. Not a transaction, which
+  // could make the editor tidy up a note that was only opened.
   useEffect(() => {
-    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr);
+    if (!editor.isDestroyed) editor.view.updateState(editor.state);
   }, [editor, notes]);
-
-  // Notes written before v1.4.0 may hold `\[\[Title\]\]`: save those as links.
-  useEffect(() => {
-    const fixed = unescapeLinks(initial.body);
-    if (fixed === initial.body) return;
-    draft.current.body = fixed;
-    schedule();
-    // Once, for the note as it was opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     function onChanged() {
@@ -233,42 +225,46 @@ export function NoteEditor({
     };
   }, [initial.id, note.revision, linksStale]);
 
-  /**
-   * Passes a new title on to the links that use the old one: this note's own
-   * links here, the other notes' in the core.
-   */
+  /** Passes a new title on to the links that use the old one. */
   async function relink() {
     const before = linkedTitle.current;
     const after = storedTitle.current;
-    if (before === after || blocked.current) return;
-    linkedTitle.current = after;
-    const body = renameLinks(draft.current.body, before, after);
-    if (body !== draft.current.body && !editor.isDestroyed) {
-      draft.current.body = body;
-      setText(body);
-      editor.commands.setContent(body, { contentType: "markdown", emitUpdate: false });
-      setLoads((n) => n + 1);
-      schedule();
-    }
+    if (before === after || triedTitle.current === after || blocked.current) return;
+    triedTitle.current = after;
     try {
       const done = await api.relinkNote(initial.id, before);
-      if (done.notes > 0 || done.leftBehind) {
-        const changed = done.notes === 1 ? "Links in 1 note now use" : `Links in ${String(done.notes)} notes now use`;
+      // Links left with the old title follow the next one instead.
+      if (!done.leftBehind) linkedTitle.current = after;
+      if (done.ownLinks) renameOwnLinks(before, after);
+      if (done.leftBehind) {
         setNotice({
           tone: "ok",
-          text: [
-            done.notes > 0 ? `${changed} the new title.` : "",
-            done.leftBehind ? "Some links keep the old title, because the new one cannot name this note." : "",
-          ]
-            .join(" ")
-            .trim(),
+          text: "Links to this note keep the old title: another note has the new one, or it holds [[, ]] or |.",
         });
+      } else if (done.notes > 0) {
+        const where = done.notes === 1 ? "1 note" : `${String(done.notes)} notes`;
+        setNotice({ tone: "ok", text: `Links in ${where} now use the new title.` });
       }
       if (done.notes > 0) announceChanged("note", []);
     } catch (e) {
-      linkedTitle.current = before;
+      triedTitle.current = null;
       setNotice({ tone: "error", text: toUiError(e).message });
     }
+  }
+
+  function renameOwnLinks(before: string, after: string) {
+    draft.current.body = renameLinks(draft.current.body, before, after);
+    if (!editor.isDestroyed) {
+      const cursor = editor.state.selection.from;
+      setText(draft.current.body);
+      editor
+        .chain()
+        .setContent(draft.current.body, { contentType: "markdown", emitUpdate: false })
+        .setTextSelection(cursor)
+        .run();
+      setLoads((n) => n + 1);
+    }
+    void save();
   }
   const relinkRef = useRef(relink);
   relinkRef.current = relink;
@@ -322,6 +318,7 @@ export function NoteEditor({
     setNote(next);
     linkedTitle.current = next.title;
     storedTitle.current = next.title;
+    triedTitle.current = null;
     setText(next.body);
     editor.commands.setContent(next.body, { contentType: "markdown", emitUpdate: false });
     if (!source) {
@@ -347,9 +344,10 @@ export function NoteEditor({
 
   useEffect(() => {
     function onChangedOutside(event: Event) {
-      const { kind, ids } = (event as CustomEvent<{ kind: string; ids: string[] }>).detail;
+      // Any note may have changed: links in it follow other notes' titles.
+      const { kind } = (event as CustomEvent<{ kind: string }>).detail;
       // If it cannot be read now, the next save reports the conflict.
-      if (kind === "note" && ids.includes(initial.id)) outsideRef.current().catch(() => undefined);
+      if (kind === "note") outsideRef.current().catch(() => undefined);
     }
     window.addEventListener(ITEMS_RESTORED, onChangedOutside);
     return () => {
@@ -424,9 +422,13 @@ export function NoteEditor({
     if (!(await settle())) return;
     try {
       const next = await api.restoreNoteVersion(initial.id, versionId, saved.current.revision);
+      const before = linkedTitle.current;
       showLoaded(next);
       setState({ kind: "saved" });
       setNotice({ tone: "ok", text: "Version restored. The text it replaced is kept in the history." });
+      // The version may have had another title.
+      linkedTitle.current = before;
+      void relink();
     } catch (e) {
       const error = toUiError(e);
       if (error.code === "conflict") {
@@ -596,6 +598,23 @@ export function NoteEditor({
         </header>
         <div className="note-toolbar" role="toolbar" aria-label="Formatting">
           {!source && <FormatButtons editor={editor} />}
+          {!source && (
+            <button
+              type="button"
+              className="tool mono"
+              aria-label="Link to a note"
+              title="Link to a note"
+              onMouseDown={(e) => {
+                e.preventDefault(); // keep the cursor in the editor
+              }}
+              onClick={() => {
+                editor.view.focus();
+                editor.view.dispatch(editor.state.tr.insertText("[["));
+              }}
+            >
+              [[
+            </button>
+          )}
           <button
             type="button"
             className="tool mono tool-source"

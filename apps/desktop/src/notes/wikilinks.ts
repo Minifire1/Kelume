@@ -88,14 +88,19 @@ export function unescapeLinks(markdown: string): string {
 /** Gives a note's links to itself its new title. */
 export function renameLinks(markdown: string, oldTitle: string, newTitle: string): string {
   const old = titleKey(oldTitle);
-  return outsideCode(markdown, (part) =>
-    part.replace(/\[\[([^[\]\n|]+)(\|[^[\]\n]*)?\]\]/g, (whole, target: string, alias: string | undefined) => {
-      const hash = target.indexOf("#");
-      const name = titleKey(target) === old ? target : hash < 0 ? "" : target.slice(0, hash);
-      if (titleKey(name) !== old) return whole;
-      return `[[${newTitle}${target.slice(name.length)}${alias ?? ""}]]`;
-    }),
-  );
+  return outsideCode(markdown, (part) => {
+    let out = "";
+    let done = 0;
+    for (const link of findLinks(part)) {
+      const { target } = link;
+      const name = titleKey(target) === old ? target : target.slice(0, Math.max(target.indexOf("#"), 0));
+      if (titleKey(name) !== old) continue;
+      const at = part.indexOf(target, link.from + 2);
+      out += part.slice(done, at) + newTitle;
+      done = at + name.trimEnd().length;
+    }
+    return out + part.slice(done);
+  });
 }
 
 /** Words a reader reads: marks, link addresses and list numbers do not count. */
@@ -105,6 +110,8 @@ export function countWords(markdown: string): number {
     .replace(/\]\([^)\n]*\)/g, "]")
     .replace(/^\s*(?:```|~~~).*$/gm, " ")
     .replace(/^\s*\d+[.)]\s/gm, " ")
+    // The rich editor saves an empty line as &nbsp; and "&" as &amp;.
+    .replace(/&(?:nbsp|amp|lt|gt);/g, " ")
     .split(/\s+/)
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }

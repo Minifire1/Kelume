@@ -194,7 +194,7 @@ fn the_main_window_can_use_the_command_api() {
     assert_eq!(links["linkedFrom"], json!([]));
     let relinked = invoke(&main, APP_ORIGIN, "relink_note", json!({ "noteId": made[0], "oldTitle": "Twin" }))
         .expect("relink_note is allowed");
-    assert_eq!(relinked, json!({ "notes": 0, "leftBehind": false }));
+    assert_eq!(relinked, json!({ "notes": 0, "leftBehind": false, "ownLinks": false }));
 }
 
 #[test]

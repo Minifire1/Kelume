@@ -119,6 +119,43 @@ describe("M4 notes and search", () => {
     }
   });
 
+  it("links notes, lists the links and gives them a note's new title", async () => {
+    const dataDir = freshDataDir();
+    const app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await openNotes(page);
+      const title = page.getByRole("textbox", { name: "Note title" });
+      const newNote = page.getByRole("button", { name: "New note", exact: true }).first();
+      await newNote.click();
+      await title.fill("Garden");
+      await page.keyboard.press("Enter");
+      await page.getByText(/^Saved .* · rev \d+$/).waitFor();
+      await newNote.click();
+      await page.waitForFunction(() => document.querySelector(".note-title")?.value === "Untitled");
+      await title.fill("Diary");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("weeded the [[gar");
+      await page.getByRole("listbox", { name: "Link to a note" }).getByRole("option", { name: "Garden" }).waitFor();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(" today");
+      await page.locator(".wikilink", { hasText: "[[Garden]]" }).click({ modifiers: ["Control"] });
+      await page.getByRole("button", { name: "Links 1" }).click();
+      const panel = page.getByRole("complementary", { name: "Note links" });
+      await panel.getByText("weeded the Garden today").waitFor();
+      await title.fill("Allotment");
+      await page.keyboard.press("Enter");
+      await page.getByText("Links in 1 note now use the new title.").waitFor();
+      await panel.getByText("weeded the Allotment today").waitFor();
+    } finally {
+      await app.close();
+    }
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
+    const row = db.prepare("SELECT body FROM notes WHERE title = 'Diary'").get();
+    db.close();
+    assert.equal(row.body, "weeded the [[Allotment]] today");
+  });
+
   it("rebuilds a lost search index when it starts", async () => {
     const dataDir = freshDataDir();
     let app = await launch(dataDir);

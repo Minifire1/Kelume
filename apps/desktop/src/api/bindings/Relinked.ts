@@ -12,4 +12,9 @@ notes: number,
  * Some links keep the old title: an older note already has the new
  * one, or it holds characters a link cannot (`|`, `[[` or `]]`).
  */
-leftBehind: boolean, };
+leftBehind: boolean, 
+/**
+ * The renamed note links to itself. Its open editor should give those
+ * links the new title.
+ */
+ownLinks: boolean, };

@@ -99,6 +99,23 @@ folder), or use **move** beside a folder's name to pick where it goes. **History
 version too. **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
 or all notes can be exported as `.md` files.
 
+Each note shows its **word count** and reading time (at 230 words a minute) under the title.
+
+## Links between notes
+
+Type `[[` in a note (or press **[[** in the toolbar) and pick another note from the list. The link
+is ordinary text you can edit: `[[Title]]`, or `[[Title|other words]]` to say it your own way.
+**Ctrl+click** a link to open the note. A dashed link names a note that does not exist yet;
+Ctrl+click creates it. The Markdown view takes links too, without the list or the clicks.
+
+**Links** in a note's header opens a panel with the notes that link to it, each with the text around
+the link, and the notes it links to. The number on the button is how many notes link here.
+
+When you change a note's title, links to it get the new title once you leave the title box, and so
+do links to notes renamed with **Rename** after **Select**. If another note already has the new
+title, the links stay as they were and Kelume says so. Of several notes with the same title, a link
+means the oldest. Links to a note in the trash work again once it is restored.
+
 ## Many at once and the trash
 
 **Select** above the chat list or the notes list (or Ctrl+click a row) turns each row into a tick box.
