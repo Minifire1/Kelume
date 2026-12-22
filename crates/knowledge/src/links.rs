@@ -37,7 +37,7 @@ fn link_at(text: &str, at: usize) -> Option<WikiLink> {
         close += 1;
     }
     let content = &line[..close];
-    if content.contains("[[") {
+    if content.contains("[[") || (content.starts_with('[') && !content.contains(']')) {
         return None; // the link, if any, starts at the inner brackets
     }
     let end = inner + close;
