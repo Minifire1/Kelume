@@ -1580,14 +1580,16 @@ export function fakeCore(options: Options = {}) {
           .flatMap((n) => {
             const mentions = n.body
               .split("\n")
-              .filter((line) => findLinks(line).some((l) => resolveTarget(index, l.target)?.id === target.id));
+              .filter((line) => findLinks(line).some((l) => resolveTarget(index, l.target)?.id === target.id))
+              .map((line) => line.replace(/^[-#>]\s+/, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1"));
             return mentions.length ? [{ note: summary(n), links: mentions.length, mentions }] : [];
           });
         const linksTo = findLinks(target.body).map((l) => {
           const found = resolveTarget(index, l.target);
           return { title: l.target, note: found ? summary(found) : null };
         });
-        return { linkedFrom, linksTo };
+        const once = [...new Map(linksTo.map((l) => [l.note?.id ?? l.title.toLowerCase(), l])).values()];
+        return { linkedFrom, linksTo: once };
       }
       case "relink_note": {
         const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
