@@ -73,8 +73,6 @@ export function NotesSection({
   const labels = useLabels();
   const [chats, setChats] = useState<Conversation[]>([]);
   const [duplicatesOpen, setDuplicatesOpen] = useState(false);
-  /** Bumped to show the open note afresh after it was changed from outside. */
-  const [editorLoads, setEditorLoads] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const withApproval = useApproval();
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
@@ -123,6 +121,7 @@ export function NotesSection({
     if (trashRequest === null) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a request from outside the section
     setTrashOpen(true);
+    setDuplicatesOpen(false);
     onTrashTaken?.();
   }, [trashRequest, onTrashTaken]);
 
@@ -140,27 +139,17 @@ export function NotesSection({
     setDuplicatesOpen(true);
   }
 
-  // Undo, a rename or a merge changed notes or chats: show them again.
-  const openId = current?.id ?? null;
+  // Undo, a rename or a merge changed notes or chats: list them again. An
+  // open note takes in the change itself (NoteEditor).
   useEffect(() => {
-    function onRestored(event: Event) {
-      const { kind, ids } = (event as CustomEvent<{ kind: string; ids: string[] }>).detail;
+    function onRestored() {
       void reload();
-      if (kind === "note" && openId !== null && ids.includes(openId)) {
-        api.note(openId).then(
-          (note) => {
-            setCurrent((c) => (c?.id === note.id ? note : c));
-            setEditorLoads((n) => n + 1);
-          },
-          () => undefined,
-        );
-      }
     }
     window.addEventListener(ITEMS_RESTORED, onRestored);
     return () => {
       window.removeEventListener(ITEMS_RESTORED, onRestored);
     };
-  }, [reload, openId]);
+  }, [reload]);
 
   const select = useCallback(async (id: string) => {
     setNotice(null);
@@ -350,7 +339,7 @@ export function NotesSection({
           />
         ) : current ? (
           <NoteEditor
-            key={`${current.id}:${String(editorLoads)}`}
+            key={current.id}
             initial={current}
             folders={folders}
             onChanged={upsert}

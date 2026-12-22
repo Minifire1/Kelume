@@ -6,6 +6,7 @@ import { api, toUiError, type Folder, type Note } from "../api/client";
 import { useLabels } from "../organize/labels";
 import { TagText } from "../organize/marks";
 import { splitQuickTags } from "../organize/quickTag";
+import { ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { noteExtensions, noteMarkdown } from "./extensions";
 import { HistoryPanel } from "./HistoryPanel";
@@ -168,6 +169,30 @@ export function NoteEditor({ initial, folders, onChanged, onTrashed, onCreated, 
     setLoads((n) => n + 1);
     onChanged(next);
   }
+
+  /** A bulk rename, a merge or its undo changed this note (v1.3.5). */
+  async function takeOutsideChange() {
+    await inFlight.current;
+    // Edits not saved yet are never dropped: saving them reports the conflict.
+    if (isDirty() || blocked.current) return;
+    const current = await api.note(initial.id);
+    if (isDirty() || current.revision === saved.current.revision) return;
+    showLoaded(current);
+  }
+  const outsideRef = useRef(takeOutsideChange);
+  outsideRef.current = takeOutsideChange;
+
+  useEffect(() => {
+    function onChangedOutside(event: Event) {
+      const { kind, ids } = (event as CustomEvent<{ kind: string; ids: string[] }>).detail;
+      // If it cannot be read now, the next save reports the conflict.
+      if (kind === "note" && ids.includes(initial.id)) outsideRef.current().catch(() => undefined);
+    }
+    window.addEventListener(ITEMS_RESTORED, onChangedOutside);
+    return () => {
+      window.removeEventListener(ITEMS_RESTORED, onChangedOutside);
+    };
+  }, [initial.id]);
 
   async function discardMine() {
     try {

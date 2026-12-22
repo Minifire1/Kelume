@@ -67,6 +67,11 @@ describe("v1.3.5 duplicate notes", () => {
     await user.keyboard("duplicate");
     await user.click(await screen.findByRole("option", { name: /Find duplicate notes/ }));
     expect(await screen.findByRole("heading", { name: "Duplicates" })).toBeInTheDocument();
+    // Asking for the trash from there leaves the duplicates.
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("notes trash");
+    await user.click(await screen.findByRole("option", { name: /Open the notes trash/ }));
+    expect(screen.queryByRole("heading", { name: "Duplicates" })).not.toBeInTheDocument();
   });
 });
 
@@ -131,6 +136,29 @@ describe("v1.3.5 bulk rename and retag", () => {
     await waitFor(() => {
       expect(titles()).toEqual(["One", "Two"]);
     });
+  });
+
+  it("shows the new title in the open note, and keeps edits not saved yet", async () => {
+    const core = fakeCore({ notes: [note({ id: "n1", title: "One" }), note({ id: "n2", title: "Two" })] });
+    render(<App initialSection="notes" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /One/ }));
+    const title = await screen.findByRole("textbox", { name: "Note title" });
+    const { bar } = await select([/One/, /Two/]);
+    await user.click(bar.getByRole("button", { name: "Rename" }));
+    await user.type(screen.getByRole("textbox", { name: "Text to add" }), "Trip ");
+    await user.click(screen.getByRole("button", { name: "Rename 2" }));
+    await waitFor(() => {
+      expect(title).toHaveValue("Trip One");
+    });
+    // Typing, then Undo before the pause that saves: the typed title stays.
+    await user.type(title, " mine");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => {
+      expect(core.notes().find((n) => n.id === "n1")?.title).toBe("One");
+    });
+    expect(await screen.findByRole("button", { name: /keep both/i }, { timeout: 3000 })).toBeInTheDocument();
+    expect(title).toHaveValue("Trip One mine");
   });
 
   it("replaces every tag on the selection with one", async () => {

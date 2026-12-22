@@ -259,11 +259,11 @@ function Group({
 
 /** Puts a merge back: the notes out of the trash, the kept note's text and tags as before. */
 async function undoMerge(done: MergedNotes) {
+  if (done.addedTags.length > 0) await api.tagItems("note", [done.note.id], [], done.addedTags);
   await api.restoreItems("note", done.trashed);
   if (done.previousVersionId !== null) {
     // The note may have been edited since: its revision now is what counts.
     const now = await api.note(done.note.id);
     await api.restoreNoteVersion(done.note.id, done.previousVersionId, now.revision);
   }
-  if (done.addedTags.length > 0) await api.tagItems("note", [done.note.id], [], done.addedTags);
 }
