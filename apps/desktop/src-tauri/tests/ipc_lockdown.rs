@@ -53,7 +53,7 @@ fn the_main_window_can_use_the_command_api() {
     let main = window(&app, "main");
 
     let info = invoke(&main, APP_ORIGIN, "app_info", json!({})).expect("app_info is allowed");
-    assert_eq!(info["schemaVersion"], 12);
+    assert_eq!(info["schemaVersion"], 13);
     assert_eq!(info["auditChain"]["intact"], true);
 
     let prefs = invoke(&main, APP_ORIGIN, "set_theme", json!({ "theme": "dark" })).expect("set_theme is allowed");
@@ -163,6 +163,31 @@ fn the_main_window_can_use_the_command_api() {
     let left = invoke(&main, APP_ORIGIN, "delete_smart_list", json!({ "smartListId": saved["id"] }))
         .expect("delete_smart_list is allowed");
     assert_eq!(left, json!([]));
+
+    // v1.3.5: duplicates, merging, chats in note folders and renaming many items.
+    let mut made = Vec::new();
+    for title in ["Twin", "Twin copy"] {
+        let note = invoke(&main, APP_ORIGIN, "create_note", json!({ "folderId": null, "title": title }))
+            .expect("create_note is allowed");
+        let body = "The very same words in both of these notes";
+        let args = json!({ "noteId": note["id"], "baseRevision": 1, "title": title, "body": body });
+        invoke(&main, APP_ORIGIN, "save_note", args).expect("save_note is allowed");
+        made.push(note["id"].clone());
+    }
+    let groups = invoke(&main, APP_ORIGIN, "duplicate_notes", json!({})).expect("duplicate_notes is allowed");
+    assert_eq!(groups[0]["notes"][1]["alike"], 100);
+    let merge = json!({ "keepId": made[0], "otherIds": [made[1]] });
+    let preview = invoke(&main, APP_ORIGIN, "preview_merge", merge.clone()).expect("preview_merge is allowed");
+    assert!(preview[0]["text"].is_null());
+    let merged = invoke(&main, APP_ORIGIN, "merge_notes", merge).expect("merge_notes is allowed");
+    assert_eq!(merged["trashed"], json!([made[1]]));
+    let titles = json!([{ "id": made[0], "title": "One twin" }]);
+    let before = invoke(&main, APP_ORIGIN, "rename_items", json!({ "kind": "note", "titles": titles }))
+        .expect("rename_items is allowed");
+    assert_eq!(before[0]["title"], "Twin");
+    let missing = json!({ "ids": ["missing"], "folderId": null });
+    let refused = invoke(&main, APP_ORIGIN, "set_chat_folder", missing).expect_err("there is no such chat");
+    assert_eq!(refused["code"], "not_found", "set_chat_folder is allowed and reaches the core");
 }
 
 #[test]

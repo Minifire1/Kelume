@@ -38,6 +38,10 @@ import type { ReplyTime } from "./bindings/ReplyTime";
 import type { ThemePreference } from "./bindings/ThemePreference";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { UsageEntry } from "./bindings/UsageEntry";
+import type { DuplicateGroup } from "./bindings/DuplicateGroup";
+import type { ItemTitle } from "./bindings/ItemTitle";
+import type { MergeAddition } from "./bindings/MergeAddition";
+import type { MergedNotes } from "./bindings/MergedNotes";
 import type { Folder } from "./bindings/Folder";
 import type { Note } from "./bindings/Note";
 import type { NoteSummary } from "./bindings/NoteSummary";
@@ -61,6 +65,10 @@ import type { SelectionExport } from "./bindings/SelectionExport";
 import type { TrashRetention } from "./bindings/TrashRetention";
 
 export type {
+  DuplicateGroup,
+  ItemTitle,
+  MergeAddition,
+  MergedNotes,
   ApiError,
   AppInfo,
   ApprovalAnswer,
@@ -373,6 +381,20 @@ export const api = {
   deleteSmartList: (smartListId: string) => invoke<SmartList[]>("delete_smart_list", { smartListId }),
   /** Up to three tag ideas from the local model; nothing is tagged until accepted. Recorded. */
   suggestTags: (kind: ItemKind, id: string) => recorded(invoke<string[]>("suggest_tags", { kind, id })),
+  /** Groups of near-identical notes, worked out on this PC (v1.3.5). */
+  duplicateNotes: () => invoke<DuplicateGroup[]>("duplicate_notes"),
+  /** What merging the others into the kept note would add; writes nothing. */
+  previewMerge: (keepId: string, otherIds: string[]) =>
+    invoke<MergeAddition[]>("preview_merge", { keepId, otherIds }),
+  /** Adds what only the others say, takes their tags and moves them to the trash. */
+  mergeNotes: (keepId: string, otherIds: string[]) =>
+    recorded(invoke<MergedNotes>("merge_notes", { keepId, otherIds })),
+  /** Puts chats in a note folder, or out of it with null (v1.3.5). */
+  setChatFolder: (ids: string[], folderId: string | null) =>
+    invoke<ItemLabels[]>("set_chat_folder", { ids, folderId }),
+  /** Renames several items at once; resolves with the titles they had. */
+  renameItems: (kind: ItemKind, titles: ItemTitle[]) =>
+    recorded(invoke<ItemTitle[]>("rename_items", { kind, titles })),
 
   folders: () => invoke<Folder[]>("folders"),
   createFolder: (parentId: string | null, name: string) =>

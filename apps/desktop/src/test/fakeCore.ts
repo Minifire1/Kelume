@@ -50,9 +50,9 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 20,
-  appVersion: "1.3.4",
-  schemaVersion: 12,
+  apiVersion: 24,
+  appVersion: "1.3.5",
+  schemaVersion: 13,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -123,7 +123,11 @@ interface Options {
   notes?: Note[];
   folders?: Folder[];
   /** Pins, color marks and tags that exist at startup (v1.3.0). */
-  labels?: (Omit<ItemLabels, "group" | "archivedAt"> & { group?: string | null; archivedAt?: string | null })[];
+  labels?: (Omit<ItemLabels, "group" | "archivedAt" | "folder"> & {
+    group?: string | null;
+    archivedAt?: string | null;
+    folder?: string | null;
+  })[];
   /** Saved filters at startup (v1.3.4). */
   smartLists?: SmartList[];
   /** What the local model answers to "suggest tags" (v1.3.4). */
@@ -463,18 +467,33 @@ export function fakeCore(options: Options = {}) {
   };
 
   // ---- Pins, color marks and tags, as crates/api keeps them (v1.3.0) ----
-  const labelMap = new Map<string, ItemLabels>((options.labels ?? []).map((l) => [`${l.kind}:${l.id}`, { ...l, group: l.group ?? null, archivedAt: l.archivedAt ?? null }]));
+  const labelMap = new Map<string, ItemLabels>(
+    (options.labels ?? []).map((l) => [
+      `${l.kind}:${l.id}`,
+      { ...l, group: l.group ?? null, archivedAt: l.archivedAt ?? null, folder: l.folder ?? null },
+    ]),
+  );
   const itemExists = (kind: ItemKind, id: string) =>
     kind === "chat" ? liveChat(id) : notes.get(id)?.trashedAt === null;
   const labelsOf = (kind: ItemKind, id: string): ItemLabels =>
-    labelMap.get(`${kind}:${id}`) ?? { kind, id, pinnedAt: null, color: null, tags: [], group: null, archivedAt: null };
+    labelMap.get(`${kind}:${id}`) ?? {
+      kind,
+      id,
+      pinnedAt: null,
+      color: null,
+      tags: [],
+      group: null,
+      archivedAt: null,
+      folder: null,
+    };
   const storeLabels = (next: ItemLabels): ItemLabels => {
     if (
       next.pinnedAt === null &&
       next.color === null &&
       next.tags.length === 0 &&
       next.group === null &&
-      next.archivedAt === null
+      next.archivedAt === null &&
+      next.folder === null
     ) {
       labelMap.delete(`${next.kind}:${next.id}`);
     }
@@ -1301,6 +1320,7 @@ export function fakeCore(options: Options = {}) {
         const view = folderView(folder);
         if (view.notes > 0 || view.folders > 0) fail("invalid_input", "The folder is not empty. Move or delete what it holds first.");
         for (const n of trashed()) if (n.folderId === folder.id) n.folderId = null;
+        for (const l of [...labelMap.values()]) if (l.folder === folder.id) storeLabels({ ...l, folder: null });
         record("folder.delete", folder.id, "allow", "ordinary");
         folders.delete(folder.id);
         return null;
@@ -1407,6 +1427,69 @@ export function fakeCore(options: Options = {}) {
           const current = labelsOf(kind, id);
           return storeLabels({ ...current, archivedAt: at === null ? null : (current.archivedAt ?? at) });
         });
+      }
+      case "set_chat_folder": {
+        const ids = selection(args);
+        const folder = (args.folderId as string | null) ?? null;
+        if (folder !== null && !folders.has(folder)) fail("not_found", "This folder no longer exists.");
+        for (const id of ids) if (!liveChat(id)) fail("not_found", "That item no longer exists.");
+        return ids.map((id) => storeLabels({ ...labelsOf("chat", id), folder }));
+      }
+      case "rename_items": {
+        const chat = args.kind === "chat";
+        const titles = args.titles as { id: string; title: string }[];
+        for (const t of titles) {
+          if (!t.title.trim()) fail("invalid_input", "Every title needs at least one character. Nothing was renamed.");
+          if (!itemExists(args.kind as ItemKind, t.id)) fail("not_found", "That item no longer exists.");
+        }
+        const before: { id: string; title: string }[] = [];
+        for (const t of titles) {
+          const item = chat ? conversations.get(t.id) : notes.get(t.id);
+          if (!item || item.title === t.title.trim()) continue;
+          before.push({ id: t.id, title: item.title });
+          if (chat) item.title = t.title.trim();
+          else {
+            const n = item as Note;
+            writeNote(n.id, n.revision, t.title.trim(), n.body);
+            record("note.write", n.id, "allow", "ordinary");
+          }
+        }
+        return before;
+      }
+      case "duplicate_notes": {
+        // Only exact copies: the real likeness rules are tested in Rust.
+        const groups = new Map<string, Note[]>();
+        for (const n of live().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+          if (n.body.trim()) groups.set(n.body.trim(), [...(groups.get(n.body.trim()) ?? []), n]);
+        }
+        return [...groups.values()]
+          .filter((g) => g.length > 1)
+          .map((g) => ({
+            notes: g.map((n) => ({ note: summary(n), snippet: n.body, words: n.body.split(/\s+/).length, alike: 100 })),
+          }));
+      }
+      case "preview_merge":
+      case "merge_notes": {
+        const keep = notes.get(String(args.keepId)) ?? fail("not_found", "This note no longer exists.");
+        const others = (args.otherIds as string[]).map((id) => notes.get(id) ?? fail("not_found", "This note no longer exists."));
+        let body = keep.body;
+        const additions = others.map((o) => {
+          const lines = o.body.split("\n").filter((line) => line.trim() && !body.split("\n").includes(line));
+          const text = lines.length ? lines.join("\n") : null;
+          if (text !== null) body = `${body}\n\n## From “${o.title}”\n\n${text}\n`;
+          return { noteId: o.id, title: o.title, text };
+        });
+        if (cmd === "preview_merge") return additions;
+        const previous = body === keep.body ? null : (versions.get(keep.id)?.[0]?.id ?? null);
+        if (body !== keep.body) writeNote(keep.id, keep.revision, keep.title, body);
+        for (const o of others) o.trashedAt = now();
+        record("note.write", keep.id, "allow", "ordinary");
+        return {
+          note: { ...(notes.get(keep.id) ?? keep) },
+          previousVersionId: previous,
+          trashed: others.map((o) => o.id),
+          addedTags: [],
+        };
       }
       case "smart_lists":
         return smartLists.map((l) => ({ ...l }));

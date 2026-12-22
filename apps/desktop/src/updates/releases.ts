@@ -14,6 +14,14 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.3.5",
+    summary: "Find and merge duplicate notes, keep chats in note folders, rename many at once, and restore from Ctrl+K.",
+    notes: `- **Duplicates.** **Duplicates** at the foot of the notes list (or "Find duplicate notes" in **Ctrl+K**) shows notes whose text is nearly the same. Pick which to keep and see what would be added first. **Merge** adds what only the others say to it and moves them to the trash. **Undo** puts it all back. It runs on this PC, with no model.
+- **Chats in note folders.** A chat's **⋯** menu (or **Folder** after **Select**) puts it in one of your note folders. It shows under the folder in Notes and stays in the chat list. Drag it between folders there.
+- **Recently deleted.** **Ctrl+K** and **Ctrl+O** list what you deleted last. Pick one to restore and open it.
+- **Rename many.** **Rename** after **Select** adds text before or after the titles, finds and replaces, or numbers them, showing the new titles first. **Replace all** beside **Tag** swaps the selection's tags for one.`,
+  },
+  {
     version: "1.3.4",
     summary: "Archive, smart lists, your pinned items on Home, and tag ideas from your local model.",
     notes: `- **Archive.** **Archive** in a chat's or note's **⋯** menu (or after **Select**) hides it from the list, Home and Ctrl+O without deleting anything. **Archived** at the foot of each list shows them; **Take out of the archive** brings one back. In Ctrl+O an archived item still turns up when you type its name.

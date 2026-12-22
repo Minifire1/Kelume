@@ -3,6 +3,7 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { api, toUiError, type Folder, type NoteSummary, type SearchHit } from "../api/client";
 import { shortDate } from "../chat/format";
 import { rankByName } from "../lib/match";
+import { restoreDeleted, useRecentlyDeleted, type Deleted } from "../organize/deleted";
 import type { Command } from "../shell/commands";
 
 interface Props {
@@ -21,10 +22,14 @@ interface Props {
    */
   commands?: readonly Command[];
   onRun?: (command: Command) => void;
+  /** Open mode: after a deleted chat or note was restored from here (v1.3.5). */
+  onRestored?: (item: Deleted) => void;
 }
 
 /** Commands shown under a typed query, above the notes. */
 const MAX_COMMANDS = 5;
+/** Recently deleted items listed (before typing, and among the matches). */
+const MAX_DELETED = 3;
 
 /** Recent notes listed in attach mode before anything is typed. */
 const RECENT_NOTES = 8;
@@ -38,7 +43,15 @@ const SEARCH_DELAY_MS = 120;
  * of one); titles count more than text. Arrow keys move, Enter opens or
  * runs, Escape closes.
  */
-export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], commands = [], onRun }: Props) {
+export function SearchPalette({
+  onOpen,
+  onClose,
+  mode = "open",
+  skip = [],
+  commands = [],
+  onRun,
+  onRestored,
+}: Props) {
   const attach = mode === "attach";
   const title = attach ? "Attach a note" : "Search notes and commands";
   const verb = attach ? "attaches" : "opens";
@@ -47,7 +60,8 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
-  const [active, setActive] = useState(0);
+  /** Null until the user moves: the first command or note. */
+  const [active, setActive] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState<SearchHit[] | null>(null);
 
@@ -83,7 +97,7 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
         .then((found) => {
           if (cancelled) return;
           setHits(found);
-          setActive(0);
+          setActive(null);
           setError(null);
         })
         .catch((e: unknown) => {
@@ -101,11 +115,19 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
   const shown = found?.filter((h) => !skip.includes(h.note.id)).slice(0, query.trim() ? undefined : RECENT_NOTES) ?? null;
   const typed = query.trim();
   const commandRows = attach ? [] : typed ? rankByName(commands, typed, commandNames).slice(0, MAX_COMMANDS) : commands;
-  const rows: Row[] = [
+  const gone = useRecentlyDeleted(!attach);
+  const deletedRows = attach ? [] : (typed ? rankByName(gone, typed, (d) => [d.title]) : gone).slice(0, MAX_DELETED);
+  // Before typing, the recently deleted sit at the top where they can be
+  // seen, and the highlight still starts below them; after typing they are last.
+  const above = typed ? 0 : deletedRows.length;
+  const rest: Row[] = [
     ...commandRows.map((command) => ({ kind: "command" as const, command })),
     ...(shown ?? []).map((hit) => ({ kind: "note" as const, hit })),
   ];
-  const current = rows.length ? Math.min(active, rows.length - 1) : 0;
+  const restored: Row[] = deletedRows.map((item) => ({ kind: "deleted" as const, item }));
+  const rows: Row[] = typed ? [...rest, ...restored] : [...restored, ...rest];
+  const picked = active ?? (rest.length ? above : 0);
+  const current = rows.length ? Math.min(picked, rows.length - 1) : 0;
   const words = query.split(/\s+/).filter(Boolean);
   const folderName = (id: string | null) => folders.find((f) => f.id === id)?.name;
 
@@ -131,10 +153,48 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
 
   function choose(row: Row) {
     if (row.kind === "command") onRun?.(row.command);
-    else onOpen(row.hit.note);
+    else if (row.kind === "note") onOpen(row.hit.note);
+    else restore(row.item);
+  }
+
+  function restore(item: Deleted) {
+    restoreDeleted(item).then(
+      () => {
+        onRestored?.(item);
+      },
+      (e: unknown) => {
+        setError(toUiError(e).message);
+      },
+    );
   }
 
   const optionId = (i: number) => `${listId}-${String(i)}`;
+  const deletedOptions = deletedRows.map((item, n) => {
+    const i = (typed ? rest.length : 0) + n;
+    return (
+      <li
+        key={`deleted-${item.id}`}
+        id={optionId(i)}
+        role="option"
+        aria-selected={i === current}
+        className="palette-hit palette-deleted"
+        onMouseEnter={() => {
+          setActive(i);
+        }}
+        onClick={() => {
+          restore(item);
+        }}
+      >
+        <span className="palette-hit-title">
+          <span className="palette-kind mono" data-kind={item.kind}>
+            Restore {item.kind}
+          </span>
+          {item.title}
+        </span>
+        <span className="palette-hit-meta mono">deleted {shortDate(item.trashedAt)}</span>
+      </li>
+    );
+  });
   return (
     <dialog
       ref={ref}
@@ -165,7 +225,7 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setActive(0);
+            setActive(null);
           }}
           onKeyDown={onKey}
         />
@@ -181,7 +241,10 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
         role="listbox"
         aria-label={attach ? "Matching notes" : "Commands and matching notes"}
       >
-        {commandRows.map((command, i) => (
+        {!typed && deletedOptions}
+        {commandRows.map((command, n) => {
+          const i = above + n;
+          return (
           <li
             key={`command-${command.id}`}
             id={optionId(i)}
@@ -203,9 +266,10 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
             </span>
             {command.shortcut && <kbd className="palette-hit-meta mono">{command.shortcut}</kbd>}
           </li>
-        ))}
+          );
+        })}
         {shown?.map((hit, n) => {
-          const i = commandRows.length + n;
+          const i = above + commandRows.length + n;
           return (
             <li
               key={hit.note.id}
@@ -234,6 +298,7 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
             </li>
           );
         })}
+        {Boolean(typed) && deletedOptions}
       </ul>
       <p className="palette-foot mono hint" aria-live="polite">
         {shown === null
@@ -246,7 +311,9 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
             ? query.trim()
               ? commandRows.length
                 ? `${String(commandRows.length)} ${commandRows.length === 1 ? "command" : "commands"} · no note contains every word`
-                : `No command or note matches “${query.trim()}”.`
+                : deletedRows.length
+                  ? `No command or note matches “${query.trim()}” · Enter restores from the trash`
+                  : `No command or note matches “${query.trim()}”.`
               : "No notes to attach yet. Write one in Notes first."
             : query.trim()
               ? `${String(shown.length)} ${shown.length === 1 ? "note" : "notes"} · ↑↓ to move · Enter ${verb}`
@@ -256,7 +323,10 @@ export function SearchPalette({ onOpen, onClose, mode = "open", skip = [], comma
   );
 }
 
-type Row = { kind: "command"; command: Command } | { kind: "note"; hit: SearchHit };
+type Row =
+  | { kind: "command"; command: Command }
+  | { kind: "note"; hit: SearchHit }
+  | { kind: "deleted"; item: Deleted };
 
 function commandNames(command: Command): string[] {
   return [command.label, ...(command.keywords ?? [])];

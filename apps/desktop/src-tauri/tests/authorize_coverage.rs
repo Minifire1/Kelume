@@ -167,6 +167,11 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("create_smart_list", Exempt("saves a filter in the database only")),
     ("delete_smart_list", Exempt("removes a saved filter; no chat or note changes")),
     ("suggest_tags", Audited("provider.send")),
+    ("duplicate_notes", Exempt("reads the database and compares notes on this PC; sends nothing")),
+    ("preview_merge", Exempt("reads two or more notes; writes nothing")),
+    ("merge_notes", Audited("note.write")),
+    ("set_chat_folder", Exempt("puts chats in or out of a note folder in the database only, like set_chat_group")),
+    ("rename_items", Audited("note.write")),
 ];
 
 /// The command names declared in build.rs.
@@ -244,6 +249,15 @@ async fn every_sensitive_command_records_a_decision() {
                 assert_eq!(named.title, "Hello from the mock");
             }
             "suggest_tags" => drop(api.suggest_tags(kelume_api::ItemKind::Chat, &id).await.unwrap()),
+            "merge_notes" => {
+                let (kept, copy) = (api.create_note(None, "Kept").unwrap(), api.create_note(None, "Copy").unwrap());
+                api.merge_notes(&kept.id, &[copy.id]).unwrap();
+            }
+            "rename_items" => {
+                let note = api.create_note(None, "Before").unwrap();
+                let title = kelume_api::ItemTitle { id: note.id, title: "After".into() };
+                api.rename_items(kelume_api::ItemKind::Note, &[title]).unwrap();
+            }
             "set_reply_length" => drop(api.set_reply_length(kelume_api::ReplyLength::Short).unwrap()),
             "set_conversation_model" => drop(api.set_conversation_model(&id, "ollama", "gemma3:4b").unwrap()),
             "save_anthropic_key" => drop(api.save_anthropic_key(kelume_ai::testing::MockAnthropic::KEY).await.unwrap()),

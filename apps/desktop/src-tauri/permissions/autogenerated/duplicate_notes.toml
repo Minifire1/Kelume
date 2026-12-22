@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-duplicate-notes"
+description = "Enables the duplicate_notes command without any pre-configured scope."
+commands.allow = ["duplicate_notes"]
+
+[[permission]]
+identifier = "deny-duplicate-notes"
+description = "Denies the duplicate_notes command without any pre-configured scope."
+commands.deny = ["duplicate_notes"]

@@ -9,6 +9,7 @@
 //! are never logged.
 
 mod export;
+mod similar;
 mod snippet;
 
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use kelume_store::{
 };
 
 pub use export::{export_text, file_stem, folder_dir_name};
+pub use similar::percent_alike;
 pub use snippet::snippet;
 
 /// Longest title, in characters.
@@ -88,6 +90,26 @@ pub struct SearchHit {
     pub note: NoteSummaryRow,
     /// Plain text around the first match (or the start of the note).
     pub snippet: String,
+}
+
+/// What merging would add to the kept note from one of the others.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MergeAddition {
+    pub note_id: String,
+    pub title: String,
+    /// Markdown found in that note and not in the kept one (nor added from
+    /// a note before it). `None` if it has nothing new.
+    pub text: Option<String>,
+}
+
+/// A merge worked out but not written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MergePlan {
+    pub kept: NoteRow,
+    /// One per other note, in the order given.
+    pub additions: Vec<MergeAddition>,
+    /// The kept note's text with every addition.
+    pub body: String,
 }
 
 pub struct Notes {
@@ -379,6 +401,52 @@ impl Notes {
         }
         let note = self.write(id, base_revision, &version.title, &version.body, self.now(), i64::MAX)?;
         tracing::info!(note = %id, version = %version_id, "version restored");
+        Ok(note)
+    }
+
+    // ---- Duplicates (v1.3.5) ----
+
+    /// Notes not in the trash whose texts are near-identical, in groups.
+    /// Within a group, and between groups, the most recently changed comes
+    /// first.
+    pub fn duplicates(&self) -> Result<Vec<Vec<NoteRow>>> {
+        let mut notes = self.store.all_notes()?;
+        notes.sort_by(|a, b| b.updated_at_ms.cmp(&a.updated_at_ms).then_with(|| b.id.cmp(&a.id)));
+        let texts: Vec<&str> = notes.iter().map(|n| n.body.as_str()).collect();
+        let groups = similar::similar_groups(&texts);
+        Ok(groups.into_iter().map(|g| g.into_iter().map(|i| notes[i].clone()).collect()).collect())
+    }
+
+    /// Works out what the kept note would become with the others merged
+    /// into it: its own text, then what only the others say, each part under
+    /// a heading naming the note it came from. Writes nothing.
+    pub fn plan_merge(&self, keep_id: &str, other_ids: &[String]) -> Result<MergePlan> {
+        let kept = self.live_note(keep_id)?;
+        let mut body = kept.body.clone();
+        let mut additions = Vec::with_capacity(other_ids.len());
+        for id in other_ids {
+            let other = self.live_note(id)?;
+            let text = similar::only_in_other(&body, &other.body);
+            if let Some(text) = &text {
+                body = similar::with_addition(&body, &other.title, text);
+            }
+            additions.push(MergeAddition { note_id: other.id, title: other.title, text });
+        }
+        check_body(&body)?;
+        Ok(MergePlan { kept, additions, body })
+    }
+
+    /// Writes a merge from [`Notes::plan_merge`] into the kept note. The
+    /// text it had stays in the history as its own version. The other notes
+    /// are not touched. Needs a `note.write` permit for the kept note.
+    pub fn write_merge(&self, permit: &Permit, plan: &MergePlan) -> Result<NoteRow> {
+        let kept = &plan.kept;
+        require(permit, Action::NoteWrite, &kept.id)?;
+        if plan.body == kept.body {
+            return Ok(kept.clone());
+        }
+        let note = self.write(&kept.id, kept.revision, &kept.title, &plan.body, self.now(), i64::MAX)?;
+        tracing::info!(note = %note.id, from = plan.additions.len(), "notes merged");
         Ok(note)
     }
 

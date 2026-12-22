@@ -53,6 +53,8 @@ interface LabelsValue {
   /** Puts chats in a group, or out of their group with null. */
   moveToGroup: (ids: string[], groupId: string | null) => Promise<boolean>;
   setArchived: (kind: ItemKind, ids: string[], archived: boolean) => Promise<boolean>;
+  /** Puts chats in a note folder, or out of it with null (v1.3.5). */
+  setChatFolder: (ids: string[], folderId: string | null) => Promise<boolean>;
   saveSmartList: (kind: ItemKind, name: string, filter: string) => Promise<SmartList | null>;
   deleteSmartList: (id: string) => Promise<boolean>;
   askList: (request: Omit<ListRequest, "seq">) => void;
@@ -89,6 +91,7 @@ const none: LabelsValue = {
   deleteGroup: () => Promise.resolve(false),
   moveToGroup: () => Promise.resolve(false),
   setArchived: () => Promise.resolve(false),
+  setChatFolder: () => Promise.resolve(false),
   saveSmartList: () => Promise.resolve(null),
   deleteSmartList: () => Promise.resolve(false),
   askList: () => undefined,
@@ -165,7 +168,8 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
               next.color === null &&
               next.tags.length === 0 &&
               next.group === null &&
-              next.archivedAt === null;
+              next.archivedAt === null &&
+              next.folder === null;
             if (empty) map.delete(keyOf(next.kind, next.id));
             else map.set(keyOf(next.kind, next.id), next);
           }
@@ -258,6 +262,7 @@ export function LabelsProvider({ children }: { children: ReactNode }) {
       },
       moveToGroup: (ids, groupId) => apply(() => api.setChatGroup(ids, groupId)),
       setArchived: (kind, ids, archived) => apply(() => api.setArchived(kind, ids, archived)),
+      setChatFolder: (ids, folderId) => apply(() => api.setChatFolder(ids, folderId)),
       saveSmartList: (kind, name, filter) =>
         groupChange(
           () => api.createSmartList(kind, name, filter),

@@ -214,6 +214,6 @@ describe("Home: This week and the model shelf", () => {
     fakeCore({ status: UNREACHABLE });
     await openHome();
     const shelf = within(await screen.findByRole("region", { name: "Models on this PC" }));
-    expect(shelf.getByText(/Ollama is not running/)).toBeInTheDocument();
+    expect(await shelf.findByText(/Ollama is not running/)).toBeInTheDocument();
   });
 });

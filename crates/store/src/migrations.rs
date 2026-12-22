@@ -316,6 +316,14 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
               UNIQUE (kind, name)
           ) STRICT;",
     },
+    Migration {
+        version: 13,
+        name: "chats_in_note_folders",
+        // v1.3.5. A chat can sit in one of the note folders, next to its
+        // notes; it stays in the chat list too. Deleting the folder leaves
+        // the chat, out of any folder. Kept with the chat's other labels.
+        sql: "ALTER TABLE item_labels ADD COLUMN folder_id TEXT REFERENCES folders (id) ON DELETE SET NULL;",
+    },
 ];
 
 /// The schema version this build of Kelume writes.
@@ -653,6 +661,33 @@ mod tests {
             [],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn upgrades_a_version_12_database_letting_chats_into_note_folders() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        for m in &MIGRATIONS[..12] {
+            tx.execute_batch(m.sql).unwrap();
+        }
+        tx.pragma_update(None, "user_version", 12).unwrap();
+        tx.execute_batch(
+            "INSERT INTO conversations (id, title) VALUES ('c1', 'Kept');
+             INSERT INTO item_labels (kind, item_id, archived_at_ms) VALUES ('chat', 'c1', 7);
+             INSERT INTO folders (id, name, created_at_ms) VALUES ('f1', 'Trip', 1);",
+        )
+        .unwrap();
+        tx.commit().unwrap();
+
+        assert_eq!(migrate(&mut conn).unwrap(), LATEST_SCHEMA_VERSION - 12);
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        assert!(conn.execute("UPDATE item_labels SET folder_id = 'missing'", []).is_err());
+        conn.execute("UPDATE item_labels SET folder_id = 'f1'", []).unwrap();
+        conn.execute("DELETE FROM folders WHERE id = 'f1'", []).unwrap();
+        let (archived, folder): (Option<i64>, Option<String>) = conn
+            .query_row("SELECT archived_at_ms, folder_id FROM item_labels", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!((archived, folder), (Some(7), None), "the chat keeps its labels and leaves the deleted folder");
     }
 
     #[test]

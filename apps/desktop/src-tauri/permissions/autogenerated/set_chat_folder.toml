@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-chat-folder"
+description = "Enables the set_chat_folder command without any pre-configured scope."
+commands.allow = ["set_chat_folder"]
+
+[[permission]]
+identifier = "deny-set-chat-folder"
+description = "Denies the set_chat_folder command without any pre-configured scope."
+commands.deny = ["set_chat_folder"]

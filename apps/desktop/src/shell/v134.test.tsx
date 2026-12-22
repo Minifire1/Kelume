@@ -26,6 +26,7 @@ const label = (kind: "chat" | "note", id: string, extra: object) => ({
   tags: [],
   group: null,
   archivedAt: null,
+  folder: null,
   ...extra,
 });
 const menuOf = (title: RegExp) => {

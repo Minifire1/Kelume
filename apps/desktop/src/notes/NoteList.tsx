@@ -1,11 +1,12 @@
 import { useEffect, useState, type DragEvent } from "react";
 
-import type { Folder, ItemColor, NoteSummary } from "../api/client";
+import type { Conversation, Folder, ItemColor, NoteSummary } from "../api/client";
 import { shortDate } from "../chat/format";
 import { ItemMenu } from "../organize/ItemMenu";
 import { ListFilter } from "../organize/ListFilter";
 import { COLORS, isFiltering, organize, useLabels, type LabelFilter } from "../organize/labels";
 import { savedChoice, savedString, savedStrings, useListMemory } from "../organize/listMemory";
+import { treeOrder } from "../organize/folderTree";
 import { ColorMark, TagLine } from "../organize/marks";
 import { SelectionBar } from "../organize/SelectionBar";
 import { SmartLists } from "../organize/SmartLists";
@@ -30,11 +31,18 @@ interface Props {
   onMoveNote: (id: string, folderId: string | null) => Promise<boolean>;
   /** Notes the selection bar moved to the trash (v1.3.2). */
   onTrashed: (ids: string[]) => void;
+  /** Chats kept in note folders (v1.3.5). */
+  chats: Conversation[];
+  onOpenChat: (id: string) => void;
+  /** Moves a chat into a folder (null: out of every folder). */
+  onMoveChat: (id: string, folderId: string | null) => void;
+  duplicatesOpen: boolean;
+  onOpenDuplicates: () => void;
 }
 
 /** What is being dragged, shared down the tree. */
 interface Drag {
-  kind: "note" | "folder";
+  kind: "note" | "folder" | "chat";
   id: string;
 }
 
@@ -84,14 +92,6 @@ function withinFolder(folders: Folder[], id: string): Set<string> {
     }
   }
   return found;
-}
-
-/** Folders in tree order with their depth, for a "move to" list. */
-function treeOrder(folders: Folder[], parentId: string | null = null, depth = 0): { folder: Folder; depth: number }[] {
-  const known = new Set(folders.map((f) => f.id));
-  return folders
-    .filter((f) => (parentId === null ? f.parentId === null || !known.has(f.parentId) : f.parentId === parentId))
-    .flatMap((folder) => [{ folder, depth }, ...treeOrder(folders, folder.id, depth + 1)]);
 }
 
 /**
@@ -220,6 +220,7 @@ export function NoteList(props: Props) {
           kind="note"
           selection={pick}
           shown={order.length}
+          titles={new Map(props.notes.map((n) => [n.id, n.title]))}
           onTrashed={props.onTrashed}
           inArchive={inArchive}
         />
@@ -327,6 +328,16 @@ export function NoteList(props: Props) {
           <span className="conversation-meta mono">{archivedCount > 0 ? archivedCount : ""}</span>
         </button>
       )}
+      {props.notes.length > 1 && (
+        <button
+          type="button"
+          className="conversation-item notes-trash list-duplicates"
+          aria-current={props.duplicatesOpen ? "true" : undefined}
+          onClick={props.onOpenDuplicates}
+        >
+          <span className="conversation-title">Duplicates</span>
+        </button>
+      )}
       <button
         type="button"
         className="conversation-item notes-trash"
@@ -403,7 +414,8 @@ function NoteItems({
 
 /** What a drop of `drag` on folder `target` (null: the top) does. */
 function dropOn(drag: Drag, target: string | null, props: Props) {
-  if (drag.kind === "note") void props.onMoveNote(drag.id, target);
+  if (drag.kind === "chat") props.onMoveChat(drag.id, target);
+  else if (drag.kind === "note") void props.onMoveNote(drag.id, target);
   else void props.onMoveFolder(drag.id, target);
 }
 
@@ -421,7 +433,13 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
   const blocked = tree.drag?.kind === "folder" ? withinFolder(folders, tree.drag.id) : null;
   const canDrop = tree.drag !== null && !blocked?.has(folder.id);
   const inside = notes.filter((n) => n.folderId === folder.id);
+  // Chats kept here (v1.3.5), except archived ones.
+  const labels = useLabels();
+  const insideChats = props.chats.filter(
+    (c) => labels.get("chat", c.id)?.folder === folder.id && !labels.archived("chat", c.id),
+  );
   const children = folders.filter((f) => f.parentId === folder.id);
+  // Chats do not hold a folder back from being deleted: they stay, out of it.
   const empty = folder.notes === 0 && folder.folders === 0;
   const tool = (label: string, name: string, run: () => void) => (
     <button type="button" className="link-button" aria-label={`${name} ${folder.name}`} onClick={run}>
@@ -490,7 +508,7 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
                 </span>
                 {folder.name}
                 <span className="folder-count mono" aria-hidden="true">
-                  {folder.notes + folder.folders > 0 ? folder.notes + folder.folders : ""}
+                  {folder.notes + folder.folders + insideChats.length || ""}
                 </span>
               </button>
             </h2>
@@ -562,9 +580,55 @@ function FolderGroup(props: Props & { folder: Folder; tree: Tree }) {
           />
         </div>
       )}
-      {open && empty ? <p className="folder-empty hint">Empty</p> : null}
+      {open && empty && insideChats.length === 0 ? <p className="folder-empty hint">Empty</p> : null}
       {open && inside.length > 0 && (
         <NoteItems label={folder.name} notes={inside} selectedId={selectedId} onSelect={onSelect} tree={tree} />
+      )}
+      {open && insideChats.length > 0 && !tree.pick.active && (
+        <ul className="conversation-list notes-items folder-chats" aria-label={`Chats in ${folder.name}`}>
+          {insideChats.map((c) => (
+            <li
+              key={c.id}
+              className="item-row"
+              draggable
+              data-dragging={tree.drag?.id === c.id ? "true" : undefined}
+              onDragStart={(e) => {
+                startDrag(e, { kind: "chat", id: c.id });
+                tree.setDrag({ kind: "chat", id: c.id });
+              }}
+              onDragEnd={() => {
+                tree.setDrag(null);
+              }}
+            >
+              <button
+                type="button"
+                className="conversation-item"
+                onClick={() => {
+                  props.onOpenChat(c.id);
+                }}
+              >
+                <span className="conversation-text">
+                  <span className="conversation-title">
+                    <span className="folder-chat-kind mono">chat</span>
+                    {c.title}
+                  </span>
+                </span>
+                <span className="conversation-meta mono">{shortDate(c.updatedAt)}</span>
+              </button>
+              <button
+                type="button"
+                className="folder-chat-out"
+                aria-label={`Take ${c.title} out of ${folder.name}`}
+                title="Take out of the folder"
+                onClick={() => {
+                  props.onMoveChat(c.id, null);
+                }}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {open && children.map((child) => <FolderGroup key={child.id} {...props} folder={child} />)}
     </section>

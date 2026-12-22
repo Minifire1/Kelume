@@ -5,6 +5,7 @@
 
 use rusqlite::{OptionalExtension, Row, Transaction, params};
 
+use crate::organize::DROP_EMPTY_LABELS;
 use crate::search;
 use crate::{Result, Store};
 
@@ -194,14 +195,17 @@ impl Store {
     }
 
     /// Deletes a folder. Notes in the trash that came from it lose their
-    /// folder (restoring them puts them outside any folder). Returns false if
+    /// folder (restoring them puts them outside any folder), and chats kept
+    /// in it (v1.3.5) stay, out of any folder. Returns false if
     /// it does not exist. A folder that still holds notes or folders is
     /// refused by the foreign keys.
     pub fn delete_folder(&self, id: &str) -> Result<bool> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         tx.execute("UPDATE notes SET folder_id = NULL WHERE folder_id = ?1 AND trashed_at_ms IS NOT NULL", [id])?;
+        tx.execute("UPDATE item_labels SET folder_id = NULL WHERE folder_id = ?1", [id])?;
         let deleted = tx.execute("DELETE FROM folders WHERE id = ?1", [id])? > 0;
+        tx.execute(DROP_EMPTY_LABELS, [])?;
         tx.commit()?;
         Ok(deleted)
     }
