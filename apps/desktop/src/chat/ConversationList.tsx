@@ -224,6 +224,7 @@ export function ConversationList({
           kind="chat"
           selection={selection}
           shown={shown.length}
+          titles={new Map(conversations.map((c) => [c.id, c.title]))}
           onTrashed={onTrashed}
           inArchive={inArchive}
         />

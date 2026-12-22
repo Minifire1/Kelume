@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, toUiError, type ItemKind } from "../api/client";
+import { FolderPicker } from "./FolderPicker";
 import { GroupPicker } from "./GroupPicker";
 import { COLORS, colorName, useLabels } from "./labels";
 import { tagLabel } from "./marks";
@@ -136,7 +137,10 @@ export function ItemMenu({ kind, id, title, titleId }: Props) {
             </button>
           </div>
           {kind === "chat" && (
-            <GroupPicker ids={[id]} current={own?.group ?? ""} label="Chat group" />
+            <>
+              <GroupPicker ids={[id]} current={own?.group ?? ""} label="Chat group" />
+              <FolderPicker ids={[id]} current={own?.folder ?? ""} label="Note folder" />
+            </>
           )}
           <div className="item-menu-tags">
             {tags.length > 0 && (

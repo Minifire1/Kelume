@@ -702,3 +702,23 @@ Schema 12, API 23.
   and audited as `provider.send` like any local message. The answer is cleaned (`pick_tags`: tag
   rules, at most three words, at most three tags, none the item has, existing spellings reused)
   and nothing is tagged until the user clicks an idea.
+
+## Duplicates, chats in note folders, bulk rename (v1.3.5)
+
+Schema 13, API 24.
+
+- **Duplicates.** `knowledge/src/similar.rs` compares the pairs of neighbouring words of note
+  texts (case, punctuation and Markdown marks ignored; titles ignored). Notes sharing 80% or more
+  (Jaccard) are grouped. A rarest-first prefix index avoids comparing every pair without missing
+  any. No model, nothing leaves the PC. `duplicate_notes` and `preview_merge` only read.
+- **Merge.** `merge_notes` appends what only the other notes say (whole lines; code blocks and
+  tables whole) under `## From “title”`, adds their tags up to the limit, and moves them to the
+  trash. It does not ask: the kept note's earlier text is a version of its own and the others stay
+  30 days. It is audited as `note.write`. The UI's Undo restores all three.
+- **Chats in note folders.** `item_labels.folder_id` (`ON DELETE SET NULL`), `set_chat_folder`
+  (all checked first). A chat stays in the chat list; Notes shows it under its folder. Chats do
+  not stop a folder being deleted. Folder and note exports do not include them.
+- **Bulk rename.** `rename_items` checks every title and item before changing any and returns the
+  old titles, which is what Undo passes back. Note renames are saves (`note.write`, a version).
+- **Recently deleted.** UI only (`organize/deleted.ts`): Ctrl+K and Ctrl+O list the last three
+  things in either trash and restore with `restore_items`.

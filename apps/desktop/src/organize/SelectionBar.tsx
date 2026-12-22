@@ -2,7 +2,9 @@ import { useState } from "react";
 
 import { api, toUiError, type ItemKind } from "../api/client";
 import { useApproval } from "../permissions/ApprovalProvider";
+import { FolderPicker } from "./FolderPicker";
 import { GroupPicker } from "./GroupPicker";
+import { RenamePanel } from "./RenamePanel";
 import { useLabels } from "./labels";
 import type { Selection } from "./selection";
 import { useOfferUndo } from "./undo";
@@ -10,6 +12,8 @@ import { useOfferUndo } from "./undo";
 interface Props {
   kind: ItemKind;
   selection: Selection;
+  /** The titles of the listed items, for renaming (v1.3.5). */
+  titles: ReadonlyMap<string, string>;
   /** How many items the list shows, for "Select all". */
   shown: number;
   /** After items moved to the trash, so the list reloads. */
@@ -27,12 +31,14 @@ const nouns = (kind: ItemKind, n: number) =>
  * Moving to the trash never asks (Undo, and 30 days in the trash); export
  * asks once for the whole selection.
  */
-export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = false }: Props) {
+export function SelectionBar({ kind, selection, shown, titles, onTrashed, inArchive = false }: Props) {
   const labels = useLabels();
   const withApproval = useApproval();
   const offerUndo = useOfferUndo();
   const [tagging, setTagging] = useState(false);
   const [grouping, setGrouping] = useState(false);
+  const [filing, setFiling] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const ids = selection.ids;
@@ -52,12 +58,14 @@ export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = fa
     }
   }
 
-  async function addTag() {
+  /** Adds the tag; with `replace`, it becomes the only tag on the items. */
+  async function addTag(replace = false) {
     const name = draft.trim();
     if (!name) return;
-    if (await labels.tagMany(kind, ids, [name], [])) {
+    const same = (t: string) => t.toLowerCase() === name.replace(/^#+/, "").toLowerCase();
+    if (await labels.tagMany(kind, ids, [name], replace ? present.filter((t) => !same(t)) : [])) {
       setDraft("");
-      setMessage({ tone: "ok", text: `Tagged ${String(n)} ${nouns(kind, n)}.` });
+      setMessage({ tone: "ok", text: `${replace ? "Retagged" : "Tagged"} ${String(n)} ${nouns(kind, n)}.` });
     }
   }
 
@@ -91,6 +99,30 @@ export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = fa
           >
             Tag
           </button>
+          <button
+            type="button"
+            className="link-button"
+            aria-expanded={renaming}
+            disabled={none}
+            onClick={() => {
+              setRenaming((r) => !r);
+            }}
+          >
+            Rename
+          </button>
+          {kind === "chat" && (
+            <button
+              type="button"
+              className="link-button"
+              aria-expanded={filing}
+              disabled={none}
+              onClick={() => {
+                setFiling((f) => !f);
+              }}
+            >
+              Folder
+            </button>
+          )}
           {kind === "chat" && (
             <button
               type="button"
@@ -152,6 +184,31 @@ export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = fa
           </button>
         </span>
       </div>
+      {renaming && !none && (
+        <RenamePanel
+          kind={kind}
+          items={ids.map((id) => ({ id, title: titles.get(id) ?? "" }))}
+          onDone={() => {
+            setRenaming(false);
+          }}
+        />
+      )}
+      {filing && !none && kind === "chat" && (
+        <div className="selection-tags">
+          <FolderPicker
+            ids={ids}
+            current={sameGroup(ids.map((id) => labels.get("chat", id)?.folder ?? ""))}
+            label={`Note folder for ${String(n)} ${nouns(kind, n)}`}
+            onMoved={(name) => {
+              setFiling(false);
+              setMessage({
+                tone: "ok",
+                text: name === null ? `Took ${String(n)} ${nouns(kind, n)} out of the folder.` : `Put ${String(n)} ${nouns(kind, n)} in ${name}.`,
+              });
+            }}
+          />
+        </div>
+      )}
       {grouping && !none && kind === "chat" && (
         <div className="selection-tags">
           <GroupPicker
@@ -196,6 +253,17 @@ export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = fa
             <button type="submit" className="button" disabled={!draft.trim()}>
               Add
             </button>
+            {present.length > 0 && (
+              <button
+                type="button"
+                className="button button-quiet"
+                disabled={!draft.trim()}
+                title="Make this the only tag on the selection"
+                onClick={() => void addTag(true)}
+              >
+                Replace all
+              </button>
+            )}
           </form>
           {present.length > 0 && (
             <ul className="selection-tag-list" aria-label="Tags on the selection">
@@ -228,7 +296,7 @@ export function SelectionBar({ kind, selection, shown, onTrashed, inArchive = fa
   );
 }
 
-/** The group every picked chat is in ("" for none), or null when they differ. */
+/** The group or folder every picked chat is in ("" for none), or null when they differ. */
 function sameGroup(groups: string[]): string | null {
   const first = groups[0] ?? "";
   return groups.every((g) => g === first) ? first : null;

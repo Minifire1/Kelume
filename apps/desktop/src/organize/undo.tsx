@@ -2,21 +2,34 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import { api, toUiError, type ItemKind } from "../api/client";
 
-/** Sent on `window` after chats or notes came back out of the trash, so lists reload. */
+/** Sent on `window` after chats or notes came back out of the trash or were otherwise changed. */
 export const ITEMS_RESTORED = "kelume:items-restored";
 
 /** How long the undo notice stays, unless the pointer or focus is on it. */
 export const UNDO_MS = 10_000;
 
+/** An undo other than taking items back out of the trash (v1.3.5: rename, merge). */
+export interface CustomUndo {
+  /** The word above the message, "Trash" by default. */
+  label: string;
+  run: () => Promise<void>;
+}
+
 interface Offer {
   kind: ItemKind;
   ids: string[];
   message: string;
+  custom?: CustomUndo | undefined;
   seq: number;
 }
 
 /** `message` replaces the usual "3 notes moved to the trash". */
-type OfferUndo = (kind: ItemKind, ids: string[], message?: string) => void;
+type OfferUndo = (kind: ItemKind, ids: string[], message?: string, custom?: CustomUndo) => void;
+
+/** Sent on `window` after items changed (restored, renamed, merged), so lists reload. */
+export function announceChanged(kind: ItemKind, ids: string[]) {
+  window.dispatchEvent(new CustomEvent(ITEMS_RESTORED, { detail: { kind, ids } }));
+}
 
 const Context = createContext<OfferUndo>(() => undefined);
 
@@ -42,11 +55,11 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const [held, setHeld] = useState(false);
   const seq = useRef(0);
 
-  const offerUndo = useCallback<OfferUndo>((kind, ids, message) => {
+  const offerUndo = useCallback<OfferUndo>((kind, ids, message, custom) => {
     if (ids.length === 0) return;
     seq.current += 1;
     setError(null);
-    setOffer({ kind, ids, message: message ?? trashedMessage(kind, ids.length), seq: seq.current });
+    setOffer({ kind, ids, message: message ?? trashedMessage(kind, ids.length), custom, seq: seq.current });
   }, []);
 
   const dismiss = useCallback(() => {
@@ -56,8 +69,9 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
   const undo = useCallback(async (which: Offer) => {
     try {
-      await api.restoreItems(which.kind, which.ids);
-      window.dispatchEvent(new CustomEvent(ITEMS_RESTORED, { detail: { kind: which.kind, ids: which.ids } }));
+      if (which.custom) await which.custom.run();
+      else await api.restoreItems(which.kind, which.ids);
+      announceChanged(which.kind, which.ids);
       setOffer((current) => (current?.seq === which.seq ? null : current));
     } catch (e) {
       setError(toUiError(e).message);
@@ -109,7 +123,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
           }}
         >
           <span className="undo-notice-text">
-            <span className="label">Trash</span>
+            <span className="label">{offer.custom?.label ?? "Trash"}</span>
             <span className="reply-notice-title">{error ?? offer.message}</span>
           </span>
           <button type="button" className="button undo-notice-button" aria-keyshortcuts="Control+Z" onClick={() => void undo(offer)}>

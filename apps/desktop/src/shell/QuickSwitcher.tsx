@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api, toUiError } from "../api/client";
 import { shortDate } from "../chat/format";
 import { rankByName } from "../lib/match";
+import { restoreDeleted, useRecentlyDeleted, type Deleted } from "../organize/deleted";
 import { ColorMark, TagLine } from "../organize/marks";
 import { useLabels } from "../organize/labels";
 
@@ -11,6 +12,8 @@ export interface SwitchTarget {
   id: string;
   title: string;
   updatedAt: string;
+  /** In the trash: picking it restores it first (v1.3.5). */
+  deleted?: Deleted;
 }
 
 interface Props {
@@ -22,6 +25,8 @@ interface Props {
 const RECENT = 12;
 /** Most shown for a typed name. */
 const MAX_SHOWN = 40;
+/** Recently deleted items listed (before typing, and among the matches). */
+const MAX_DELETED = 3;
 
 /**
  * Ctrl+O (v1.2.3): jump to any chat or note by its name. Matches titles
@@ -70,7 +75,8 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
   }, []);
 
   const typed = query.trim();
-  const shown = useMemo(() => {
+  const deleted = useRecentlyDeleted(true);
+  const listed = useMemo(() => {
     if (!items) return null;
     // Pinned items come first, then the most recent (v1.3.0). Typing also
     // matches a tag: "#work" or "work".
@@ -94,6 +100,31 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
     ].slice(0, MAX_SHOWN);
   }, [items, typed, labels]);
 
+  // Recently deleted come last, so Enter never restores something by surprise.
+  const shown = useMemo(() => {
+    if (!listed) return null;
+    const gone = typed ? rankByName(deleted, typed, (d) => [d.title]) : deleted;
+    return [
+      ...listed,
+      ...gone.slice(0, MAX_DELETED).map((d) => ({ kind: d.kind, id: d.id, title: d.title, updatedAt: d.trashedAt, deleted: d })),
+    ] as SwitchTarget[];
+  }, [listed, deleted, typed]);
+
+  function choose(target: SwitchTarget) {
+    if (!target.deleted) {
+      onOpen(target);
+      return;
+    }
+    restoreDeleted(target.deleted).then(
+      () => {
+        onOpen(target);
+      },
+      (e: unknown) => {
+        setError(toUiError(e).message);
+      },
+    );
+  }
+
   function onKey(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -110,7 +141,7 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = shown[Math.min(active, shown.length - 1)];
-      if (target) onOpen(target);
+      if (target) choose(target);
     }
   }
 
@@ -168,7 +199,7 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
               setActive(i);
             }}
             onClick={() => {
-              onOpen(item);
+              choose(item);
             }}
           >
             <span className="palette-hit-title">
@@ -177,7 +208,9 @@ export function QuickSwitcher({ onOpen, onClose }: Props) {
               </span>
               <ColorMark labels={labels.get(item.kind, item.id)} />
               {item.title}
-              {labels.archived(item.kind, item.id) ? (
+              {item.deleted ? (
+                <span className="palette-pin mono"> · deleted · Enter restores</span>
+              ) : labels.archived(item.kind, item.id) ? (
                 <span className="palette-pin mono"> · archived</span>
               ) : labels.get(item.kind, item.id)?.pinnedAt ? (
                 <span className="palette-pin mono"> · pinned</span>

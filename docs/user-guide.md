@@ -114,6 +114,26 @@ ten seconds (`Ctrl+Z` works too, outside text boxes). In the trash, **Restore** 
 for good on its own, and each item says how long it has left. Ctrl+K opens either trash (type
 "trash").
 
+**Rename** after **Select** adds text before or after the picked titles, finds and replaces, or
+numbers them. The new titles are shown first, and **Undo** puts the old ones back. **Replace all**
+beside **Tag** makes one tag the only tag on everything picked.
+
+**Recently deleted.** **Ctrl+K** and **Ctrl+O** list the last things you deleted; pick one to
+restore and open it.
+
+## Duplicate notes
+
+**Duplicates** at the foot of the notes list (or "Find duplicate notes" in **Ctrl+K**) shows notes
+whose text is nearly the same, whatever their titles. Choose which one to keep and press **What
+would be added** to see it first. **Merge** adds what only the others say to the kept note and
+moves them to the trash. **Undo** puts everything back. It runs on your PC with no model.
+
+## Chats in note folders
+
+A chat's **⋯** menu (or **Folder** after **Select**) puts it in one of your note folders. It then
+shows under that folder in Notes, and stays in the chat list too. Drag it to another folder, or
+press **×** to take it out. Deleting a folder never deletes its chats.
+
 ## Pins, colors and tags
 
 Every chat and note has a **⋯** menu at the end of its row (it shows when you point at the row or tab

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, toUiError, type Folder, type Note, type NoteSummary } from "../api/client";
+import { api, toUiError, type Conversation, type Folder, type Note, type NoteSummary } from "../api/client";
+import { useLabels } from "../organize/labels";
+import { DuplicatesView } from "./DuplicatesView";
 import { ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { NoteEditor } from "./NoteEditor";
@@ -26,6 +28,11 @@ interface Props {
   trashRequest?: number | null;
   /** Called once that request is taken. */
   onTrashTaken?: () => void;
+  /** Opens the duplicates view, for example from Ctrl+K (v1.3.5). */
+  duplicatesRequest?: number | null;
+  onDuplicatesTaken?: () => void;
+  /** Opens a chat kept in a folder (v1.3.5). */
+  onOpenChat?: (id: string) => void;
 }
 
 interface Notice {
@@ -59,7 +66,15 @@ export function NotesSection({
   onCreateTaken,
   trashRequest = null,
   onTrashTaken,
+  duplicatesRequest = null,
+  onDuplicatesTaken,
+  onOpenChat,
 }: Props) {
+  const labels = useLabels();
+  const [chats, setChats] = useState<Conversation[]>([]);
+  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
+  /** Bumped to show the open note afresh after it was changed from outside. */
+  const [editorLoads, setEditorLoads] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const withApproval = useApproval();
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
@@ -70,7 +85,13 @@ export function NotesSection({
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const reload = useCallback(async () => {
-    const [list, trashed, folderList] = await Promise.all([api.notes(), api.trashedNotes(), api.folders()]);
+    const [list, trashed, folderList, chatList] = await Promise.all([
+      api.notes(),
+      api.trashedNotes(),
+      api.folders(),
+      api.conversations(""),
+    ]);
+    setChats(chatList);
     setNotes(list);
     setTrash(trashed);
     setFolders(folderList);
@@ -78,9 +99,10 @@ export function NotesSection({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.notes(), api.trashedNotes(), api.folders()])
-      .then(([list, trashed, folderList]) => {
+    Promise.all([api.notes(), api.trashedNotes(), api.folders(), api.conversations("")])
+      .then(([list, trashed, folderList, chatList]) => {
         if (cancelled) return;
+        setChats(chatList);
         setNotes(list);
         setTrash(trashed);
         setFolders(folderList);
@@ -104,16 +126,41 @@ export function NotesSection({
     onTrashTaken?.();
   }, [trashRequest, onTrashTaken]);
 
-  // Undo of a move to the trash (v1.3.2) puts notes back: show them again.
+  useEffect(() => {
+    if (duplicatesRequest === null) return;
+    openDuplicates();
+    onDuplicatesTaken?.();
+  }, [duplicatesRequest, onDuplicatesTaken]);
+
+  function openDuplicates() {
+    setNotice(null);
+    setTrashOpen(false);
+    // The editor closes (and saves), so nothing on screen goes stale.
+    setCurrent(null);
+    setDuplicatesOpen(true);
+  }
+
+  // Undo, a rename or a merge changed notes or chats: show them again.
+  const openId = current?.id ?? null;
   useEffect(() => {
     function onRestored(event: Event) {
-      if ((event as CustomEvent<{ kind: string }>).detail.kind === "note") void reload();
+      const { kind, ids } = (event as CustomEvent<{ kind: string; ids: string[] }>).detail;
+      void reload();
+      if (kind === "note" && openId !== null && ids.includes(openId)) {
+        api.note(openId).then(
+          (note) => {
+            setCurrent((c) => (c?.id === note.id ? note : c));
+            setEditorLoads((n) => n + 1);
+          },
+          () => undefined,
+        );
+      }
     }
     window.addEventListener(ITEMS_RESTORED, onRestored);
     return () => {
       window.removeEventListener(ITEMS_RESTORED, onRestored);
     };
-  }, [reload]);
+  }, [reload, openId]);
 
   const select = useCallback(async (id: string) => {
     setNotice(null);
@@ -121,6 +168,7 @@ export function NotesSection({
       const note = await api.note(id);
       setCurrent(note);
       setTrashOpen(false);
+      setDuplicatesOpen(false);
     } catch (e) {
       setNotice({ tone: "error", text: toUiError(e).message });
     }
@@ -134,6 +182,7 @@ export function NotesSection({
         if (cancelled) return;
         setCurrent(note);
         setTrashOpen(false);
+        setDuplicatesOpen(false);
       },
       (e: unknown) => {
         if (!cancelled) setNotice({ tone: "error", text: toUiError(e).message });
@@ -160,6 +209,7 @@ export function NotesSection({
         upsert(note);
         setCurrent(note);
         setTrashOpen(false);
+        setDuplicatesOpen(false);
       } catch (e) {
         setNotice({ tone: "error", text: toUiError(e).message });
       }
@@ -225,11 +275,17 @@ export function NotesSection({
           folders={folders}
           trashCount={trash.length}
           selectedId={trashOpen ? null : (current?.id ?? null)}
+          chats={chats}
+          onOpenChat={(id) => onOpenChat?.(id)}
+          onMoveChat={(id, folderId) => void labels.setChatFolder([id], folderId)}
+          duplicatesOpen={duplicatesOpen}
+          onOpenDuplicates={openDuplicates}
           trashOpen={trashOpen}
           onSelect={(id) => void select(id)}
           onNew={(folderId) => void create(folderId)}
           onOpenTrash={() => {
             setNotice(null);
+            setDuplicatesOpen(false);
             setTrashOpen(true);
           }}
           onCreateFolder={(parentId, name) => attempt(() => api.createFolder(parentId, name))}
@@ -270,7 +326,15 @@ export function NotesSection({
             )}
           </p>
         )}
-        {trashOpen ? (
+        {duplicatesOpen ? (
+          <DuplicatesView
+            onOpenNote={(id) => void select(id)}
+            onMerged={() => void reload()}
+            onClose={() => {
+              setDuplicatesOpen(false);
+            }}
+          />
+        ) : trashOpen ? (
           <TrashView
             notes={trash}
             onRestored={(id) => {
@@ -286,7 +350,7 @@ export function NotesSection({
           />
         ) : current ? (
           <NoteEditor
-            key={current.id}
+            key={`${current.id}:${String(editorLoads)}`}
             initial={current}
             folders={folders}
             onChanged={upsert}

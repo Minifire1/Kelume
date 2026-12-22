@@ -56,6 +56,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   /** Ctrl+K asked to open a trash (v1.3.2). */
   const [chatTrashRequest, setChatTrashRequest] = useState<number | null>(null);
   const [notesTrashRequest, setNotesTrashRequest] = useState<number | null>(null);
+  /** Ctrl+K asked for the duplicate notes (v1.3.5). */
+  const [duplicatesRequest, setDuplicatesRequest] = useState<number | null>(null);
   /** A note the Notes section asked to attach to the next chat message. */
   const [incomingNote, setIncomingNote] = useState<{ note: NoteRef; seq: number } | null>(null);
 
@@ -252,6 +254,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         },
       },
       {
+        id: "duplicates",
+        label: "Find duplicate notes",
+        keywords: ["merge", "copies", "similar", "identical"],
+        run: () => {
+          setSection("notes");
+          setFocusHeading(false);
+          setDuplicatesRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
         id: "tag-settings",
         label: "Rename, color or delete tags",
         keywords: ["tags", "tag colors", "labels", "organize"],
@@ -369,6 +381,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   }, []);
   const takeNotesTrash = useCallback(() => {
     setNotesTrashRequest(null);
+  }, []);
+  const takeDuplicates = useCallback(() => {
+    setDuplicatesRequest(null);
   }, []);
 
   useEffect(() => {
@@ -500,6 +515,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onCreateTaken={takeNewNote}
               trashRequest={notesTrashRequest}
               onTrashTaken={takeNotesTrash}
+              duplicatesRequest={duplicatesRequest}
+              onDuplicatesTaken={takeDuplicates}
+              onOpenChat={openChat}
             />
           ) : (
             <SettingsSection
@@ -527,6 +545,11 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
             }}
             commands={commands}
             onRun={runCommand}
+            onRestored={(item) => {
+              setOverlay(null);
+              if (item.kind === "note") showNote(item.id);
+              else openChat(item.id);
+            }}
             onGo={(section) => {
               setSection(section);
               setFocusHeading(false);
