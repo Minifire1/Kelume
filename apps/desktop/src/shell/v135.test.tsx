@@ -82,7 +82,8 @@ describe("v1.3.5 chats in note folders", () => {
     render(<App initialSection="chat" />);
     await screen.findByRole("list", { name: "Conversations" });
     await user.click(screen.getByRole("button", { name: /Organize this chat/ }));
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Note folder" }), "Trip");
+    await screen.findByRole("option", { name: "Trip" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Note folder" }), "Trip");
     await waitFor(() => {
       expect(core.labelsOf("chat", "a").folder).toBe("f1");
     });
