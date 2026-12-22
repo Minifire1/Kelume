@@ -187,6 +187,7 @@ describe("v1.3.5 recently deleted", () => {
     await screen.findByRole("heading", { name: /Recent notes|Start/ }).catch(() => undefined);
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("lost");
+    expect(await screen.findByText(/^No command or note matches “lost” · Enter restores/)).toBeInTheDocument();
     await user.click(await screen.findByRole("option", { name: /Restore note ?Lost list/i }));
     await waitFor(() => {
       expect(core.notes()[0]?.trashedAt).toBeNull();

@@ -312,7 +312,7 @@ export function SearchPalette({
               ? commandRows.length
                 ? `${String(commandRows.length)} ${commandRows.length === 1 ? "command" : "commands"} · no note contains every word`
                 : deletedRows.length
-                  ? "Only in the trash · Enter restores"
+                  ? `No command or note matches “${query.trim()}” · Enter restores from the trash`
                   : `No command or note matches “${query.trim()}”.`
               : "No notes to attach yet. Write one in Notes first."
             : query.trim()
