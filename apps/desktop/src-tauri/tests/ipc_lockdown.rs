@@ -53,7 +53,7 @@ fn the_main_window_can_use_the_command_api() {
     let main = window(&app, "main");
 
     let info = invoke(&main, APP_ORIGIN, "app_info", json!({})).expect("app_info is allowed");
-    assert_eq!(info["schemaVersion"], 13);
+    assert_eq!(info["schemaVersion"], 14);
     assert_eq!(info["auditChain"]["intact"], true);
 
     let prefs = invoke(&main, APP_ORIGIN, "set_theme", json!({ "theme": "dark" })).expect("set_theme is allowed");
@@ -188,6 +188,30 @@ fn the_main_window_can_use_the_command_api() {
     let missing = json!({ "ids": ["missing"], "folderId": null });
     let refused = invoke(&main, APP_ORIGIN, "set_chat_folder", missing).expect_err("there is no such chat");
     assert_eq!(refused["code"], "not_found", "set_chat_folder is allowed and reaches the core");
+
+    // v1.4.0: links between notes.
+    let links = invoke(&main, APP_ORIGIN, "note_links", json!({ "noteId": made[0] })).expect("note_links is allowed");
+    assert_eq!(links["linkedFrom"], json!([]));
+    let relinked = invoke(&main, APP_ORIGIN, "relink_note", json!({ "noteId": made[0], "oldTitle": "Twin" }))
+        .expect("relink_note is allowed");
+    assert_eq!(relinked, json!({ "notes": 0, "leftBehind": false, "ownLinks": false }));
+
+    // v1.4.1: images in notes.
+    let gif = "R0lGODlhAQABAAAAACw=";
+    let address = invoke(&main, APP_ORIGIN, "add_note_image", json!({ "noteId": made[0], "data": gif }))
+        .expect("add_note_image is allowed");
+    let id = address.as_str().unwrap().strip_prefix("kelume-image:").unwrap().to_owned();
+    let shown = invoke(&main, APP_ORIGIN, "note_image", json!({ "imageId": id })).expect("note_image is allowed");
+    assert_eq!(shown, format!("data:image/gif;base64,{gif}"));
+
+    // v1.4.2: a chat summarized into a note.
+    let none =
+        invoke(&main, APP_ORIGIN, "summarize_chat", json!({ "conversationId": "none", "onProgress": "__CHANNEL__:1" }))
+            .unwrap_err();
+    assert_eq!(none["code"], "not_found");
+    let stopped = invoke(&main, APP_ORIGIN, "stop_summary", json!({ "conversationId": "none" }))
+        .expect("stop_summary is allowed");
+    assert_eq!(stopped, false);
 }
 
 #[test]

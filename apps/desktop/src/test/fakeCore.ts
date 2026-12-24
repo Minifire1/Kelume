@@ -6,6 +6,8 @@
  * command that returned `Err(ApiError)`.
  */
 /* eslint-disable @typescript-eslint/only-throw-error */
+import { version } from "../../package.json";
+import { findLinks, renameLinks, resolveTarget, titleIndex } from "../notes/wikilinks";
 import type { Channel } from "@tauri-apps/api/core";
 import { mockIPC } from "@tauri-apps/api/mocks";
 
@@ -50,9 +52,9 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 24,
-  appVersion: "1.3.5",
-  schemaVersion: 13,
+  apiVersion: 27,
+  appVersion: version,
+  schemaVersion: 14,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -106,6 +108,8 @@ const INSTRUCTIONS: Record<ReplyLength, string | null> = {
 interface Options {
   startupError?: ApiError;
   setThemeError?: ApiError;
+  /** Keeps a chat summary running until it is stopped. */
+  holdSummary?: boolean;
   /** Refuses `send_message` before anything is saved. */
   sendError?: ApiError;
   status?: OllamaStatus;
@@ -247,6 +251,7 @@ export function fakeCore(options: Options = {}) {
   /** Release pages "opened in the browser" (null: all releases). */
   const openedPages: (string | null)[] = [];
   const held = new Map<string, () => void>();
+  const heldSummaries = new Map<string, (stopped: boolean) => void>();
 
   // ---- Permissions and audit, as crates/security decides them ----
   let chain: AuditChain = options.auditChain ?? INFO.auditChain;
@@ -421,6 +426,7 @@ export function fakeCore(options: Options = {}) {
   for (const n of notes.values()) {
     versions.set(n.id, [{ id: nextId(), noteId: n.id, revision: n.revision, title: n.title, body: n.body, savedAt: n.updatedAt }]);
   }
+  const images = new Map<string, string>();
   const live = () => [...notes.values()].filter((n) => n.trashedAt === null);
   /** A conversation that exists and is not in the trash (v1.3.2). */
   const liveChat = (id: string) => {
@@ -1053,6 +1059,34 @@ export function fakeCore(options: Options = {}) {
         replyLength = args.length as ReplyLength;
         record("settings.write", "chat.reply_length", "allow", "ordinary");
         return prefs();
+      case "summarize_chat": {
+        const id = String(args.conversationId);
+        const conversation = conversations.get(id) ?? fail("not_found", "This conversation no longer exists.");
+        if (defaultModel === null && conversation.provider !== "ollama")
+          fail("invalid_input", "Summaries are written by a local model. Use one in a chat first, then try again.");
+        record("provider.send", "ollama", "allow", "ordinary");
+        const progress = args.onProgress as Channel<{ done: number; total: number }>;
+        progress.onmessage({ done: 0, total: 1 });
+        const finish = () => {
+          const created = note({ title: `Summary: ${conversation.title}`, body: "What it was about." });
+          notes.set(created.id, created);
+          versions.set(created.id, [{ id: nextId(), noteId: created.id, revision: 1, title: created.title, body: created.body, savedAt: created.updatedAt }]);
+          record("note.write", "notes", "allow", "ordinary");
+          return { ...created };
+        };
+        if (!options.holdSummary) return finish();
+        return new Promise((resolve) => {
+          heldSummaries.set(id, (stopped) => {
+            heldSummaries.delete(id);
+            resolve(stopped ? null : finish());
+          });
+        });
+      }
+      case "stop_summary": {
+        const release = heldSummaries.get(String(args.conversationId));
+        release?.(true);
+        return release !== undefined;
+      }
       case "stop_reply": {
         const release = held.get(String(args.conversationId));
         release?.();
@@ -1570,6 +1604,45 @@ export function fakeCore(options: Options = {}) {
           (versions.get(String(args.noteId)) ?? []).find((v) => v.id === args.versionId) ??
           fail("not_found", "This version of the note no longer exists.");
         return writeNote(String(args.noteId), Number(args.baseRevision), version.title, version.body);
+      }
+      case "add_note_image": {
+        const id = String(images.size + 1).padStart(32, "0");
+        images.set(id, String(args.data));
+        record("note.write", String(args.noteId), "allow", "ordinary");
+        return `kelume-image:${id}`;
+      }
+      case "note_image":
+        return `data:image/png;base64,${images.get(String(args.imageId)) ?? fail("not_found", "This image is no longer kept.")}`;
+      case "note_links": {
+        const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
+        const index = titleIndex(live());
+        const linkedFrom = live()
+          .filter((n) => n.id !== target.id)
+          .flatMap((n) => {
+            const mentions = n.body
+              .split("\n")
+              .filter((line) => findLinks(line).some((l) => resolveTarget(index, l.target)?.id === target.id))
+              .map((line) => line.replace(/^[-#>]\s+/, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1"));
+            return mentions.length ? [{ note: summary(n), links: mentions.length, mentions }] : [];
+          });
+        const linksTo = findLinks(target.body).map((l) => {
+          const found = resolveTarget(index, l.target);
+          return { title: l.target, note: found ? summary(found) : null };
+        });
+        const once = [...new Map(linksTo.map((l) => [l.note?.id ?? l.title.toLowerCase(), l])).values()];
+        return { linkedFrom, linksTo: once };
+      }
+      case "relink_note": {
+        const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
+        let changed = 0;
+        for (const n of live()) {
+          const body = renameLinks(n.body, String(args.oldTitle), target.title);
+          if (n.id === target.id || body === n.body) continue;
+          writeNote(n.id, n.revision, n.title, body);
+          changed += 1;
+        }
+        const own = target.body !== renameLinks(target.body, String(args.oldTitle), target.title);
+        return { notes: changed, leftBehind: false, ownLinks: own };
       }
       case "search_notes": {
         const words = String(args.query).toLowerCase().split(/\s+/).filter(Boolean);

@@ -2935,6 +2935,34 @@ button {
   pointer-events: none;
 }
 
+/* Images kept with a note (v1.4.1) */
+
+.note-image {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.note-image img,
+.md-kept-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border: var(--border-hairline) solid var(--rule);
+}
+
+.note-image.ProseMirror-selectednode {
+  outline: var(--focus-width) solid var(--accent);
+}
+
+.note-image-missing {
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) dashed var(--rule-strong);
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
 .note-body ::selection {
   background: var(--accent-wash);
 }
@@ -2948,6 +2976,115 @@ button {
   min-height: 0;
   border-left: var(--border-hairline) solid var(--rule);
   background: var(--surface-frame);
+}
+
+/* A version is open: room for whole lines of text. */
+.history[data-reading] {
+  width: clamp(300px, 34vw, 460px);
+}
+
+.history-view {
+  margin-top: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.history-view .segment span {
+  padding: var(--space-1) var(--space-2);
+}
+
+.history-now-hint {
+  margin-bottom: var(--space-2);
+}
+
+/* What changed between two versions (v1.4.1). Each line also carries a sign, so color is never the only cue. */
+
+.diff-title {
+  margin-bottom: var(--space-2);
+}
+
+.diff-title del {
+  color: var(--ink-muted);
+}
+
+.diff-title ins {
+  color: var(--ink-strong);
+  text-decoration: none;
+}
+
+.diff-text {
+  border-top: var(--border-hairline) solid var(--rule);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+.diff-line {
+  display: block;
+  position: relative;
+  padding: 1px var(--space-2) 1px var(--space-5);
+  border-left: var(--border-marker) solid transparent;
+  color: var(--ink-muted);
+  text-decoration: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-line::before {
+  position: absolute;
+  left: var(--space-2);
+}
+
+.diff-added {
+  border-left-color: var(--mark-green);
+  background: color-mix(in srgb, var(--mark-green) 10%, transparent);
+  color: var(--ink-strong);
+}
+
+.diff-added::before {
+  content: "+";
+  color: var(--mark-green);
+}
+
+.diff-removed {
+  border-left-color: var(--danger);
+  background: var(--danger-wash);
+  color: var(--ink-body);
+}
+
+.diff-removed::before {
+  content: "−";
+  color: var(--danger);
+}
+
+.diff-line mark {
+  background: transparent;
+  color: inherit;
+}
+
+.diff-added mark {
+  background: color-mix(in srgb, var(--mark-green) 32%, transparent);
+}
+
+.diff-removed mark {
+  text-decoration: line-through;
+  background: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+
+.diff-skipped {
+  display: block;
+  width: 100%;
+  padding: var(--space-1) var(--space-5);
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.diff-skipped:hover {
+  color: var(--ink-strong);
 }
 
 .history-head {
@@ -4654,4 +4791,257 @@ button {
 
 .palette-deleted .palette-hit-title {
   color: var(--ink-muted);
+}
+
+/* ---- v1.4.0: links between notes, word count ----------------------------- */
+
+.note-main {
+  position: relative;
+}
+
+.wikilink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* The brackets (and the title behind other words) of a finished link. */
+.wikilink-mark {
+  display: none;
+}
+
+.wikilink-new {
+  color: var(--ink-muted);
+  text-decoration-style: dashed;
+}
+
+.note-words {
+  font-size: var(--text-meta);
+  color: var(--ink-muted);
+}
+
+.note-link-count {
+  color: var(--accent);
+}
+
+.link-suggest {
+  position: absolute;
+  z-index: 5;
+  width: 280px;
+  max-height: 260px;
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  list-style: none;
+  border: var(--border-hairline) solid var(--rule-strong);
+  background: var(--surface-raised);
+}
+
+.link-suggest li {
+  overflow: hidden;
+  padding: var(--space-1) var(--space-3);
+  border-left: var(--border-marker) solid transparent;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.link-suggest li[aria-selected="true"] {
+  border-left-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--ink-strong);
+}
+
+.links-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.links-heading {
+  padding: var(--space-4) var(--space-3) var(--space-1);
+}
+
+.links-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links-mention {
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---- v1.4.2: a note beside the chat, chat summaries ---------------------- */
+
+.chat[data-beside] {
+  grid-template-columns: 248px minmax(0, 1fr) auto;
+}
+
+.chat-note-tools {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.chat-header-row {
+  flex-wrap: wrap;
+}
+
+.chat-note-tools [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.chat-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+}
+
+.side-note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The chat keeps at least this much, however wide the note is dragged. */
+  width: min(var(--side-width), calc(100vw - 560px));
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border-left: var(--border-hairline) solid var(--rule);
+  background: var(--surface-base);
+}
+
+.side-resize {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.side-resize:hover,
+.side-resize:focus-visible {
+  outline: none;
+  background: var(--accent-wash);
+}
+
+.side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  background: var(--surface-frame);
+}
+
+.side-head-actions {
+  display: inline-flex;
+  gap: var(--space-3);
+}
+
+.side-error {
+  margin: var(--space-3) var(--space-4) 0;
+}
+
+.side-note .note {
+  position: relative;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Links and History take the whole panel while open. */
+.side-note .history {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: auto;
+  border-left: 0;
+}
+
+.side-note .note-header,
+.side-note .note-editor {
+  padding-left: var(--space-4);
+  padding-right: var(--space-4);
+}
+
+.side-note .note-header {
+  padding-top: var(--space-4);
+}
+
+.side-note .note-toolbar {
+  flex-wrap: wrap;
+  padding: 0 var(--space-4);
+}
+
+.side-note .note-actions {
+  flex-wrap: wrap;
+  margin-left: 0;
+}
+
+.side-note .note-actions .button {
+  white-space: nowrap;
+}
+
+/* The chat column is narrow beside a note: the key hint would squeeze the buttons. */
+.chat[data-beside] .composer-hint {
+  display: none;
+}
+
+.chat[data-beside] .composer-bar {
+  justify-content: flex-end;
+}
+
+.side-note .note-title {
+  font-size: var(--text-title);
+}
+
+.side-pick {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.side-pick .button {
+  align-self: flex-start;
+}
+
+.side-list {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-2) calc(-1 * var(--space-4)) 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* Too narrow for three columns: the chat list makes room. Ctrl+O still switches chats. */
+@media (max-width: 1240px) {
+  .chat[data-beside] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .chat[data-beside] > .conversations {
+    display: none;
+  }
+
+  .side-note {
+    width: min(var(--side-width), calc(100vw - 480px));
+  }
 }

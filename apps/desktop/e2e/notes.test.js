@@ -13,6 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import { after, describe, it } from "node:test";
 
 import { launch } from "./harness.js";
+import { startMockOllama } from "./mock-ollama.js";
 
 const created = [];
 
@@ -116,6 +117,120 @@ describe("M4 notes and search", () => {
     for (const name of readdirSync(join(dataDir, "logs"))) {
       const text = readFileSync(join(dataDir, "logs", name), "utf8");
       assert.ok(!text.includes(planted), `${name} contains note text`);
+    }
+  });
+
+  it("links notes, lists the links and gives them a note's new title", async () => {
+    const dataDir = freshDataDir();
+    const app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await openNotes(page);
+      const title = page.getByRole("textbox", { name: "Note title" });
+      const newNote = page.getByRole("button", { name: "New note", exact: true }).first();
+      await newNote.click();
+      await title.fill("Garden");
+      await page.keyboard.press("Enter");
+      await page.getByText(/^Saved .* · rev \d+$/).waitFor();
+      await newNote.click();
+      await page.waitForFunction(() => document.querySelector(".note-title")?.value === "Untitled");
+      await title.fill("Diary");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("weeded the [[gar");
+      await page.getByRole("listbox", { name: "Link to a note" }).getByRole("option", { name: "Garden" }).waitFor();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(" today");
+      await page.locator(".wikilink", { hasText: "Garden" }).click({ modifiers: ["Control"] });
+      await page.getByRole("button", { name: "Links 1" }).click();
+      const panel = page.getByRole("complementary", { name: "Note links" });
+      await panel.getByText("weeded the Garden today").waitFor();
+      await title.fill("Allotment");
+      await page.keyboard.press("Enter");
+      await page.getByText("Links in 1 note now use the new title.").waitFor();
+      await panel.getByText("weeded the Allotment today").waitFor();
+    } finally {
+      await app.close();
+    }
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
+    const row = db.prepare("SELECT body FROM notes WHERE title = 'Diary'").get();
+    db.close();
+    assert.equal(row.body, "weeded the [[Allotment]] today");
+  });
+
+  it("keeps a pasted image, shows it again after a restart and in the history", async () => {
+    const dataDir = freshDataDir();
+    let app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await openNotes(page);
+      await page.getByRole("button", { name: "New note", exact: true }).first().click();
+      await page.getByRole("textbox", { name: "Note title" }).fill("Picture");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Look: ");
+      await page.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 40;
+        canvas.height = 30;
+        const blob = await new Promise((done) => canvas.toBlob(done));
+        const data = new DataTransfer();
+        data.items.add(new File([blob], "image.png", { type: "image/png" }));
+        document
+          .querySelector(".note-body")
+          .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      });
+      await page.waitForFunction(() => document.querySelector(".note-image img")?.naturalWidth === 40);
+      await page.getByText(/^Saved .* · rev \d+$/).waitFor();
+    } finally {
+      await app.close();
+    }
+
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
+    const row = db.prepare("SELECT body FROM notes").get();
+    const image = db.prepare("SELECT id, mime FROM note_images").get();
+    db.close();
+    assert.equal(image.mime, "image/png");
+    assert.equal(row.body, `Look: ![](kelume-image:${image.id})`);
+
+    app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await search(page, "look");
+      await page.waitForFunction(() => document.querySelector(".note-image img")?.naturalWidth === 40);
+      await page.getByRole("button", { name: "History" }).click();
+      await page.getByRole("button", { name: /current/ }).click();
+      await page.waitForFunction(() => document.querySelector(".md-kept-image")?.naturalWidth === 40);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("opens a note beside the chat and summarizes a chat into one", async () => {
+    const ollama = await startMockOllama();
+    const dataDir = freshDataDir();
+    const app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await page.getByRole("button", { name: /Settings/ }).click();
+      await page.getByRole("textbox", { name: "Ollama address" }).fill(ollama.url);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("table", { name: "Installed models" }).getByText("qwen3:8b").waitFor();
+      await page.getByRole("button", { name: /^Chat/ }).click();
+      // The first queued title is for naming the chat; the summary is asked the same way.
+      ollama.nameNext("Lisbon");
+      const box = page.getByRole("textbox", { name: "Message" });
+      await box.fill("Plan the trip");
+      await box.press("Enter");
+      await page.getByRole("heading", { level: 1, name: "Lisbon" }).waitFor();
+      ollama.nameNext("They planned a trip.");
+      await page.getByRole("button", { name: "Summarize to note" }).click();
+      const panel = page.getByRole("complementary", { name: "Note beside the chat" });
+      await panel.getByText("They planned a trip.").waitFor();
+      assert.equal(await panel.getByRole("textbox", { name: "Note title" }).inputValue(), "Summary: Lisbon");
+      await panel.getByRole("button", { name: "Close" }).click();
+      await panel.waitFor({ state: "detached" });
+    } finally {
+      await app.close();
+      await ollama.close();
     }
   });
 
