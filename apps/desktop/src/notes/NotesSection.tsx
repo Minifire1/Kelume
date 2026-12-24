@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, toUiError, type Conversation, type Folder, type Note, type NoteSummary } from "../api/client";
 import { useLabels } from "../organize/labels";
 import { DuplicatesView } from "./DuplicatesView";
+import { ImportView } from "./ImportView";
 import { ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { NoteEditor } from "./NoteEditor";
@@ -31,6 +32,9 @@ interface Props {
   /** Opens the duplicates view, for example from Ctrl+K (v1.3.5). */
   duplicatesRequest?: number | null;
   onDuplicatesTaken?: () => void;
+  /** Opens the import view, for example from Ctrl+K (v1.4.3). */
+  importRequest?: number | null;
+  onImportTaken?: () => void;
   /** Opens a chat kept in a folder (v1.3.5). */
   onOpenChat?: (id: string) => void;
   /** Opens Chat with a note beside it (v1.4.2). */
@@ -70,12 +74,15 @@ export function NotesSection({
   onTrashTaken,
   duplicatesRequest = null,
   onDuplicatesTaken,
+  importRequest = null,
+  onImportTaken,
   onOpenChat,
   onBeside,
 }: Props) {
   const labels = useLabels();
   const [chats, setChats] = useState<Conversation[]>([]);
   const [duplicatesOpen, setDuplicatesOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const withApproval = useApproval();
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
@@ -126,6 +133,7 @@ export function NotesSection({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a request from outside the section
     setTrashOpen(true);
     setDuplicatesOpen(false);
+      setImportOpen(false);
     onTrashTaken?.();
   }, [trashRequest, onTrashTaken]);
 
@@ -135,11 +143,27 @@ export function NotesSection({
     onDuplicatesTaken?.();
   }, [duplicatesRequest, onDuplicatesTaken]);
 
+  useEffect(() => {
+    if (importRequest === null) return;
+    openImport();
+    onImportTaken?.();
+  }, [importRequest, onImportTaken]);
+
+  function openImport() {
+    setNotice(null);
+    setTrashOpen(false);
+    setDuplicatesOpen(false);
+    // The editor closes (and saves) first.
+    setCurrent(null);
+    setImportOpen(true);
+  }
+
   function openDuplicates() {
     setNotice(null);
     setTrashOpen(false);
     // The editor closes (and saves), so nothing on screen goes stale.
     setCurrent(null);
+    setImportOpen(false);
     setDuplicatesOpen(true);
   }
 
@@ -162,6 +186,7 @@ export function NotesSection({
       setCurrent(note);
       setTrashOpen(false);
       setDuplicatesOpen(false);
+      setImportOpen(false);
     } catch (e) {
       setNotice({ tone: "error", text: toUiError(e).message });
     }
@@ -176,6 +201,7 @@ export function NotesSection({
         setCurrent(note);
         setTrashOpen(false);
         setDuplicatesOpen(false);
+      setImportOpen(false);
       },
       (e: unknown) => {
         if (!cancelled) setNotice({ tone: "error", text: toUiError(e).message });
@@ -203,6 +229,7 @@ export function NotesSection({
         setCurrent(note);
         setTrashOpen(false);
         setDuplicatesOpen(false);
+      setImportOpen(false);
       } catch (e) {
         setNotice({ tone: "error", text: toUiError(e).message });
       }
@@ -273,12 +300,15 @@ export function NotesSection({
           onMoveChat={(id, folderId) => void labels.setChatFolder([id], folderId)}
           duplicatesOpen={duplicatesOpen}
           onOpenDuplicates={openDuplicates}
+          importOpen={importOpen}
+          onOpenImport={openImport}
           trashOpen={trashOpen}
           onSelect={(id) => void select(id)}
           onNew={(folderId) => void create(folderId)}
           onOpenTrash={() => {
             setNotice(null);
             setDuplicatesOpen(false);
+      setImportOpen(false);
             setTrashOpen(true);
           }}
           onCreateFolder={(parentId, name) => attempt(() => api.createFolder(parentId, name))}
@@ -319,12 +349,19 @@ export function NotesSection({
             )}
           </p>
         )}
-        {duplicatesOpen ? (
+        {importOpen ? (
+          <ImportView
+            onClose={() => {
+              setImportOpen(false);
+            }}
+          />
+        ) : duplicatesOpen ? (
           <DuplicatesView
             onOpenNote={(id) => void select(id)}
             onMerged={() => void reload()}
             onClose={() => {
               setDuplicatesOpen(false);
+      setImportOpen(false);
             }}
           />
         ) : trashOpen ? (

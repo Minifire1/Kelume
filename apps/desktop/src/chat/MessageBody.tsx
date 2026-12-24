@@ -131,15 +131,41 @@ const noteComponents: Components = {
   img: ({ src, alt }) => <KeptImage src={typeof src === "string" ? src : undefined} alt={alt} />,
 };
 
-/** `images` shows the pictures kept with a note, for a note's own text. */
-export const MessageBody = memo(function MessageBody({ text, images = false }: { text: string; images?: boolean }) {
+/**
+ * `images` shows the pictures kept with a note, for a note's own text;
+ * `pictures` gives ones already loaded, for printing, which cannot wait.
+ */
+export const MessageBody = memo(function MessageBody({
+  text,
+  images = false,
+  pictures,
+}: {
+  text: string;
+  images?: boolean;
+  pictures?: ReadonlyMap<string, string> | undefined;
+}) {
+  const shown: Components = pictures
+    ? {
+        ...components,
+        img: ({ src, alt }) => {
+          const url = typeof src === "string" ? pictures.get(src) : undefined;
+          return url ? (
+            <img className="md-kept-image" src={url} alt={alt || "Image"} />
+          ) : (
+            <span className="md-image mono">[image{alt ? `: ${alt}` : ""}]</span>
+          );
+        },
+      }
+    : images
+      ? noteComponents
+      : components;
   return (
     <div className="md">
       <Markdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={rehypePlugins}
-        components={images ? noteComponents : components}
-        urlTransform={images ? keepImages : defaultUrlTransform}
+        components={shown}
+        urlTransform={images || pictures ? keepImages : defaultUrlTransform}
         skipHtml
       >
         {text}

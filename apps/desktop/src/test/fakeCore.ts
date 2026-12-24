@@ -27,6 +27,8 @@ import type {
   Grant,
   Conversation,
   Folder,
+  ImportPreview,
+  ImportResult,
   ItemColor,
   ItemKind,
   ItemLabels,
@@ -51,7 +53,7 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 27,
+  apiVersion: 28,
   appVersion: "1.4.0",
   schemaVersion: 14,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
@@ -107,6 +109,10 @@ const INSTRUCTIONS: Record<ReplyLength, string | null> = {
 interface Options {
   startupError?: ApiError;
   setThemeError?: ApiError;
+  /** The folder the fake folder window "picks"; null as if it was closed. */
+  importPreview?: ImportPreview | null;
+  /** What importing it reports; its notes are added to the core. */
+  importResult?: ImportResult;
   /** Keeps a chat summary running until it is stopped. */
   holdSummary?: boolean;
   /** Refuses `send_message` before anything is saved. */
@@ -1080,6 +1086,33 @@ export function fakeCore(options: Options = {}) {
             resolve(stopped ? null : finish());
           });
         });
+      }
+      case "choose_import_folder":
+        return options.importPreview ?? null;
+      case "import_notes": {
+        const result = options.importResult ?? fail("invalid_input", "Pick a folder to import first.");
+        const progress = args.onProgress as Channel<{ done: number; total: number }>;
+        progress.onmessage({ done: 0, total: result.notes });
+        const folder: Folder = { id: result.folderId, parentId: null, name: result.folder, createdAt: "2026-12-09T09:00:00Z", notes: result.notes, folders: 0 };
+        folders.set(folder.id, folder);
+        for (let i = 0; i < result.notes; i++) {
+          const created = note({ title: `Imported ${String(i + 1)}`, folderId: folder.id });
+          notes.set(created.id, created);
+        }
+        record("note.write", "notes", "allow", "ordinary");
+        return { ...result };
+      }
+      case "printable": {
+        const id = String(args.id);
+        if (args.kind === "note") {
+          const found = notes.get(id) ?? fail("not_found", "This note no longer exists.");
+          authorize("data.export", "notes", `Print the note “${found.title}”, or save it as a PDF where you choose.`);
+          return { title: found.title, body: found.body };
+        }
+        const chat = conversations.get(id) ?? fail("not_found", "This conversation no longer exists.");
+        authorize("data.export", "conversations", `Print the chat “${chat.title}”, or save it as a PDF where you choose.`);
+        const body = (messages.get(id) ?? []).map((m) => `**${m.role === "user" ? "You" : (m.model ?? "Model")}**\n\n${m.content}`).join("\n\n---\n\n");
+        return { title: chat.title, body };
       }
       case "stop_summary": {
         const release = heldSummaries.get(String(args.conversationId));

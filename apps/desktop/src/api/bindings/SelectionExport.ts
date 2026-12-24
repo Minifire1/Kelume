@@ -5,6 +5,6 @@
  */
 export type SelectionExport = { 
 /**
- * The folder holding the files.
+ * The folder holding the files, or the one file of a single chat.
  */
 path: string, items: number, };

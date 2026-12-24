@@ -179,6 +179,14 @@ const EFFECTS: &[(&str, Effect)] = &[
     // Its requests to the model are recorded as provider.send; the note comes last.
     ("summarize_chat", Audited("note.write")),
     ("stop_summary", Exempt("stops a summary that was already authorized; sends nothing")),
+    (
+        "choose_import_folder",
+        Exempt(
+            "opens the system's folder window and lists the names in the folder the user picks there; writes nothing",
+        ),
+    ),
+    ("import_notes", Audited("note.write")),
+    ("printable", Audited("data.export")),
 ];
 
 /// The command names declared in build.rs.
@@ -423,6 +431,18 @@ async fn every_sensitive_command_records_a_decision() {
             "add_note_image" => {
                 let note = api.create_note(None, "Pictures").unwrap();
                 api.add_note_image(&note.id, "R0lGODlhAQABAAAAACw=").unwrap();
+            }
+            "import_notes" => {
+                let vault = tempfile::tempdir().unwrap();
+                std::fs::write(vault.path().join("Plan.md"), "Text").unwrap();
+                api.scan_import(vault.path()).unwrap();
+                assert_eq!(api.import_notes(|_| {}).unwrap().notes, 1);
+            }
+            "printable" => {
+                let note = api.create_note(None, "to print").unwrap().id;
+                let request = api.printable(kelume_api::ItemKind::Note, &note).unwrap_err().approval.unwrap();
+                api.answer_approval(&request.id, ApprovalAnswer::Allow { scope: Scope::Once }).unwrap();
+                assert_eq!(api.printable(kelume_api::ItemKind::Note, &note).unwrap().title, "to print");
             }
             "summarize_chat" => {
                 let long = chat(&api, "a chat to sum up").await;

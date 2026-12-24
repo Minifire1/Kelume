@@ -12,10 +12,12 @@ mod duplicates;
 mod error;
 mod export;
 mod images;
+mod import;
 mod links;
 mod notes;
 mod organize;
 mod permissions;
+mod print;
 mod suggest;
 mod summary;
 mod trash;
@@ -40,6 +42,7 @@ pub use diagnostics::{DataCounts, Diagnostics};
 pub use duplicates::{DuplicateGroup, DuplicateNote, MergeAddition, MergedNotes};
 pub use error::{ApiError, ErrorCode};
 pub use export::{DataExport, EXPORT_FORMAT};
+pub use import::{ImportPreview, ImportProgress, ImportResult};
 pub use links::{Backlink, NoteLinks, OutgoingLink, Relinked};
 pub use notes::{
     Folder, NOTES_EXPORT_RESOURCE, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, SearchHit,
@@ -53,6 +56,7 @@ pub use permissions::{
     ApprovalAnswer, ApprovalChoice, ApprovalRequest, AuditChain, AuditEntry, AuditExport, AuditFilter, AuditPage,
     Grant, Scope, Subject, Tier,
 };
+pub use print::Printable;
 pub use summary::SummaryProgress;
 pub use trash::{
     CONVERSATIONS_EXPORT_RESOURCE, MAX_SELECTION, SELECTION_RESOURCE, SelectionExport, TRASH_DAYS, TrashRetention,
@@ -66,7 +70,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{ListName, MAX_LIST_VIEW_BYTES, TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 27;
+pub const API_VERSION: u32 = 28;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -106,6 +110,8 @@ pub struct Api {
     update: Mutex<Option<updates::Checked>>,
     /// Summaries of chats being written (v1.4.2).
     summaries: summary::Running,
+    /// The folder picked to import from, looked through and waiting for the go-ahead (v1.4.3).
+    import: Mutex<Option<import::Found>>,
 }
 
 /// Where cloud requests go and where their keys are kept. The real API and
@@ -178,6 +184,7 @@ impl Api {
                 .unwrap_or_else(|| kelume_kernel::Url::parse(GITHUB_API).expect("a valid address")),
             update: Mutex::new(None),
             summaries: summary::Running::default(),
+            import: Mutex::new(None),
         };
         // Clears out what has been in the trash for 30 days. A failure here
         // must not stop Kelume from opening; the next trash listing retries.

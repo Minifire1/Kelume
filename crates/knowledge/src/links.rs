@@ -50,8 +50,20 @@ fn link_at(text: &str, at: usize) -> Option<WikiLink> {
 
 /// Every link in the text, in order. Code is not read for links.
 pub(crate) fn wiki_links(text: &str) -> Vec<WikiLink> {
-    let bytes = text.as_bytes();
     let mut links = Vec::new();
+    outside_code(text, |at| {
+        let link = text[at..].starts_with("[[").then(|| link_at(text, at)).flatten()?;
+        let end = link.range.end;
+        links.push(link);
+        Some(end)
+    });
+    links
+}
+
+/// Calls `visit` with the place of every `[` (or `![`) that is neither in
+/// code nor escaped. It returns where to go on, or `None` for the next one.
+pub(crate) fn outside_code(text: &str, mut visit: impl FnMut(usize) -> Option<usize>) {
+    let bytes = text.as_bytes();
     let mut fence: Option<(u8, usize)> = None;
     let mut skip_to = 0; // the end of inline code that runs over several lines
     let mut line_start = 0;
@@ -83,19 +95,13 @@ pub(crate) fn wiki_links(text: &str) -> Vec<WikiLink> {
                     let run = bytes[at..].iter().take_while(|b| **b == b'`').count();
                     at = code_end(text, at + run, run).unwrap_or(at + run);
                 }
-                b'[' if bytes.get(at + 1) == Some(&b'[') => match link_at(text, at) {
-                    Some(link) => {
-                        at = link.range.end;
-                        links.push(link);
-                    }
-                    None => at += 1,
-                },
+                b'[' => at = visit(at).unwrap_or(at + 1),
+                b'!' if bytes.get(at + 1) == Some(&b'[') => at = visit(at).unwrap_or(at + 1),
                 _ => at += 1,
             }
         }
         skip_to = at;
     }
-    links
 }
 
 /// Where inline code opened by `run` backticks ends, if it is closed before

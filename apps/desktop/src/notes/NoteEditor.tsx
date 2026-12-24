@@ -8,6 +8,7 @@ import { TagText } from "../organize/marks";
 import { splitQuickTags } from "../organize/quickTag";
 import { announceChanged, ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
+import { usePrint } from "../shell/print";
 import { noteExtensions, noteMarkdown } from "./extensions";
 import { HistoryPanel } from "./HistoryPanel";
 import { altFor, IMAGE_TYPES, imageFiles, keepImage, pastedImages } from "./images";
@@ -70,6 +71,7 @@ export function NoteEditor({
   onBeside,
 }: Props) {
   const withApproval = useApproval();
+  const printItem = usePrint();
   const [title, setTitle] = useState(initial.title);
   const [note, setNote] = useState(initial);
   const [state, setState] = useState<SaveState>({ kind: "saved" });
@@ -452,6 +454,16 @@ export function NoteEditor({
     }
   }
 
+  async function print() {
+    setNotice(null);
+    if (!(await settle())) return;
+    try {
+      await printItem("note", initial.id);
+    } catch (e) {
+      setNotice({ tone: "error", text: toUiError(e).message });
+    }
+  }
+
   async function move(folderId: string | null) {
     try {
       const next = await api.moveNote(initial.id, folderId);
@@ -626,6 +638,9 @@ export function NoteEditor({
               )}
               <button type="button" className="button button-quiet" onClick={() => void exportMd()}>
                 Export .md
+              </button>
+              <button type="button" className="button button-quiet" title="Print, or save as a PDF" onClick={() => void print()}>
+                PDF
               </button>
               <button type="button" className="button button-quiet button-danger" onClick={() => void trash()}>
                 Move to trash

@@ -6,7 +6,7 @@
 // Run with: KELUME_E2E_EXE=<path to kelume.exe> pnpm e2e
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -232,6 +232,34 @@ describe("M4 notes and search", () => {
     } finally {
       await app.close();
       await ollama.close();
+    }
+  });
+
+  it("imports a folder of Markdown files and prints a note", async () => {
+    const vault = mkdtempSync(join(tmpdir(), "kelume-vault-"));
+    created.push(vault);
+    writeFileSync(join(vault, "Imported plan.md"), "---\ntags: [travel]\n---\nPack the **camera**.\n");
+    const app = await launch(freshDataDir(), { KELUME_E2E_IMPORT_DIR: vault });
+    try {
+      const { page } = app;
+      await openNotes(page);
+      await page.getByRole("button", { name: "Import", exact: true }).click();
+      await page.getByRole("button", { name: "Choose a folder…" }).click();
+      await page.getByRole("button", { name: "Import 1 note" }).click();
+      await page.getByText(/1 note imported into the folder/).waitFor();
+      await page.getByRole("button", { name: /Imported plan/ }).click();
+      await page.getByLabel("Note text").locator("strong", { hasText: "camera" }).waitFor();
+      // The real print window cannot be driven: record what would be printed.
+      await page.evaluate(() => {
+        window.print = () => {
+          document.body.dataset.printed = document.querySelector(".print-sheet").textContent;
+        };
+      });
+      await page.getByRole("button", { name: "PDF", exact: true }).click();
+      await allowOnce(page, "Export data");
+      await page.waitForFunction(() => document.body.dataset.printed?.includes("Pack the camera."));
+    } finally {
+      await app.close();
     }
   });
 

@@ -776,3 +776,16 @@ chat is cut into parts of at most 16,000 bytes between messages; with more than 
 reduced to points and the points are summarized, again in rounds if needed. Every request is
 authorized as `provider.send` and the note as `note.write`. `stop_summary` drops the request in
 flight; the note is created only at the end, so a stopped or failed summary leaves nothing.
+
+## Export, printing and import (v1.4.3)
+
+One chat exports through `export_items` (a single chat is one file, without a folder of its own).
+PDF is the webview's print: `printable` authorizes `data.export` and returns Markdown,
+`shell/print.tsx` renders it into a sheet that only print media shows, and Windows' print window
+saves the file, so Kelume ships no PDF library.
+
+Import is two commands. `choose_import_folder` opens the system's folder window from Rust
+(`tauri-plugin-dialog`; the webview has no permission for the plugin) and lists names only;
+`import_notes` reads the folder picked last, so the webview can never name a path. Text is
+converted in `crates/knowledge/src/import.rs`; images are matched only against files the scan
+found inside the folder. One `note.write` covers an import.

@@ -38,6 +38,9 @@ interface Props {
   onMoveChat: (id: string, folderId: string | null) => void;
   duplicatesOpen: boolean;
   onOpenDuplicates: () => void;
+  /** Importing from another app or folder (v1.4.3). */
+  importOpen: boolean;
+  onOpenImport: () => void;
 }
 
 /** What is being dragged, shared down the tree. */
@@ -338,6 +341,14 @@ export function NoteList(props: Props) {
           <span className="conversation-title">Duplicates</span>
         </button>
       )}
+      <button
+        type="button"
+        className="conversation-item notes-trash list-duplicates"
+        aria-current={props.importOpen ? "true" : undefined}
+        onClick={props.onOpenImport}
+      >
+        <span className="conversation-title">Import</span>
+      </button>
       <button
         type="button"
         className="conversation-item notes-trash"
