@@ -14,6 +14,19 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.4.2",
+    summary: "Keep a note next to your chat, and turn a long chat into a note.",
+    notes: `- **Note beside.** Press **Note beside** at the top of a chat, or **Beside chat** on a note, to see and edit both at once. Drag the line between them to change the width.
+- **Summarize to note.** One press at the top of a chat writes what it was about, the decisions and the next steps into a new note. A model on this PC writes it, so nothing is sent anywhere. Check names and numbers: a model can get them wrong.`,
+  },
+  {
+    version: "1.4.1",
+    summary: "See what changed between versions of a note, and put pictures in your notes.",
+    notes: `- **What changed.** Pick a version in a note's **History** to see the words that were added and removed. **Compared with now** shows how it differs from the note today, and **Full text** shows it whole.
+- **Pictures.** Paste a picture into a note, drop a file on it, or press **Image** in the toolbar. PNG, JPEG, GIF and WebP up to 10 MB. Exports include them.
+- **Fixed.** A note with **&** is saved the way you typed it.`,
+  },
+  {
     version: "1.4.0",
     summary: "Link your notes to each other, see what links where, and a word count.",
     notes: `- **Links.** Type **[[** in a note and pick another one. **Ctrl+click** a link to open it; a dashed link names a note you have not written yet, and Ctrl+click creates it. **[[Title|other words]]** shows your own words.

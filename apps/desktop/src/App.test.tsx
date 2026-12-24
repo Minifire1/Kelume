@@ -34,7 +34,7 @@ describe("app shell", () => {
     expect(items.map((b) => b.textContent)).toEqual(["HomeCtrl H", "ChatCtrl 1", "NotesCtrl 2", "SettingsCtrl 3"]);
     expect(await screen.findByRole("heading", { level: 1, name: "New conversation" })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /Chat/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Kelume 1.4.0")).toBeInTheDocument();
+    expect(screen.getByText(`Kelume ${INFO.appVersion}`)).toBeInTheDocument();
   });
 
   it("switches sections by click and by Ctrl+digit, focusing the heading from the keyboard", async () => {

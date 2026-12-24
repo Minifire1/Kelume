@@ -198,7 +198,6 @@ describe("M4 notes and search", () => {
       await page.waitForFunction(() => document.querySelector(".note-image img")?.naturalWidth === 40);
       await page.getByRole("button", { name: "History" }).click();
       await page.getByRole("button", { name: /current/ }).click();
-      await page.getByRole("radio", { name: "Full text" }).check();
       await page.waitForFunction(() => document.querySelector(".md-kept-image")?.naturalWidth === 40);
     } finally {
       await app.close();
