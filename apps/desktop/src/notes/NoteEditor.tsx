@@ -10,6 +10,7 @@ import { announceChanged, ITEMS_RESTORED } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
 import { noteExtensions, noteMarkdown } from "./extensions";
 import { HistoryPanel } from "./HistoryPanel";
+import { altFor, IMAGE_TYPES, imageFiles, keepImage, pastedImages } from "./images";
 import { LinksPanel } from "./LinksPanel";
 import { LinkSuggest, type LinkSuggestHandle } from "./LinkSuggest";
 import { SourceEditor } from "./SourceEditor";
@@ -98,6 +99,8 @@ export function NoteEditor({
   indexRef.current = index;
   const openTargetRef = useRef<(target: string) => void>(() => undefined);
   const suggest = useRef<LinkSuggestHandle>(null);
+  const insertImagesRef = useRef<(files: File[]) => Promise<void>>(() => Promise.resolve());
+  const imagePicker = useRef<HTMLInputElement>(null);
   const [links, setLinks] = useState<NoteLinks | null>(null);
   const [linksStale, setLinksStale] = useState(0);
   // The Markdown on screen, for the word count.
@@ -112,7 +115,23 @@ export function NoteEditor({
     }),
     content: initial.body,
     contentType: "markdown",
-    editorProps: { attributes: { class: "note-body md", "aria-label": "Note text", spellcheck: "true" } },
+    editorProps: {
+      attributes: { class: "note-body md", "aria-label": "Note text", spellcheck: "true" },
+      handlePaste: (_, event) => {
+        const files = pastedImages(event);
+        if (files.length > 0) void insertImagesRef.current(files);
+        return files.length > 0;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = moved ? [] : imageFiles(event.dataTransfer?.files);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        if (at !== undefined) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at))));
+        void insertImagesRef.current(files);
+        return true;
+      },
+    },
     onUpdate: ({ editor: e }) => {
       draft.current.body = noteMarkdown(e);
       setText(draft.current.body);
@@ -389,6 +408,28 @@ export function NoteEditor({
     }
   }
 
+  /** Keeps images with this note (v1.4.1). The ones that fail are named in the notice. */
+  async function keepImages(files: File[]): Promise<{ src: string; alt: string }[]> {
+    setNotice(null);
+    const kept: { src: string; alt: string }[] = [];
+    for (const file of files) {
+      try {
+        kept.push({ src: await keepImage(initial.id, file), alt: altFor(file) });
+      } catch (e) {
+        setNotice({ tone: "error", text: toUiError(e).message });
+      }
+    }
+    return kept;
+  }
+
+  async function insertImages(files: File[]) {
+    const kept = await keepImages(files);
+    if (kept.length === 0 || editor.isDestroyed) return;
+    editor.view.focus();
+    editor.commands.insertContent(kept.map((attrs) => ({ type: "image", attrs })));
+  }
+  insertImagesRef.current = insertImages;
+
   function toggleSource() {
     if (source) {
       // Back to rich text: show what was typed in the source view.
@@ -615,6 +656,34 @@ export function NoteEditor({
               [[
             </button>
           )}
+          {!source && (
+            <>
+              <button
+                type="button"
+                className="tool mono"
+                title="Add an image. You can also paste or drop one into the note"
+                onMouseDown={(e) => {
+                  e.preventDefault(); // keep the cursor in the editor
+                }}
+                onClick={() => imagePicker.current?.click()}
+              >
+                Image
+              </button>
+              <input
+                ref={imagePicker}
+                type="file"
+                accept={IMAGE_TYPES.join(",")}
+                multiple
+                hidden
+                aria-label="Image files"
+                onChange={(e) => {
+                  const files = imageFiles(e.target.files);
+                  e.target.value = ""; // the same file can be picked again
+                  if (files.length > 0) void insertImages(files);
+                }}
+              />
+            </>
+          )}
           <button
             type="button"
             className="tool mono tool-source"
@@ -636,6 +705,9 @@ export function NoteEditor({
                   setText(text);
                   schedule();
                 }}
+                onImages={async (files) =>
+                  (await keepImages(files)).map(({ src, alt }) => `![${alt}](${src})`).join(" ")
+                }
               />
             </div>
           )}

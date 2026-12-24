@@ -32,6 +32,41 @@ describe("note text", () => {
     }
   });
 
+  it("keeps images as part of their line, wherever they are", () => {
+    const id = "0123456789abcdef0123456789abcdef";
+    const samples = [
+      `![a map](kelume-image:${id})`,
+      `Before ![](kelume-image:${id}) after\n\n- ![in a list](kelume-image:${id})`,
+      '![web](https://example.com/a.png "Title") and ![b](<my file.png>)',
+      "![odd \\[name\\]](a.png)",
+    ];
+    for (const markdown of samples) {
+      const editor = new Editor({ extensions: noteExtensions(), content: markdown, contentType: "markdown" });
+      expect(editor.getHTML()).toContain("<img");
+      expect(noteMarkdown(editor)).toBe(markdown);
+      editor.destroy();
+    }
+  });
+
+  it("saves signs as they were typed, except where they would become Markdown", () => {
+    const samples: [string, string][] = [
+      ["Q&A, a -> b, 5 > 3 < 4, R&D &", "Q&A, a -> b, 5 > 3 < 4, R&D &"],
+      ["the entity &amp; itself", "the entity &amp;amp; itself"],
+      ["a <b> tag", "a &lt;b> tag"],
+      ["> not a quote > here", "&gt; not a quote > here"],
+    ];
+    for (const [typed, saved] of samples) {
+      const editor = new Editor({ extensions: noteExtensions(), content: "", contentType: "markdown" });
+      editor.view.dispatch(editor.state.tr.insertText(typed, 1));
+      expect(noteMarkdown(editor)).toBe(saved);
+      const again = new Editor({ extensions: noteExtensions(), content: saved, contentType: "markdown" });
+      expect(again.getText()).toBe(typed);
+      expect(noteMarkdown(again)).toBe(saved);
+      editor.destroy();
+      again.destroy();
+    }
+  });
+
   it("leaves out the empty line the editor keeps after a heading", () => {
     const editor = new Editor({ extensions: noteExtensions(), content: "## Plan", contentType: "markdown" });
     editor.commands.focus("end");
@@ -46,6 +81,37 @@ describe("note text", () => {
     editor.commands.insertContent("Ship M4\u00a0today");
     expect(noteMarkdown(editor)).toBe("Ship M4 today");
     editor.destroy();
+  });
+});
+
+describe("images in notes", () => {
+  const png = () => new File([new Uint8Array([1, 2, 3])], "Floor plan.png", { type: "image/png" });
+
+  it("keeps a picked image with the note and shows it", async () => {
+    const { calls } = fakeCore({ notes: [note({ id: "n1", title: "House", body: "Rooms" })] });
+    const user = userEvent.setup();
+    await openNotes(user);
+    await user.click(await screen.findByRole("button", { name: /House/ }));
+    await user.upload(await screen.findByLabelText("Image files"), png());
+
+    const shown = await screen.findByRole("img", { name: "Floor plan" });
+    expect(shown).toHaveAttribute("src", "data:image/png;base64,AQID");
+    expect(calls.find((c) => c.cmd === "add_note_image")?.args).toEqual({ noteId: "n1", data: "AQID" });
+    await waitFor(
+      () => {
+        expect(calls.filter((c) => c.cmd === "save_note").at(-1)?.args.body).toMatch(/!\[Floor plan\]\(kelume-image:0{31}1\)/);
+      },
+      { timeout: SAVE_DELAY_MS + 3000 },
+    );
+  });
+
+  it("says when an image is on the web instead of loading it", async () => {
+    fakeCore({ notes: [note({ id: "n1", title: "Clip", body: "![Logo](https://example.com/logo.png)" })] });
+    const user = userEvent.setup();
+    await openNotes(user);
+    await user.click(await screen.findByRole("button", { name: /Clip/ }));
+    expect(await screen.findByText("Image on the web, not loaded: Logo")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Logo" })).not.toBeInTheDocument();
   });
 });
 
@@ -218,6 +284,36 @@ describe("notes", () => {
     expect(source).toHaveTextContent("- **one**");
   });
 
+  it("shows what changed in a version and how it differs from now", async () => {
+    const core = fakeCore({ notes: [note({ id: "n1", title: "Trip", body: "Leave Monday morning" })] });
+    core.saveElsewhere("n1", "Leave Friday morning");
+    core.saveElsewhere("n1", "Leave Friday morning\n\nPack light");
+    const user = userEvent.setup();
+    await openNotes(user);
+    await user.click(await screen.findByRole("button", { name: /Trip/ }));
+    await user.click(await screen.findByRole("button", { name: "History" }));
+    const history = await screen.findByRole("complementary", { name: "Note history" });
+    const items = await within(history).findAllByRole("button", { name: /rev/ });
+    expect(items).toHaveLength(3);
+    const lines = () => [...history.querySelectorAll(".diff-added, .diff-removed")].map((e) => `${e.tagName} ${e.textContent}`);
+
+    await user.click(items[1] as HTMLElement);
+    expect(await within(history).findByRole("radio", { name: "What changed" })).toBeChecked();
+    expect(lines()).toEqual(["DEL Leave Monday morning", "INS Leave Friday morning"]);
+    await user.click(within(history).getByRole("radio", { name: "Compared with now" }));
+    expect(lines().at(-1)).toBe("INS Pack light");
+
+    // The first version has nothing before it; the newest is the note now.
+    await user.click(items[2] as HTMLElement);
+    await waitFor(() => {
+      expect(within(history).queryByRole("radio", { name: "What changed" })).not.toBeInTheDocument();
+    });
+    await user.click(items[0] as HTMLElement);
+    await waitFor(() => {
+      expect(within(history).queryByRole("radio", { name: "Compared with now" })).not.toBeInTheDocument();
+    });
+  });
+
   it("never overwrites a note saved elsewhere and can keep both texts", async () => {
     const core = fakeCore({ notes: [note({ id: "n1", title: "Shared", body: "original" })] });
     const user = userEvent.setup();
@@ -249,6 +345,7 @@ describe("notes", () => {
     const items = await within(history).findAllByRole("button", { name: /rev/ });
     expect(items).toHaveLength(2);
     await user.click(items[1] as HTMLElement);
+    await user.click(await within(history).findByRole("radio", { name: "Full text" }));
     expect(await within(history).findByText("first draft")).toBeInTheDocument();
     await user.click(within(history).getByRole("button", { name: "Restore this version" }));
 

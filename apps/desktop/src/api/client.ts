@@ -406,6 +406,11 @@ export const api = {
   relinkNote: (noteId: string, oldTitle: string) =>
     recorded(invoke<Relinked>("relink_note", { noteId, oldTitle })),
 
+  /** Keeps an image (Base64) with a note (v1.4.1); resolves with its address for the Markdown. */
+  addNoteImage: (noteId: string, data: string) => recorded(invoke<string>("add_note_image", { noteId, data })),
+  /** A kept image as a `data:` address. */
+  noteImage: (imageId: string) => invoke<string>("note_image", { imageId }),
+
   folders: () => invoke<Folder[]>("folders"),
   createFolder: (parentId: string | null, name: string) =>
     recorded(invoke<Folder>("create_folder", { parentId, name })),

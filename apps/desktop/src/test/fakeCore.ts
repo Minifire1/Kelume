@@ -51,9 +51,9 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 24,
+  apiVersion: 26,
   appVersion: "1.4.0",
-  schemaVersion: 13,
+  schemaVersion: 14,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -422,6 +422,7 @@ export function fakeCore(options: Options = {}) {
   for (const n of notes.values()) {
     versions.set(n.id, [{ id: nextId(), noteId: n.id, revision: n.revision, title: n.title, body: n.body, savedAt: n.updatedAt }]);
   }
+  const images = new Map<string, string>();
   const live = () => [...notes.values()].filter((n) => n.trashedAt === null);
   /** A conversation that exists and is not in the trash (v1.3.2). */
   const liveChat = (id: string) => {
@@ -1572,6 +1573,14 @@ export function fakeCore(options: Options = {}) {
           fail("not_found", "This version of the note no longer exists.");
         return writeNote(String(args.noteId), Number(args.baseRevision), version.title, version.body);
       }
+      case "add_note_image": {
+        const id = String(images.size + 1).padStart(32, "0");
+        images.set(id, String(args.data));
+        record("note.write", String(args.noteId), "allow", "ordinary");
+        return `kelume-image:${id}`;
+      }
+      case "note_image":
+        return `data:image/png;base64,${images.get(String(args.imageId)) ?? fail("not_found", "This image is no longer kept.")}`;
       case "note_links": {
         const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
         const index = titleIndex(live());

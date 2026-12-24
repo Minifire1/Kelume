@@ -113,6 +113,8 @@
     "allow-set-chat-folder",
     "allow-rename-items",
     "allow-note-links",
-    "allow-relink-note"
+    "allow-relink-note",
+    "allow-add-note-image",
+    "allow-note-image"
   ]
 }

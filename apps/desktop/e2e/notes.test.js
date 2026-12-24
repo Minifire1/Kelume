@@ -156,6 +156,54 @@ describe("M4 notes and search", () => {
     assert.equal(row.body, "weeded the [[Allotment]] today");
   });
 
+  it("keeps a pasted image, shows it again after a restart and in the history", async () => {
+    const dataDir = freshDataDir();
+    let app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await openNotes(page);
+      await page.getByRole("button", { name: "New note", exact: true }).first().click();
+      await page.getByRole("textbox", { name: "Note title" }).fill("Picture");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Look: ");
+      await page.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 40;
+        canvas.height = 30;
+        const blob = await new Promise((done) => canvas.toBlob(done));
+        const data = new DataTransfer();
+        data.items.add(new File([blob], "image.png", { type: "image/png" }));
+        document
+          .querySelector(".note-body")
+          .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      });
+      await page.waitForFunction(() => document.querySelector(".note-image img")?.naturalWidth === 40);
+      await page.getByText(/^Saved .* · rev \d+$/).waitFor();
+    } finally {
+      await app.close();
+    }
+
+    const db = new DatabaseSync(join(dataDir, "kelume.db"));
+    const row = db.prepare("SELECT body FROM notes").get();
+    const image = db.prepare("SELECT id, mime FROM note_images").get();
+    db.close();
+    assert.equal(image.mime, "image/png");
+    assert.equal(row.body, `Look: ![](kelume-image:${image.id})`);
+
+    app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await search(page, "look");
+      await page.waitForFunction(() => document.querySelector(".note-image img")?.naturalWidth === 40);
+      await page.getByRole("button", { name: "History" }).click();
+      await page.getByRole("button", { name: /current/ }).click();
+      await page.getByRole("radio", { name: "Full text" }).check();
+      await page.waitForFunction(() => document.querySelector(".md-kept-image")?.naturalWidth === 40);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("rebuilds a lost search index when it starts", async () => {
     const dataDir = freshDataDir();
     let app = await launch(dataDir);

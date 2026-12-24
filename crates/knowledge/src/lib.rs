@@ -9,6 +9,7 @@
 //! are never logged.
 
 mod export;
+mod images;
 mod links;
 mod similar;
 mod snippet;
@@ -18,10 +19,12 @@ use std::sync::Arc;
 
 use kelume_security::{Action, Clock, Permit};
 use kelume_store::{
-    FolderRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote, SaveOutcome, Store, StoreError,
+    FolderRow, IMAGE_ID_CHARS, IMAGE_SCHEME, ImageRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote,
+    SaveOutcome, Store, StoreError,
 };
 
 pub use export::{export_text, file_stem, folder_dir_name};
+pub use images::{MAX_IMAGE_BYTES, image_file_name, image_mime, images_as_words, with_image_files};
 pub use similar::percent_alike;
 pub use snippet::snippet;
 
@@ -64,6 +67,12 @@ pub enum NotesError {
     TitleTooLong,
     #[error("The note is too long ({bytes} bytes; the limit is {MAX_BODY_BYTES}).")]
     BodyTooLong { bytes: usize },
+    #[error("The image is too large ({} MB; the limit is {} MB).", .bytes.div_ceil(1024 * 1024), MAX_IMAGE_BYTES / 1024 / 1024)]
+    ImageTooLarge { bytes: usize },
+    #[error("Only PNG, JPEG, GIF and WebP images can be kept in a note.")]
+    NotAnImage,
+    #[error("This image is no longer kept.")]
+    ImageNotFound,
     #[error("A folder name needs at least one character and at most {MAX_FOLDER_NAME_CHARS}.")]
     InvalidFolderName,
     #[error("There is already a folder with that name here.")]
@@ -704,6 +713,30 @@ impl Notes {
 
     pub fn version(&self, version_id: &str) -> Result<NoteVersionRow> {
         self.store.note_version(version_id)?.ok_or(NotesError::VersionNotFound)
+    }
+
+    // ---- Images (v1.4.1) ----
+
+    /// Keeps an image for a note and returns the address its Markdown shows
+    /// it by. The note's text is not changed. Needs a `note.write` permit
+    /// for the note.
+    pub fn add_image(&self, permit: &Permit, note_id: &str, bytes: Vec<u8>) -> Result<String> {
+        require(permit, Action::NoteWrite, note_id)?;
+        self.live_note(note_id)?;
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return Err(NotesError::ImageTooLarge { bytes: bytes.len() });
+        }
+        let mime = image_mime(&bytes).ok_or(NotesError::NotAnImage)?.to_owned();
+        let id = blake3::hash(&bytes).to_hex()[..IMAGE_ID_CHARS].to_owned();
+        let address = format!("{IMAGE_SCHEME}{id}");
+        let size = bytes.len();
+        self.store.add_image(&ImageRow { id, mime, bytes }, self.now())?;
+        tracing::info!(note = %note_id, bytes = size, "image kept");
+        Ok(address)
+    }
+
+    pub fn image(&self, id: &str) -> Result<ImageRow> {
+        self.store.image(id)?.ok_or(NotesError::ImageNotFound)
     }
 
     // ---- Search ----

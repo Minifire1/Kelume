@@ -742,3 +742,24 @@ API 25, no schema change.
   on the way to Markdown and back. Tiptap escapes brackets; `noteMarkdown` takes the backslashes of a
   link out again. `notes/wikilinks.ts` follows the same reading rules as the core.
 - **Word count.** UI only, from the Markdown, without marks, link addresses and list numbers.
+
+## Version diffs and images in notes (v1.4.1)
+
+Schema 14, API 26.
+
+- **Diffs** are made in the UI (`notes/diff.ts`) from two versions the core already serves: by line,
+  then by word inside a line that was replaced. The `diff` package does the comparing; past 4,000
+  changed lines it gives up on the smallest difference and shows the whole text as replaced, so a
+  huge note cannot hang the window.
+- **An image is a row in `note_images`**, named by 128 bits of the BLAKE3 hash of its bytes, and the
+  Markdown says `![alt](kelume-image:<id>)`. The same picture is kept once. Which notes use it is
+  read from the kept versions, never stored, so copies, merges and restored versions just work.
+  Deleting a note for good deletes the images only it showed. One pasted and taken out again before
+  a version kept it is cleared at a later start, once it is a day old (it may still be in an editor).
+- **The type comes from the bytes** (`image_mime`), not from the page. SVG is refused.
+- **Showing one.** `note_image` answers with a `data:` address, which the content policy already
+  allowed. No new protocol, no network: an image with a web address shows as a label.
+- `export_text` keeps the address; the exports copy the file to `images/` and rewrite it. Models and
+  search snippets get `[image: alt]`.
+- **Signs.** Tiptap writes `&`, `<` and `>` as entities. `plainSigns` puts them back wherever
+  Markdown reads them as themselves, so notes, exports and diffs show what was typed.

@@ -69,7 +69,7 @@ export function resolveTarget<T>(index: Map<string, T>, target: string): T | und
 /** Markdown code, kept as it is by the functions below. */
 const CODE = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/;
 
-function outsideCode(markdown: string, change: (part: string) => string): string {
+export function outsideCode(markdown: string, change: (part: string) => string): string {
   return markdown
     .split(CODE)
     .map((part, i) => (i % 2 === 1 ? part : change(part)))
@@ -115,6 +115,7 @@ export function renameLinks(markdown: string, oldTitle: string, newTitle: string
 export function countWords(markdown: string): number {
   return markdown
     .replace(/\[\[(?:[^\]\n|]*\|)?([^\]\n]*)\]\]/g, "$1")
+    .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, " ")
     .replace(/\]\([^)\n]*\)/g, "]")
     .replace(/^\s*(?:```|~~~).*$/gm, " ")
     .replace(/^\s*\d+[.)]\s/gm, " ")

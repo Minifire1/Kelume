@@ -4,6 +4,7 @@
 //! user accepts a tag.
 
 use kelume_ai::{ChatTurn, Role};
+use kelume_knowledge::images_as_words;
 
 use crate::organize::{ItemKind, MAX_SUGGESTED_TAGS, tag_name};
 use crate::{Api, ApiError, ErrorCode};
@@ -39,7 +40,7 @@ impl Api {
                     .note(id)?
                     .filter(|n| n.trashed_at_ms.is_none())
                     .ok_or_else(|| ApiError::new(ErrorCode::NotFound, "That note no longer exists."))?;
-                (format!("Title: {}\n\n{}", n.title, n.body), None, None)
+                (format!("Title: {}\n\n{}", n.title, images_as_words(&n.body)), None, None)
             }
         };
         let model = match model {
