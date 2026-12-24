@@ -6,6 +6,7 @@
  * command that returned `Err(ApiError)`.
  */
 /* eslint-disable @typescript-eslint/only-throw-error */
+import { version } from "../../package.json";
 import { findLinks, renameLinks, resolveTarget, titleIndex } from "../notes/wikilinks";
 import type { Channel } from "@tauri-apps/api/core";
 import { mockIPC } from "@tauri-apps/api/mocks";
@@ -52,7 +53,7 @@ import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
   apiVersion: 26,
-  appVersion: "1.4.0",
+  appVersion: version,
   schemaVersion: 14,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",

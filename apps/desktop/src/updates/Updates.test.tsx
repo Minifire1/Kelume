@@ -21,7 +21,7 @@ describe("update check", () => {
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Updates" });
     expect(heading).toHaveFocus();
-    expect(screen.getByText(/Kelume 9\.9\.9 is available, published .*You have 1\.4\.0/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Kelume 9\\.9\\.9 is available, published .*You have ${INFO.appVersion.replaceAll(".", "\\.")}`))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Get Kelume 9.9.9" }));
     expect(core.openedPages()).toEqual(["9.9.9"]);
   });
@@ -95,7 +95,7 @@ describe("What's new", () => {
     render(<App initialSection="chat" />);
     const dialog = await screen.findByRole("dialog", { name: "What's new" });
     const versions = within(dialog).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
-    expect(versions).toEqual(["Version 1.4.0", "Version 1.3.5", "Version 1.3.4", "Version 1.3.3", "Version 1.3.2", "Version 1.3.1", "Version 1.3.0", "Version 1.2.5", "Version 1.2.4", "Version 1.2.3", "Version 1.2.2", "Version 1.2.1", "Version 1.2.0", "Version 1.1.4", "Version 1.1.3"]);
+    expect(versions).toEqual(["Version 1.4.1", "Version 1.4.0", "Version 1.3.5", "Version 1.3.4", "Version 1.3.3", "Version 1.3.2", "Version 1.3.1", "Version 1.3.0", "Version 1.2.5", "Version 1.2.4", "Version 1.2.3", "Version 1.2.2", "Version 1.2.1", "Version 1.2.0", "Version 1.1.4", "Version 1.1.3"]);
     fireEvent(dialog, new Event("cancel"));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
