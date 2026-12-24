@@ -42,6 +42,7 @@ import type { DuplicateGroup } from "./bindings/DuplicateGroup";
 import type { ItemTitle } from "./bindings/ItemTitle";
 import type { MergeAddition } from "./bindings/MergeAddition";
 import type { NoteLinks } from "./bindings/NoteLinks";
+import type { SummaryProgress } from "./bindings/SummaryProgress";
 import type { Relinked } from "./bindings/Relinked";
 import type { MergedNotes } from "./bindings/MergedNotes";
 import type { Folder } from "./bindings/Folder";
@@ -68,6 +69,7 @@ import type { TrashRetention } from "./bindings/TrashRetention";
 
 export type {
   NoteLinks,
+  SummaryProgress,
   Relinked,
   DuplicateGroup,
   ItemTitle,
@@ -402,6 +404,13 @@ export const api = {
 
   /** What links to the note and what it links to (v1.4.0). */
   noteLinks: (noteId: string) => invoke<NoteLinks>("note_links", { noteId }),
+  /** Writes a summary of the chat into a new note with a local model (v1.4.2); null if stopped. */
+  summarizeChat: (conversationId: string, onProgress: (progress: SummaryProgress) => void) => {
+    const ch = new Channel<SummaryProgress>();
+    ch.onmessage = onProgress;
+    return recorded(invoke<Note | null>("summarize_chat", { conversationId, onProgress: ch }));
+  },
+  stopSummary: (conversationId: string) => invoke<boolean>("stop_summary", { conversationId }),
   /** Gives links to a renamed note its new title. */
   relinkNote: (noteId: string, oldTitle: string) =>
     recorded(invoke<Relinked>("relink_note", { noteId, oldTitle })),

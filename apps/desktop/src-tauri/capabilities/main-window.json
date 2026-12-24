@@ -115,6 +115,8 @@
     "allow-note-links",
     "allow-relink-note",
     "allow-add-note-image",
-    "allow-note-image"
+    "allow-note-image",
+    "allow-summarize-chat",
+    "allow-stop-summary"
   ]
 }

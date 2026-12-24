@@ -51,7 +51,7 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 26,
+  apiVersion: 27,
   appVersion: "1.4.0",
   schemaVersion: 14,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
@@ -107,6 +107,8 @@ const INSTRUCTIONS: Record<ReplyLength, string | null> = {
 interface Options {
   startupError?: ApiError;
   setThemeError?: ApiError;
+  /** Keeps a chat summary running until it is stopped. */
+  holdSummary?: boolean;
   /** Refuses `send_message` before anything is saved. */
   sendError?: ApiError;
   status?: OllamaStatus;
@@ -248,6 +250,7 @@ export function fakeCore(options: Options = {}) {
   /** Release pages "opened in the browser" (null: all releases). */
   const openedPages: (string | null)[] = [];
   const held = new Map<string, () => void>();
+  const heldSummaries = new Map<string, (stopped: boolean) => void>();
 
   // ---- Permissions and audit, as crates/security decides them ----
   let chain: AuditChain = options.auditChain ?? INFO.auditChain;
@@ -1055,6 +1058,34 @@ export function fakeCore(options: Options = {}) {
         replyLength = args.length as ReplyLength;
         record("settings.write", "chat.reply_length", "allow", "ordinary");
         return prefs();
+      case "summarize_chat": {
+        const id = String(args.conversationId);
+        const conversation = conversations.get(id) ?? fail("not_found", "This conversation no longer exists.");
+        if (defaultModel === null && conversation.provider !== "ollama")
+          fail("invalid_input", "Summaries are written by a local model. Use one in a chat first, then try again.");
+        record("provider.send", "ollama", "allow", "ordinary");
+        const progress = args.onProgress as Channel<{ done: number; total: number }>;
+        progress.onmessage({ done: 0, total: 1 });
+        const finish = () => {
+          const created = note({ title: `Summary: ${conversation.title}`, body: "What it was about." });
+          notes.set(created.id, created);
+          versions.set(created.id, [{ id: nextId(), noteId: created.id, revision: 1, title: created.title, body: created.body, savedAt: created.updatedAt }]);
+          record("note.write", "notes", "allow", "ordinary");
+          return { ...created };
+        };
+        if (!options.holdSummary) return finish();
+        return new Promise((resolve) => {
+          heldSummaries.set(id, (stopped) => {
+            heldSummaries.delete(id);
+            resolve(stopped ? null : finish());
+          });
+        });
+      }
+      case "stop_summary": {
+        const release = heldSummaries.get(String(args.conversationId));
+        release?.(true);
+        return release !== undefined;
+      }
       case "stop_reply": {
         const release = held.get(String(args.conversationId));
         release?.();

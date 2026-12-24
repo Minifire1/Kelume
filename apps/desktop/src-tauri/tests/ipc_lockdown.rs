@@ -203,6 +203,15 @@ fn the_main_window_can_use_the_command_api() {
     let id = address.as_str().unwrap().strip_prefix("kelume-image:").unwrap().to_owned();
     let shown = invoke(&main, APP_ORIGIN, "note_image", json!({ "imageId": id })).expect("note_image is allowed");
     assert_eq!(shown, format!("data:image/gif;base64,{gif}"));
+
+    // v1.4.2: a chat summarized into a note.
+    let none =
+        invoke(&main, APP_ORIGIN, "summarize_chat", json!({ "conversationId": "none", "onProgress": "__CHANNEL__:1" }))
+            .unwrap_err();
+    assert_eq!(none["code"], "not_found");
+    let stopped = invoke(&main, APP_ORIGIN, "stop_summary", json!({ "conversationId": "none" }))
+        .expect("stop_summary is allowed");
+    assert_eq!(stopped, false);
 }
 
 #[test]

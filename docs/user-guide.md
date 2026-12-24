@@ -184,6 +184,23 @@ Renaming a chat is in the conversation header, a note's title is in the note.
 - With Claude, the attached notes are shown in full on the consent screen before anything is sent.
 - **Save as note** under a finished reply turns it into a new note, titled after the conversation.
 
+## A note beside the chat
+
+Press **Note beside** at the top of a chat (or **Beside chat** on a note, or Ctrl+K → **Open a
+note beside the chat**) to see both at once. Pick a note by its title or make a new one. It is the
+same editor as in Notes and saves the same way. Drag the line between them, or select it and use
+the arrow keys, to change the width. In a narrow window the list of chats hides while the note is
+open; Ctrl+O still switches chats. **Close** puts the note away.
+
+## Summarizing a chat into a note
+
+**Summarize to note** at the top of a chat writes what was discussed, the decisions and the next
+steps into a new note, and opens it beside the chat. The note goes into the chat's note folder if
+it has one, and the chat is not changed. It is always written by a local model (the chat's own, or
+your usual one for a cloud chat), so nothing leaves this PC. A very long chat is read in parts,
+which takes longer; **Stop summary** cancels and makes no note. Check the result: a model can miss
+or misread things.
+
 ## Searching your other chats
 
 Turn on **Search my chats** under the message box when your message is about something from

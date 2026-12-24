@@ -112,6 +112,8 @@ const COMMANDS: &[&str] = &[
     "relink_note",
     "add_note_image",
     "note_image",
+    "summarize_chat",
+    "stop_summary",
 ];
 
 fn main() {

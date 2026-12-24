@@ -9,7 +9,7 @@ use kelume_api::{
     TextSize, ThemePreference, UpdateStatus,
 };
 use kelume_api::{ChatGroup, ListName, SelectionExport, SmartList, TrashRetention};
-use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes, NoteLinks, Relinked};
+use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes, NoteLinks, Relinked, SummaryProgress};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -461,7 +461,7 @@ pub async fn save_diagnostics(core: State<'_, Core>) -> Result<DataExport, ApiEr
 
 /// Sends reply progress to the webview. If the window is gone the reply
 /// still finishes and is saved; there is just nobody to show it to.
-fn forward(channel: Channel<ChatEvent>) -> impl FnMut(ChatEvent) + Send {
+fn forward<T: tauri::ipc::IpcResponse + Send + 'static>(channel: Channel<T>) -> impl FnMut(T) + Send {
     move |event| {
         let _ = channel.send(event);
     }
@@ -697,4 +697,19 @@ pub fn add_note_image(core: State<'_, Core>, note_id: String, data: String) -> R
 #[tauri::command(async)]
 pub fn note_image(core: State<'_, Core>, image_id: String) -> Result<String, ApiError> {
     core.api()?.note_image(&image_id)
+}
+
+/// Resolves with null if the user stopped it.
+#[tauri::command]
+pub async fn summarize_chat(
+    core: State<'_, Core>,
+    conversation_id: String,
+    on_progress: Channel<SummaryProgress>,
+) -> Result<Option<Note>, ApiError> {
+    core.api()?.summarize_chat(&conversation_id, forward(on_progress)).await
+}
+
+#[tauri::command]
+pub fn stop_summary(core: State<'_, Core>, conversation_id: String) -> Result<bool, ApiError> {
+    Ok(core.api()?.stop_summary(&conversation_id))
 }

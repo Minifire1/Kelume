@@ -13,6 +13,7 @@ import { DatabaseSync } from "node:sqlite";
 import { after, describe, it } from "node:test";
 
 import { launch } from "./harness.js";
+import { startMockOllama } from "./mock-ollama.js";
 
 const created = [];
 
@@ -201,6 +202,36 @@ describe("M4 notes and search", () => {
       await page.waitForFunction(() => document.querySelector(".md-kept-image")?.naturalWidth === 40);
     } finally {
       await app.close();
+    }
+  });
+
+  it("opens a note beside the chat and summarizes a chat into one", async () => {
+    const ollama = await startMockOllama();
+    const dataDir = freshDataDir();
+    const app = await launch(dataDir);
+    try {
+      const { page } = app;
+      await page.getByRole("button", { name: /Settings/ }).click();
+      await page.getByRole("textbox", { name: "Ollama address" }).fill(ollama.url);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("table", { name: "Installed models" }).getByText("qwen3:8b").waitFor();
+      await page.getByRole("button", { name: /^Chat/ }).click();
+      // The first queued title is for naming the chat; the summary is asked the same way.
+      ollama.nameNext("Lisbon");
+      const box = page.getByRole("textbox", { name: "Message" });
+      await box.fill("Plan the trip");
+      await box.press("Enter");
+      await page.getByRole("heading", { level: 1, name: "Lisbon" }).waitFor();
+      ollama.nameNext("They planned a trip.");
+      await page.getByRole("button", { name: "Summarize to note" }).click();
+      const panel = page.getByRole("complementary", { name: "Note beside the chat" });
+      await panel.getByText("They planned a trip.").waitFor();
+      assert.equal(await panel.getByRole("textbox", { name: "Note title" }).inputValue(), "Summary: Lisbon");
+      await panel.getByRole("button", { name: "Close" }).click();
+      await panel.waitFor({ state: "detached" });
+    } finally {
+      await app.close();
+      await ollama.close();
     }
   });
 
