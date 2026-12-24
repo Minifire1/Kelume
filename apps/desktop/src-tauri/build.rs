@@ -108,6 +108,15 @@ const COMMANDS: &[&str] = &[
     "merge_notes",
     "set_chat_folder",
     "rename_items",
+    "note_links",
+    "relink_note",
+    "add_note_image",
+    "note_image",
+    "summarize_chat",
+    "stop_summary",
+    "choose_import_folder",
+    "import_notes",
+    "printable",
 ];
 
 fn main() {

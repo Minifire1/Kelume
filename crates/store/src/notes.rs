@@ -6,8 +6,8 @@
 use rusqlite::{OptionalExtension, Row, Transaction, params};
 
 use crate::organize::DROP_EMPTY_LABELS;
-use crate::search;
 use crate::{Result, Store};
+use crate::{images, search};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderRow {
@@ -72,6 +72,10 @@ pub struct SaveNote<'a> {
     pub title: &'a str,
     pub body: &'a str,
     pub now_ms: i64,
+    /// When the note counts as last changed. Usually `now_ms`; a change the
+    /// user did not make in this note (v1.4.0: a link followed a renamed
+    /// note) keeps the old time, so the note does not jump up the lists.
+    pub updated_at_ms: i64,
     /// The id for a new version, if one is started.
     pub version_id: &'a str,
     /// Fold the save into the newest version if that version started at or
@@ -252,6 +256,18 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Notes not in the trash whose text holds `[[`, most recently changed
+    /// first: the ones that may link to other notes (v1.4.0).
+    pub fn notes_with_brackets(&self) -> Result<Vec<NoteRow>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {NOTE_COLUMNS} FROM notes WHERE trashed_at_ms IS NULL AND instr(body, '[[') > 0
+             ORDER BY updated_at_ms DESC, num DESC"
+        ))?;
+        let rows = stmt.query_map([], note_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Every note not in the trash, with its text, in folder then title
     /// order (for export).
     pub fn all_notes(&self) -> Result<Vec<NoteRow>> {
@@ -277,7 +293,7 @@ impl Store {
         let revision = current.revision + 1;
         tx.execute(
             "UPDATE notes SET title = ?2, body = ?3, revision = ?4, updated_at_ms = ?5 WHERE id = ?1",
-            params![save.id, save.title, save.body, revision, save.now_ms],
+            params![save.id, save.title, save.body, revision, save.updated_at_ms],
         )?;
         let newest: Option<(String, i64)> = tx
             .query_row(
@@ -329,15 +345,17 @@ impl Store {
         Ok(self.conn().execute("UPDATE notes SET trashed_at_ms = ?2 WHERE id = ?1", params![id, trashed_at_ms])? > 0)
     }
 
-    /// Deletes a note, its history and its search entry for good. Returns
-    /// false if it does not exist.
+    /// Deletes a note, its history, its search entry and the images only it
+    /// shows, for good. Returns false if it does not exist.
     pub fn delete_note(&self, id: &str) -> Result<bool> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let Some((num, _)) = note_in(&tx, id)? else {
             return Ok(false);
         };
+        let images = images::images_of_note(&tx, id)?;
         tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
+        images::drop_if_unused(&tx, &images)?;
         search::unindex_note(&tx, num)?;
         tx.commit()?;
         Ok(true)

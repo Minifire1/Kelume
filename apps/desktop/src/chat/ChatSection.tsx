@@ -9,6 +9,7 @@ import {
   type ModelChoice,
   type Note,
   type OllamaStatus,
+  type SummaryProgress,
   type UiError,
 } from "../api/client";
 import { Contours } from "../living/Contours";
@@ -18,6 +19,7 @@ import { useLabels } from "../organize/labels";
 import { splitQuickTags } from "../organize/quickTag";
 import { ITEMS_RESTORED, useOfferUndo } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
+import { usePrint } from "../shell/print";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
 import { Composer, type NoteRef } from "./Composer";
@@ -26,6 +28,7 @@ import { ChatTrashView } from "./ChatTrashView";
 import { ConversationList } from "./ConversationList";
 import { FindBar } from "./FindBar";
 import { OllamaNotice } from "./OllamaNotice";
+import { SIDE_DEFAULT, SideNote } from "./SideNote";
 import { Transcript } from "./Transcript";
 import { playSound, useSoundWhen } from "../sound";
 
@@ -56,7 +59,18 @@ interface Props {
   onReplyFinishedAway?: (conversationId: string, title: string) => void;
   /** Opens the chat trash, for example from Ctrl+K; changes on every request (v1.3.2). */
   trashRequest?: number | null;
+  /** The note open beside the chat (v1.4.2): null when closed, `noteId` null while one is picked. */
+  side?: { noteId: string | null } | null;
+  onSide?: (side: { noteId: string | null } | null) => void;
+  onAttachToChat?: (note: NoteRef) => void;
 }
+
+/** Where the summary of one chat stands (v1.4.2). */
+type Summary =
+  | { kind: "writing"; progress: SummaryProgress | null }
+  /** Made while another chat was on screen. */
+  | { kind: "made"; note: Note }
+  | { kind: "failed"; message: string };
 
 /** Text received so far for a reply that is still being written. */
 interface LiveReply {
@@ -83,8 +97,14 @@ export function ChatSection({
   onActivity,
   onReplyFinishedAway,
   trashRequest = null,
+  side = null,
+  onSide,
+  onAttachToChat,
 }: Props) {
   const withApproval = useApproval();
+  const printItem = usePrint();
+  /** Where the last export of a chat went (v1.4.3). */
+  const [exported, setExported] = useState<{ id: string; path: string } | null>(null);
   const offerUndo = useOfferUndo();
   const labels = useLabels();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -482,6 +502,41 @@ export function ChatSection({
     );
   }, []);
 
+  // ---- Note beside, and summaries (v1.4.2) --------------------------------
+
+  const [sideWidth, setSideWidth] = useState(SIDE_DEFAULT);
+  const [summaries, setSummaries] = useState<ReadonlyMap<string, Summary>>(new Map());
+  const setSummary = useCallback((id: string, summary: Summary | null) => {
+    setSummaries((prev) => {
+      const next = new Map(prev);
+      if (summary) next.set(id, summary);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const setSideNote = useCallback(
+    (noteId: string | null) => {
+      onSide?.({ noteId });
+    },
+    [onSide],
+  );
+
+  async function summarize(id: string) {
+    setSummary(id, { kind: "writing", progress: null });
+    try {
+      const note = await api.summarizeChat(id, (progress) => {
+        setSummary(id, { kind: "writing", progress });
+      });
+      // Shown beside the chat if it is still the one on screen.
+      if (note && selectedRef.current === id) {
+        setSideNote(note.id);
+        setSummary(id, null);
+      } else setSummary(id, note ? { kind: "made", note } : null);
+    } catch (e) {
+      setSummary(id, { kind: "failed", message: toUiError(e).message });
+    }
+  }
+
   function stop() {
     if (!selectedId) return;
     api.stopReply(selectedId).catch((e: unknown) => {
@@ -602,6 +657,25 @@ export function ChatSection({
     }
   }
 
+  async function exportChat(id: string) {
+    setError(null);
+    try {
+      const done = await withApproval(() => api.exportItems("chat", [id]));
+      if (done) setExported({ id, path: done.path });
+    } catch (e) {
+      setError(toUiError(e));
+    }
+  }
+
+  async function printChat(id: string) {
+    setError(null);
+    try {
+      await printItem("chat", id);
+    } catch (e) {
+      setError(toUiError(e));
+    }
+  }
+
   /** Chats that just went to the trash leave the list (and the screen). */
   function trashed(ids: string[]) {
     setConversations((prev) => prev.filter((c) => !ids.includes(c.id)));
@@ -630,8 +704,10 @@ export function ChatSection({
   const cloudCost = messages.reduce((sum, m) => sum + (m.usage?.costNanoUsd ?? 0), 0);
   const cloudLabel = cloudModels.find((m) => m.id === choice?.model)?.label ?? choice?.model;
 
+  const summary = selectedId === null ? undefined : summaries.get(selectedId);
+
   return (
-    <div className="chat" hidden={!active}>
+    <div className="chat" hidden={!active} data-beside={side ? true : undefined}>
       <ConversationList
         conversations={conversations}
         query={query}
@@ -680,8 +756,73 @@ export function ChatSection({
           onModel={(m) => void chooseModel(m)}
           onRename={rename}
           onDelete={() => void remove()}
+          onExport={() => {
+            if (selectedId !== null) void exportChat(selectedId);
+          }}
+          onPrint={() => {
+            if (selectedId !== null) void printChat(selectedId);
+          }}
+          beside={side !== null}
+          onBeside={() => {
+            onSide?.(side ? null : { noteId: null });
+          }}
+          onSummarize={
+            selectedId !== null && messages.length > 0 && !busy && summary?.kind !== "writing"
+              ? () => void summarize(selectedId)
+              : null
+          }
           headingRef={heading}
         />
+        {exported !== null && exported.id === selectedId && (
+          <p className="chat-summary" role="status">
+            <span>Saved to {exported.path}</span>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setExported(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </p>
+        )}
+        {selectedId !== null && summary?.kind === "writing" && (
+          <p className="chat-summary" role="status">
+            <span>
+              Writing a summary on this PC…
+              {summary.progress && summary.progress.total > 1 && (
+                <span className="mono">
+                  {" "}
+                  step {summary.progress.done + 1} of {summary.progress.total}
+                </span>
+              )}
+            </span>
+            <button type="button" className="link-button" onClick={() => void api.stopSummary(selectedId)}>
+              Stop summary
+            </button>
+          </p>
+        )}
+        {selectedId !== null && summary?.kind === "made" && (
+          <p className="chat-summary" role="status">
+            <span>Summary saved as the note “{summary.note.title}”.</span>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setSideNote(summary.note.id);
+                setSummary(selectedId, null);
+              }}
+            >
+              Open beside
+            </button>
+          </p>
+        )}
+        {summary?.kind === "failed" && (
+          <p className="notice-error chat-error" role="alert">
+            {summary.message}
+          </p>
+        )}
         {finding?.conversationId === selectedId && messages.length > 0 && (
           <FindBar key={finding.press} root={main} content={messages} onClose={closeFind} />
         )}
@@ -754,6 +895,20 @@ export function ChatSection({
           cloud={choice?.provider === "anthropic"}
         />
       </section>
+      {/* Only while Chat is on screen: Notes must not edit the same note at the same time. */}
+      {active && side && (
+        <SideNote
+          noteId={side.noteId}
+          onNoteId={setSideNote}
+          onClose={() => {
+            onSide?.(null);
+          }}
+          width={sideWidth}
+          onWidth={setSideWidth}
+          onOpenInNotes={onOpenNote}
+          onAttachToChat={(note) => onAttachToChat?.(note)}
+        />
+      )}
     </div>
   );
 }

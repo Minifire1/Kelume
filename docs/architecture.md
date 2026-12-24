@@ -722,3 +722,70 @@ Schema 13, API 24.
   old titles, which is what Undo passes back. Note renames are saves (`note.write`, a version).
 - **Recently deleted.** UI only (`organize/deleted.ts`): Ctrl+K and Ctrl+O list the last three
   things in either trash and restore with `restore_items`.
+
+## Links between notes, word count (v1.4.0)
+
+API 25, no schema change.
+
+- **Links are read, not stored.** `knowledge/src/links.rs` finds `[[Title]]`, `[[Title|text]]` and
+  `[[Title#Heading]]` in the Markdown, outside code. Titles match without case; of several notes with
+  one title a link means the oldest, so its meaning does not change with edits. `note_links` reads
+  every note that holds `[[` (3,000 notes of 300 words: about 20 ms, Linux, release).
+- **Renames.** `relink_note` runs once the user is done with a title, not on each autosave: a title
+  half typed could match another note. Only links that meant the note before are changed. They stay
+  if the new title is an older note's, or holds `[[`, `]]` or `|`. Each changed note is saved with a
+  version and a `note.write` row, but keeps its time of last change. `rename_items` does the same
+  for all its notes in one pass. The renamed note is open in an editor, so `ownLinks` tells the
+  editor to change that note's links to itself.
+- **Editor.** Links stay plain text with a decoration (`notes/linkExtension.ts`) that hides the
+  brackets and keeps the cursor out of a finished link, so nothing is lost
+  on the way to Markdown and back. Tiptap escapes brackets; `noteMarkdown` takes the backslashes of a
+  link out again. `notes/wikilinks.ts` follows the same reading rules as the core.
+- **Word count.** UI only, from the Markdown, without marks, link addresses and list numbers.
+
+## Version diffs and images in notes (v1.4.1)
+
+Schema 14, API 26.
+
+- **Diffs** are made in the UI (`notes/diff.ts`) from two versions the core already serves: by line,
+  then by word inside a line that was replaced. The `diff` package does the comparing; past 4,000
+  changed lines it gives up on the smallest difference and shows the whole text as replaced, so a
+  huge note cannot hang the window.
+- **An image is a row in `note_images`**, named by 128 bits of the BLAKE3 hash of its bytes, and the
+  Markdown says `![alt](kelume-image:<id>)`. The same picture is kept once. Which notes use it is
+  read from the kept versions, never stored, so copies, merges and restored versions just work.
+  Deleting a note for good deletes the images only it showed. One pasted and taken out again before
+  a version kept it is cleared at a later start, once it is a day old (it may still be in an editor).
+- **The type comes from the bytes** (`image_mime`), not from the page. SVG is refused.
+- **Showing one.** `note_image` answers with a `data:` address, which the content policy already
+  allowed. No new protocol, no network: an image with a web address shows as a label.
+- `export_text` keeps the address; the exports copy the file to `images/` and rewrite it. Models and
+  search snippets get `[image: alt]`.
+- **Signs.** Tiptap writes `&`, `<` and `>` as entities. `plainSigns` puts them back wherever
+  Markdown reads them as themselves, so notes, exports and diffs show what was typed.
+
+## A note beside the chat, chat summaries (v1.4.2)
+
+`chat/SideNote.tsx` renders the Notes `NoteEditor` in a third column of the chat grid. It is
+mounted only while Chat is on screen, so Notes and the panel never edit one note at the same time;
+the editor saves when it closes. Which note is open lives in `App`, its width in `ChatSection`;
+neither is kept across restarts.
+
+`summarize_chat` (`crates/api/src/summary.rs`) asks a local model only, never a cloud one. The
+chat is cut into parts of at most 16,000 bytes between messages; with more than one part each is
+reduced to points and the points are summarized, again in rounds if needed. Every request is
+authorized as `provider.send` and the note as `note.write`. `stop_summary` drops the request in
+flight; the note is created only at the end, so a stopped or failed summary leaves nothing.
+
+## Export, printing and import (v1.4.3)
+
+One chat exports through `export_items` (a single chat is one file, without a folder of its own).
+PDF is the webview's print: `printable` authorizes `data.export` and returns Markdown,
+`shell/print.tsx` renders it into a sheet that only print media shows, and Windows' print window
+saves the file, so Kelume ships no PDF library.
+
+Import is two commands. `choose_import_folder` opens the system's folder window from Rust
+(`tauri-plugin-dialog`; the webview has no permission for the plugin) and lists names only;
+`import_notes` reads the folder picked last, so the webview can never name a path. Text is
+converted in `crates/knowledge/src/import.rs`; images are matched only against files the scan
+found inside the folder. One `note.write` covers an import.
