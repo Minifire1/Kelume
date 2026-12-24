@@ -11,6 +11,8 @@ mod diagnostics;
 mod duplicates;
 mod error;
 mod export;
+mod images;
+mod links;
 mod notes;
 mod organize;
 mod permissions;
@@ -25,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use kelume_ai::{Anthropic, Ollama, SecretStore, SystemStore};
 use kelume_chat::{Backend, Chat, CloudCall, Outgoing, Spending};
 use kelume_kernel::{DataDir, Egress, parse_local_url};
-use kelume_knowledge::Notes;
+use kelume_knowledge::{Notes, images_as_words};
 use kelume_security::{AUDIT_LOG_RESOURCE, Action, Permit, Request, Security, Subject as Actor};
 use kelume_store::{AuditQuery, Store};
 
@@ -37,6 +39,7 @@ pub use diagnostics::{DataCounts, Diagnostics};
 pub use duplicates::{DuplicateGroup, DuplicateNote, MergeAddition, MergedNotes};
 pub use error::{ApiError, ErrorCode};
 pub use export::{DataExport, EXPORT_FORMAT};
+pub use links::{Backlink, NoteLinks, OutgoingLink, Relinked};
 pub use notes::{
     Folder, NOTES_EXPORT_RESOURCE, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, SearchHit,
     SearchIndexStatus,
@@ -61,7 +64,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{ListName, MAX_LIST_VIEW_BYTES, TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 24;
+pub const API_VERSION: u32 = 26;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -176,6 +179,7 @@ impl Api {
         if let Err(err) = api.expire_trash() {
             tracing::warn!(code = ?err.code, "the trash could not be cleared");
         }
+        api.drop_stray_images();
         Ok(api)
     }
 
@@ -594,7 +598,7 @@ impl Api {
                 note_id: note.id,
                 title: note.title,
                 revision: note.revision,
-                body: note.body,
+                body: images_as_words(&note.body),
             });
         }
         if out.len() > kelume_chat::MAX_ATTACHMENTS {

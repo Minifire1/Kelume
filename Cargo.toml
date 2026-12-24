@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/kernel", "crates/store", "crates/security", "crates/ai", "crates/chat", "crates/knowledge", "crates/api", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "1.3.5"
+version = "1.4.1"
 edition = "2024"
 rust-version = "1.92"
 publish = false
@@ -17,6 +17,8 @@ kelume-chat = { path = "crates/chat" }
 kelume-knowledge = { path = "crates/knowledge" }
 kelume-api = { path = "crates/api" }
 
+# Images cross to the webview as text (v1.4.1).
+base64 = "0.23"
 blake3 = "1.8"
 # Local calendar months for the cloud spending cap.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

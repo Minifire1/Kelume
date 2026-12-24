@@ -149,6 +149,10 @@ pub fn with_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bu
         commands::merge_notes,
         commands::set_chat_folder,
         commands::rename_items,
+        commands::note_links,
+        commands::relink_note,
+        commands::add_note_image,
+        commands::note_image,
     ])
 }
 

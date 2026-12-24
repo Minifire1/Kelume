@@ -14,6 +14,21 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.4.1",
+    summary: "See what changed between versions of a note, and put pictures in your notes.",
+    notes: `- **What changed.** Pick a version in a note's **History** to see the words that were added and removed. **Compared with now** shows how it differs from the note today, and **Full text** shows it whole.
+- **Pictures.** Paste a picture into a note, drop a file on it, or press **Image** in the toolbar. PNG, JPEG, GIF and WebP up to 10 MB. Exports include them.
+- **Fixed.** A note with **&** is saved the way you typed it.`,
+  },
+  {
+    version: "1.4.0",
+    summary: "Link your notes to each other, see what links where, and a word count.",
+    notes: `- **Links.** Type **[[** in a note and pick another one. **Ctrl+click** a link to open it; a dashed link names a note you have not written yet, and Ctrl+click creates it. **[[Title|other words]]** shows your own words.
+- **Linked from.** The **Links** button on a note shows which notes link to it, with the line around each link, and what it links to.
+- **Links follow renames.** Change a note's title and the links to it change too, one by one or with **Rename** after **Select**.
+- **Word count.** Each note shows its words and reading time under the title.`,
+  },
+  {
     version: "1.3.5",
     summary: "Find and merge duplicate notes, keep chats in note folders, rename many at once, and restore from Ctrl+K.",
     notes: `- **Duplicates.** **Duplicates** at the foot of the notes list (or "Find duplicate notes" in **Ctrl+K**) shows notes whose text is nearly the same. Pick which to keep and see what would be added first. **Merge** adds what only the others say to it and moves them to the trash. **Undo** puts it all back. It runs on this PC, with no model.

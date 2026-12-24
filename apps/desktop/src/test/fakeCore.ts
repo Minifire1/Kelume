@@ -6,6 +6,8 @@
  * command that returned `Err(ApiError)`.
  */
 /* eslint-disable @typescript-eslint/only-throw-error */
+import { version } from "../../package.json";
+import { findLinks, renameLinks, resolveTarget, titleIndex } from "../notes/wikilinks";
 import type { Channel } from "@tauri-apps/api/core";
 import { mockIPC } from "@tauri-apps/api/mocks";
 
@@ -50,9 +52,9 @@ import { emptyColorSet } from "../shell/colors";
 import { compareVersions } from "../updates/releases";
 
 export const INFO: AppInfo = {
-  apiVersion: 24,
-  appVersion: "1.3.5",
-  schemaVersion: 13,
+  apiVersion: 26,
+  appVersion: version,
+  schemaVersion: 14,
   dataDir: "C:\\Users\\test\\AppData\\Local\\Kelume",
   logsDir: "C:\\Users\\test\\AppData\\Local\\Kelume\\logs",
   auditChain: { intact: true, rows: 0, problem: null, problemSeq: null, checkedAt: "2026-12-08T17:00:00.000Z" },
@@ -421,6 +423,7 @@ export function fakeCore(options: Options = {}) {
   for (const n of notes.values()) {
     versions.set(n.id, [{ id: nextId(), noteId: n.id, revision: n.revision, title: n.title, body: n.body, savedAt: n.updatedAt }]);
   }
+  const images = new Map<string, string>();
   const live = () => [...notes.values()].filter((n) => n.trashedAt === null);
   /** A conversation that exists and is not in the trash (v1.3.2). */
   const liveChat = (id: string) => {
@@ -1570,6 +1573,45 @@ export function fakeCore(options: Options = {}) {
           (versions.get(String(args.noteId)) ?? []).find((v) => v.id === args.versionId) ??
           fail("not_found", "This version of the note no longer exists.");
         return writeNote(String(args.noteId), Number(args.baseRevision), version.title, version.body);
+      }
+      case "add_note_image": {
+        const id = String(images.size + 1).padStart(32, "0");
+        images.set(id, String(args.data));
+        record("note.write", String(args.noteId), "allow", "ordinary");
+        return `kelume-image:${id}`;
+      }
+      case "note_image":
+        return `data:image/png;base64,${images.get(String(args.imageId)) ?? fail("not_found", "This image is no longer kept.")}`;
+      case "note_links": {
+        const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
+        const index = titleIndex(live());
+        const linkedFrom = live()
+          .filter((n) => n.id !== target.id)
+          .flatMap((n) => {
+            const mentions = n.body
+              .split("\n")
+              .filter((line) => findLinks(line).some((l) => resolveTarget(index, l.target)?.id === target.id))
+              .map((line) => line.replace(/^[-#>]\s+/, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1"));
+            return mentions.length ? [{ note: summary(n), links: mentions.length, mentions }] : [];
+          });
+        const linksTo = findLinks(target.body).map((l) => {
+          const found = resolveTarget(index, l.target);
+          return { title: l.target, note: found ? summary(found) : null };
+        });
+        const once = [...new Map(linksTo.map((l) => [l.note?.id ?? l.title.toLowerCase(), l])).values()];
+        return { linkedFrom, linksTo: once };
+      }
+      case "relink_note": {
+        const target = notes.get(String(args.noteId)) ?? fail("not_found", "This note no longer exists.");
+        let changed = 0;
+        for (const n of live()) {
+          const body = renameLinks(n.body, String(args.oldTitle), target.title);
+          if (n.id === target.id || body === n.body) continue;
+          writeNote(n.id, n.revision, n.title, body);
+          changed += 1;
+        }
+        const own = target.body !== renameLinks(target.body, String(args.oldTitle), target.title);
+        return { notes: changed, leftBehind: false, ownLinks: own };
       }
       case "search_notes": {
         const words = String(args.query).toLowerCase().split(/\s+/).filter(Boolean);

@@ -6,9 +6,13 @@ import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
 
+import { imageFiles, pastedImages } from "./images";
+
 interface Props {
   initial: string;
   onChange: (text: string) => void;
+  /** Keeps pasted or dropped images; resolves with the Markdown that shows them. */
+  onImages: (files: File[]) => Promise<string>;
 }
 
 /** Markdown marks in the design's own colours: muted syntax, ink for words. */
@@ -26,13 +30,16 @@ const highlight = HighlightStyle.define([
  * The note's Markdown as plain text (decision D3: CodeMirror for source
  * views). What is typed here is saved exactly as written.
  */
-export function SourceEditor({ initial, onChange }: Props) {
+export function SourceEditor({ initial, onChange, onImages }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const changed = useRef(onChange);
 
+  const images = useRef(onImages);
+
   useEffect(() => {
     changed.current = onChange;
-  }, [onChange]);
+    images.current = onImages;
+  }, [onChange, onImages]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -47,6 +54,26 @@ export function SourceEditor({ initial, onChange }: Props) {
           syntaxHighlighting(highlight),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": "Note Markdown source", spellcheck: "true" }),
+          EditorView.domEventHandlers({
+            paste: (event, view) => {
+              const files = pastedImages(event);
+              if (files.length === 0) return false;
+              void images.current(files).then((text) => {
+                view.dispatch(view.state.replaceSelection(text));
+              });
+              return true;
+            },
+            drop: (event, view) => {
+              const files = imageFiles(event.dataTransfer?.files);
+              if (files.length === 0) return false;
+              event.preventDefault();
+              const at = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head;
+              void images.current(files).then((text) => {
+                view.dispatch({ changes: { from: Math.min(at, view.state.doc.length), insert: text } });
+              });
+              return true;
+            },
+          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) changed.current(update.state.doc.toString());
           }),

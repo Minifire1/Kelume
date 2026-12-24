@@ -1,7 +1,9 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
-import Markdown, { type Components, type Options } from "react-markdown";
+import Markdown, { defaultUrlTransform, type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
+
+import { imageId, loadImage } from "../notes/images";
 
 /** The parts of a hast node this file reads. */
 interface HastNode {
@@ -102,13 +104,42 @@ const components: Components = {
 
 const rehypePlugins: Options["rehypePlugins"] = [[rehypeHighlight, { detect: false }]];
 
-export const MessageBody = memo(function MessageBody({ text }: { text: string }) {
+/** Shows the images Kelume keeps (v1.4.1); react-markdown drops addresses it does not know. */
+const keepImages = (url: string) => (imageId(url) === null ? defaultUrlTransform(url) : url);
+
+/** An image kept with a note; anything else as its description. */
+function KeptImage({ src, alt }: { src?: string | undefined; alt?: string | undefined }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadImage(src ?? "").then(
+      (found) => {
+        if (!cancelled) setUrl(found);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+  if (url) return <img className="md-kept-image" src={url} alt={alt || "Image"} />;
+  return <span className="md-image mono">[image{alt ? `: ${alt}` : ""}]</span>;
+}
+
+const noteComponents: Components = {
+  ...components,
+  img: ({ src, alt }) => <KeptImage src={typeof src === "string" ? src : undefined} alt={alt} />,
+};
+
+/** `images` shows the pictures kept with a note, for a note's own text. */
+export const MessageBody = memo(function MessageBody({ text, images = false }: { text: string; images?: boolean }) {
   return (
     <div className="md">
       <Markdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={rehypePlugins}
-        components={components}
+        components={images ? noteComponents : components}
+        urlTransform={images ? keepImages : defaultUrlTransform}
         skipHtml
       >
         {text}

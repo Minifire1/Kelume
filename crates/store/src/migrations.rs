@@ -324,6 +324,19 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
         // the chat, out of any folder. Kept with the chat's other labels.
         sql: "ALTER TABLE item_labels ADD COLUMN folder_id TEXT REFERENCES folders (id) ON DELETE SET NULL;",
     },
+    Migration {
+        version: 14,
+        name: "note_images",
+        // v1.4.1. Pictures pasted into notes, each kept once under a hash of
+        // its bytes. Which notes show one is read from their Markdown (see
+        // images.rs), so there is no reference to keep in step here.
+        sql: "CREATE TABLE note_images (
+              id          TEXT PRIMARY KEY NOT NULL,
+              mime        TEXT NOT NULL,
+              bytes       BLOB NOT NULL,
+              added_at_ms INTEGER NOT NULL
+          ) STRICT;",
+    },
 ];
 
 /// The schema version this build of Kelume writes.
@@ -392,6 +405,7 @@ mod tests {
         assert!(table_exists(&conn, "note_versions"));
         assert!(table_exists(&conn, "folders"));
         assert!(table_exists(&conn, "message_attachments"));
+        assert!(table_exists(&conn, "note_images"));
     }
 
     #[test]
