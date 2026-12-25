@@ -105,6 +105,8 @@ was. **Restore this version** keeps the current text as a version too.
 
 **Images**: paste one into a note, drop a file on it, or press **Image** in the toolbar. PNG, JPEG,
 GIF and WebP up to 10 MB. The image is kept inside Kelume with the note, so the original file can go.
+Kelume takes out what a photo says about you (where and when it was taken, the camera) and leaves
+your original file as it is.
 Select it and press Backspace to take it out; the history still shows it. It is deleted once no note
 and no kept version shows it. Exports put images in an `images` folder next to the notes. An image a
 note shows from a website is not loaded: Kelume shows its description instead. Models are told that

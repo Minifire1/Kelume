@@ -1,5 +1,7 @@
 //! v1.4.1 through the command API: images kept with notes.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use kelume_api::{Api, ApprovalAnswer, ErrorCode, ItemKind, Scope};
 use kelume_kernel::DataDir;
 use rusqlite::Connection;
@@ -48,6 +50,18 @@ fn an_image_is_kept_once_and_shown_as_a_data_address() {
     assert_eq!(api.add_note_image(&b, PNG).unwrap(), address, "the same picture has one address");
     assert_eq!(api.note_image(id_of(&address)).unwrap(), format!("data:image/png;base64,{PNG}"));
     assert_eq!(api.note(&a).unwrap().revision, 1, "keeping an image does not save the note");
+}
+
+#[test]
+fn a_photo_is_kept_without_where_it_was_taken() {
+    let tmp = tempfile::tempdir().unwrap();
+    let api = open(&tmp);
+    let id = note(&api, "A", "");
+    let place = b"\xff\xfe\x00\x0fGPS 12.3456 N";
+    let photo = [b"\xff\xd8".as_slice(), place, b"\xff\xd9"].concat();
+    let address = api.add_note_image(&id, &STANDARD.encode(photo)).unwrap();
+    let shown = format!("data:image/jpeg;base64,{}", STANDARD.encode(b"\xff\xd8\xff\xd9"));
+    assert_eq!(api.note_image(id_of(&address)).unwrap(), shown);
 }
 
 #[test]

@@ -9,6 +9,7 @@
 //! are never logged.
 
 mod export;
+mod image_details;
 mod images;
 mod import;
 mod links;
@@ -768,6 +769,7 @@ impl Notes {
             return Err(NotesError::ImageTooLarge { bytes: bytes.len() });
         }
         let mime = image_mime(&bytes).ok_or(NotesError::NotAnImage)?.to_owned();
+        let bytes = image_details::without_details(bytes, &mime);
         let id = blake3::hash(&bytes).to_hex()[..IMAGE_ID_CHARS].to_owned();
         let address = format!("{IMAGE_SCHEME}{id}");
         let size = bytes.len();

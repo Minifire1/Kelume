@@ -757,6 +757,9 @@ Schema 14, API 26.
   Deleting a note for good deletes the images only it showed. One pasted and taken out again before
   a version kept it is cleared at a later start, once it is a day old (it may still be in an editor).
 - **The type comes from the bytes** (`image_mime`), not from the page. SVG is refused.
+- **Hidden details are taken out before an image is kept** (`image_details.rs`), pasted or imported:
+  place, time, camera, author, comments and anything after the picture's end. The picture is never
+  compressed again; its colors, animation and orientation stay.
 - **Showing one.** `note_image` answers with a `data:` address, which the content policy already
   allowed. No new protocol, no network: an image with a web address shows as a label.
 - `export_text` keeps the address; the exports copy the file to `images/` and rewrite it. Models and
