@@ -9,9 +9,11 @@ use kelume_api::{
     TextSize, ThemePreference, UpdateStatus,
 };
 use kelume_api::{ChatGroup, ListName, SelectionExport, SmartList, TrashRetention};
-use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes};
+use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes, NoteLinks, Relinked, SummaryProgress};
+use kelume_api::{ImportPreview, ImportProgress, ImportResult, Printable};
 use tauri::State;
 use tauri::ipc::Channel;
+use tauri_plugin_dialog::DialogExt;
 
 use crate::Core;
 
@@ -461,7 +463,7 @@ pub async fn save_diagnostics(core: State<'_, Core>) -> Result<DataExport, ApiEr
 
 /// Sends reply progress to the webview. If the window is gone the reply
 /// still finishes and is saved; there is just nobody to show it to.
-fn forward(channel: Channel<ChatEvent>) -> impl FnMut(ChatEvent) + Send {
+fn forward<T: tauri::ipc::IpcResponse + Send + 'static>(channel: Channel<T>) -> impl FnMut(T) + Send {
     move |event| {
         let _ = channel.send(event);
     }
@@ -675,4 +677,80 @@ pub fn set_chat_folder(
 #[tauri::command]
 pub fn rename_items(core: State<'_, Core>, kind: ItemKind, titles: Vec<ItemTitle>) -> Result<Vec<ItemTitle>, ApiError> {
     core.api()?.rename_items(kind, &titles)
+}
+
+/// Reads every note that has links, so it runs off the main thread.
+#[tauri::command(async)]
+pub fn note_links(core: State<'_, Core>, note_id: String) -> Result<NoteLinks, ApiError> {
+    core.api()?.note_links(&note_id)
+}
+
+#[tauri::command(async)]
+pub fn relink_note(core: State<'_, Core>, note_id: String, old_title: String) -> Result<Relinked, ApiError> {
+    core.api()?.relink_note(&note_id, &old_title)
+}
+
+/// `data` is the image in Base64. Decodes megabytes, so off the main thread.
+#[tauri::command(async)]
+pub fn add_note_image(core: State<'_, Core>, note_id: String, data: String) -> Result<String, ApiError> {
+    core.api()?.add_note_image(&note_id, &data)
+}
+
+#[tauri::command(async)]
+pub fn note_image(core: State<'_, Core>, image_id: String) -> Result<String, ApiError> {
+    core.api()?.note_image(&image_id)
+}
+
+/// Resolves with null if the user stopped it.
+#[tauri::command]
+pub async fn summarize_chat(
+    core: State<'_, Core>,
+    conversation_id: String,
+    on_progress: Channel<SummaryProgress>,
+) -> Result<Option<Note>, ApiError> {
+    core.api()?.summarize_chat(&conversation_id, forward(on_progress)).await
+}
+
+#[tauri::command]
+pub fn stop_summary(core: State<'_, Core>, conversation_id: String) -> Result<bool, ApiError> {
+    Ok(core.api()?.stop_summary(&conversation_id))
+}
+
+/// Opens Windows' folder window and looks through the folder picked. Null if
+/// none was. The path stays in the core: the webview can neither name one nor
+/// see it. Waits for the user, so it runs off the main thread.
+#[tauri::command(async)]
+pub fn choose_import_folder<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
+    core: State<'_, Core>,
+) -> Result<Option<ImportPreview>, ApiError> {
+    let api = core.api()?;
+    pick_folder(&window).map(|folder| api.scan_import(&folder)).transpose()
+}
+
+fn pick_folder<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> Option<std::path::PathBuf> {
+    // The end-to-end suite cannot click a Windows dialog.
+    #[cfg(feature = "e2e-devtools")]
+    if let Some(folder) = std::env::var_os("KELUME_E2E_IMPORT_DIR") {
+        return Some(folder.into());
+    }
+    window
+        .dialog()
+        .file()
+        .set_parent(window)
+        .set_title("Pick an Obsidian vault or a folder of Markdown files")
+        .blocking_pick_folder()?
+        .into_path()
+        .ok()
+}
+
+/// Reads every file in the folder picked last, so off the main thread.
+#[tauri::command(async)]
+pub fn import_notes(core: State<'_, Core>, on_progress: Channel<ImportProgress>) -> Result<ImportResult, ApiError> {
+    core.api()?.import_notes(forward(on_progress))
+}
+
+#[tauri::command]
+pub fn printable(core: State<'_, Core>, kind: ItemKind, id: String) -> Result<Printable, ApiError> {
+    core.api()?.printable(kind, &id)
 }

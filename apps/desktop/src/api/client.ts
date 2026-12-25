@@ -39,8 +39,15 @@ import type { ThemePreference } from "./bindings/ThemePreference";
 import type { UpdateStatus } from "./bindings/UpdateStatus";
 import type { UsageEntry } from "./bindings/UsageEntry";
 import type { DuplicateGroup } from "./bindings/DuplicateGroup";
+import type { ImportPreview } from "./bindings/ImportPreview";
+import type { ImportProgress } from "./bindings/ImportProgress";
+import type { ImportResult } from "./bindings/ImportResult";
+import type { Printable } from "./bindings/Printable";
 import type { ItemTitle } from "./bindings/ItemTitle";
 import type { MergeAddition } from "./bindings/MergeAddition";
+import type { NoteLinks } from "./bindings/NoteLinks";
+import type { SummaryProgress } from "./bindings/SummaryProgress";
+import type { Relinked } from "./bindings/Relinked";
 import type { MergedNotes } from "./bindings/MergedNotes";
 import type { Folder } from "./bindings/Folder";
 import type { Note } from "./bindings/Note";
@@ -65,7 +72,14 @@ import type { SelectionExport } from "./bindings/SelectionExport";
 import type { TrashRetention } from "./bindings/TrashRetention";
 
 export type {
+  NoteLinks,
+  SummaryProgress,
+  Relinked,
   DuplicateGroup,
+  ImportPreview,
+  ImportProgress,
+  ImportResult,
+  Printable,
   ItemTitle,
   MergeAddition,
   MergedNotes,
@@ -395,6 +409,34 @@ export const api = {
   /** Renames several items at once; resolves with the titles they had. */
   renameItems: (kind: ItemKind, titles: ItemTitle[]) =>
     recorded(invoke<ItemTitle[]>("rename_items", { kind, titles })),
+
+  /** What links to the note and what it links to (v1.4.0). */
+  noteLinks: (noteId: string) => invoke<NoteLinks>("note_links", { noteId }),
+  /** Writes a summary of the chat into a new note with a local model (v1.4.2); null if stopped. */
+  summarizeChat: (conversationId: string, onProgress: (progress: SummaryProgress) => void) => {
+    const ch = new Channel<SummaryProgress>();
+    ch.onmessage = onProgress;
+    return recorded(invoke<Note | null>("summarize_chat", { conversationId, onProgress: ch }));
+  },
+  /** Opens the system's folder window and looks through the folder picked (v1.4.3); null if none. */
+  chooseImportFolder: () => invoke<ImportPreview | null>("choose_import_folder"),
+  /** Imports the folder picked last into a new notes folder. */
+  importNotes: (onProgress: (progress: ImportProgress) => void) => {
+    const ch = new Channel<ImportProgress>();
+    ch.onmessage = onProgress;
+    return recorded(invoke<ImportResult>("import_notes", { onProgress: ch }));
+  },
+  /** A chat or note as Markdown, to print or save as PDF. Sensitive: asks first. */
+  printable: (kind: ItemKind, id: string) => recorded(invoke<Printable>("printable", { kind, id })),
+  stopSummary: (conversationId: string) => invoke<boolean>("stop_summary", { conversationId }),
+  /** Gives links to a renamed note its new title. */
+  relinkNote: (noteId: string, oldTitle: string) =>
+    recorded(invoke<Relinked>("relink_note", { noteId, oldTitle })),
+
+  /** Keeps an image (Base64) with a note (v1.4.1); resolves with its address for the Markdown. */
+  addNoteImage: (noteId: string, data: string) => recorded(invoke<string>("add_note_image", { noteId, data })),
+  /** A kept image as a `data:` address. */
+  noteImage: (imageId: string) => invoke<string>("note_image", { imageId }),
 
   folders: () => invoke<Folder[]>("folders"),
   createFolder: (parentId: string | null, name: string) =>

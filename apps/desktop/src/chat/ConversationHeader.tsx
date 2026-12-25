@@ -17,6 +17,14 @@ interface Props {
   onModel: (choice: ModelChoice) => void;
   onRename: (title: string) => Promise<boolean>;
   onDelete: () => void;
+  /** The chat as a Markdown file, or printed (v1.4.3). */
+  onExport: () => void;
+  onPrint: () => void;
+  /** Whether a note is open beside the chat (v1.4.2). */
+  beside: boolean;
+  onBeside: () => void;
+  /** Null when there is nothing to summarize yet, or a summary is being written. */
+  onSummarize: (() => void) | null;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
@@ -47,6 +55,11 @@ export function ConversationHeader({
   onModel,
   onRename,
   onDelete,
+  onExport,
+  onPrint,
+  beside,
+  onBeside,
+  onSummarize,
   headingRef,
 }: Props) {
   const [editing, setEditing] = useState(false);
@@ -68,6 +81,22 @@ export function ConversationHeader({
     <header className="chat-header">
       <div className="chat-header-row">
         <span className="label">Chat</span>
+        <span className="chat-note-tools">
+          {conversation && (
+            <button
+              type="button"
+              className="button button-quiet"
+              title="Writes a summary of this chat into a new note, with a local model on this PC"
+              disabled={!onSummarize}
+              onClick={onSummarize ?? undefined}
+            >
+              Summarize to note
+            </button>
+          )}
+          <button type="button" className="button button-quiet" aria-pressed={beside} onClick={onBeside}>
+            Note beside
+          </button>
+        </span>
         <label className="model-picker">
           <span className="label">Model</span>
           <select
@@ -171,6 +200,12 @@ export function ConversationHeader({
               }}
             >
               Rename
+            </button>
+            <button type="button" className="button button-quiet" onClick={onExport}>
+              Export .md
+            </button>
+            <button type="button" className="button button-quiet" title="Print, or save as a PDF" onClick={onPrint}>
+              PDF
             </button>
             {/* Recoverable: the chat goes to the trash, with Undo (v1.3.2). */}
             <button type="button" className="button button-quiet" onClick={onDelete}>

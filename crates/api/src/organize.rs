@@ -410,7 +410,7 @@ impl Api {
     /// Gives several chats or notes a new title each (v1.3.5). Every title
     /// and item is checked before any changes. Returns the titles they had,
     /// leaving out items whose title stays, so the change can be undone by
-    /// passing them back.
+    /// passing them back. Links to renamed notes follow (v1.4.0).
     pub fn rename_items(&self, kind: ItemKind, titles: &[ItemTitle]) -> Result<Vec<ItemTitle>, ApiError> {
         let ids: Vec<String> = titles.iter().map(|t| t.id.clone()).collect();
         if crate::trash::unique(&ids)?.len() != ids.len() {
@@ -448,6 +448,10 @@ impl Api {
                     self.save_note(id, note.revision, title, &note.body)?;
                 }
             }
+        }
+        if kind == ItemKind::Note && !before.is_empty() {
+            let renamed: Vec<_> = before.iter().map(|t| (t.id.clone(), t.title.clone())).collect();
+            self.relink(&renamed, None)?;
         }
         Ok(before)
     }

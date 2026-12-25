@@ -56,7 +56,7 @@ The V1 plan was approved on 8 December 2026.
 - One cloud provider, **Anthropic Claude**, with a consent screen before every cloud request showing the exact payload, target model and estimated cost. Approving one request never approves the next.
 - A monthly spending cap for cloud use. Raising it is a critical action that always needs explicit approval.
 - A rule-based model router: local by default, cloud only as a proposal you approve, with a one-line reason for every choice.
-- Markdown notes stored in SQLite with folders, version history, a rich editor, full-text search and `.md` export.
+- Markdown notes stored in SQLite with folders, version history, a rich editor, `[[links]]` between notes, full-text search and `.md` export.
 - A core permission model with an append-only, hash-chained audit log and a viewer.
 - No silent overwrites, a rebuildable search index, and export of all data as a ZIP (API keys excluded).
 - An unsigned Windows `.msi` installer built by CI. It is not code-signed, so Windows SmartScreen warns on install.

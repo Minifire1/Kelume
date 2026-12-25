@@ -13,13 +13,14 @@ use std::collections::HashSet;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
-use kelume_knowledge::{export_text, file_stem, folder_dir_name};
+use kelume_knowledge::{export_text, file_stem, folder_dir_name, image_file_name, with_image_files};
 use kelume_security::{ALL_DATA_RESOURCE, Action, Request, SecurityError, Subject as Actor, iso_utc};
 use kelume_store::{ConversationRow, MessageRole, MessageRow, MessageStatus};
 use serde::Serialize;
 use ts_rs::TS;
 use zip::write::SimpleFileOptions;
 
+use crate::notes::IMAGES_DIR;
 use crate::{Api, ApiError, ErrorCode, create_new_file};
 
 /// The export format, written into `manifest.json`. Bumped when the layout
@@ -73,7 +74,8 @@ kelume.db          The complete database: conversations, notes with their
                   read it. To bring it back, close Kelume and put it in place
                   of kelume.db in the data folder (move the old one aside).
 notes/            Every note that is not in the trash, as a Markdown file,
-                  in its folders. History and trashed notes are in kelume.db.
+                  in its folders, with the images it shows in an images
+                  folder beside it. History and trashed notes are in kelume.db.
 conversations/    Every conversation that is not in the trash as a Markdown
                   transcript, with the notes attached to each message.
                   Trashed conversations are in kelume.db.
@@ -132,6 +134,10 @@ impl<W: Write + Seek> ZipOut<W> {
             }
         }
         unreachable!("an unbounded range always finds a free name")
+    }
+
+    fn has(&self, path: &str) -> bool {
+        self.used.contains(&path.to_lowercase())
     }
 
     pub(crate) fn add_bytes(&mut self, path: &str, bytes: &[u8]) -> Result<(), ApiError> {
@@ -236,7 +242,20 @@ impl Api {
                 .collect::<Vec<_>>()
                 .join("/");
             let path = out.free_path(&dir, &file_stem(&note.title), "md");
-            out.add_bytes(&path, export_text(note).as_bytes())?;
+            let mut images = Vec::new();
+            let text = with_image_files(&export_text(note), |id| {
+                let Some(image) = self.store.image(id)? else { return Ok(None) };
+                let name = format!("{IMAGES_DIR}/{}", image_file_name(&image));
+                images.push((format!("{dir}/{name}"), image.bytes));
+                Ok::<_, ApiError>(Some(name))
+            })?;
+            out.add_bytes(&path, text.as_bytes())?;
+            for (path, bytes) in images {
+                // Named by its content: once in a folder is enough.
+                if !out.has(&path) {
+                    out.add_bytes(&path, &bytes)?;
+                }
+            }
         }
 
         let conversations = self.chat.conversations("")?;
@@ -278,15 +297,28 @@ impl Api {
 
 /// A conversation as a Markdown transcript.
 pub(crate) fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String {
+    transcript_with(conversation, messages, str::to_owned)
+}
+
+/// The same with every time written by `when`.
+pub(crate) fn transcript_with(
+    conversation: &ConversationRow,
+    messages: &[MessageRow],
+    when: impl Fn(&str) -> String,
+) -> String {
     let mut out = format!("# {}\n\n", conversation.title);
     let model = conversation.model.as_deref().unwrap_or("no model");
-    out.push_str(&format!("- Model: {model} ({})\n- Started: {}\n", conversation.provider, conversation.created_at));
+    out.push_str(&format!(
+        "- Model: {model} ({})\n- Started: {}\n",
+        conversation.provider,
+        when(&conversation.created_at)
+    ));
     for m in messages {
         let who = match m.role {
             MessageRole::User => "You".to_owned(),
             MessageRole::Assistant => m.model.clone().unwrap_or_else(|| "Model".to_owned()),
         };
-        out.push_str(&format!("\n---\n\n**{who}** · {}\n\n", m.created_at));
+        out.push_str(&format!("\n---\n\n**{who}** · {}\n\n", when(&m.created_at)));
         for a in &m.attachments {
             match a.kind {
                 kelume_store::AttachmentKind::Note => {

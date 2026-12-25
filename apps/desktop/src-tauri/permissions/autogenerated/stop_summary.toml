@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-summary"
+description = "Enables the stop_summary command without any pre-configured scope."
+commands.allow = ["stop_summary"]
+
+[[permission]]
+identifier = "deny-stop-summary"
+description = "Denies the stop_summary command without any pre-configured scope."
+commands.deny = ["stop_summary"]

@@ -9,17 +9,25 @@
 //! are never logged.
 
 mod export;
+mod image_details;
+mod images;
+mod import;
+mod links;
 mod similar;
 mod snippet;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use kelume_security::{Action, Clock, Permit};
 use kelume_store::{
-    FolderRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote, SaveOutcome, Store, StoreError,
+    FolderRow, IMAGE_ID_CHARS, IMAGE_SCHEME, ImageRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote,
+    SaveOutcome, Store, StoreError,
 };
 
 pub use export::{export_text, file_stem, folder_dir_name};
+pub use images::{MAX_IMAGE_BYTES, image_file_name, image_mime, images_as_words, with_image_files};
+pub use import::{IMAGE_EXTENSIONS, ImportedText, read_markdown};
 pub use similar::percent_alike;
 pub use snippet::snippet;
 
@@ -30,6 +38,8 @@ pub const MAX_TITLE_CHARS: usize = 200;
 pub const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// Longest folder name, in characters.
 pub const MAX_FOLDER_NAME_CHARS: usize = 80;
+/// Most mentions shown for one linking note.
+const MAX_MENTIONS: usize = 5;
 /// Saves made within this long of a version's first save are folded into
 /// it, so typing does not create a version per keystroke.
 pub const VERSION_WINDOW_MS: i64 = 10 * 60 * 1000;
@@ -60,6 +70,12 @@ pub enum NotesError {
     TitleTooLong,
     #[error("The note is too long ({bytes} bytes; the limit is {MAX_BODY_BYTES}).")]
     BodyTooLong { bytes: usize },
+    #[error("The image is too large ({} MB; the limit is {} MB).", .bytes.div_ceil(1024 * 1024), MAX_IMAGE_BYTES / 1024 / 1024)]
+    ImageTooLarge { bytes: usize },
+    #[error("Only PNG, JPEG, GIF and WebP images can be kept in a note.")]
+    NotAnImage,
+    #[error("This image is no longer kept.")]
+    ImageNotFound,
     #[error("A folder name needs at least one character and at most {MAX_FOLDER_NAME_CHARS}.")]
     InvalidFolderName,
     #[error("There is already a folder with that name here.")]
@@ -110,6 +126,47 @@ pub struct MergePlan {
     pub additions: Vec<MergeAddition>,
     /// The kept note's text with every addition.
     pub body: String,
+}
+
+/// Another note that links to a note (v1.4.0).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Backlink {
+    pub note: NoteSummaryRow,
+    /// How many links it has to the note.
+    pub links: u32,
+    /// Plain text around the first few of them.
+    pub mentions: Vec<String>,
+}
+
+/// A note a text links to, by the title written in the link.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutgoingLink {
+    pub title: String,
+    /// `None` if there is no such note (or it is in the trash).
+    pub note: Option<NoteSummaryRow>,
+}
+
+/// A note's links in both directions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteLinks {
+    /// Most recently changed first. A note's links to itself do not count.
+    pub linked_from: Vec<Backlink>,
+    /// In the order they appear, each note once.
+    pub links_to: Vec<OutgoingLink>,
+}
+
+/// New texts for the notes whose links should follow renamed notes, worked
+/// out but not written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelinkPlan {
+    /// Each note as it is, with its new text.
+    pub changes: Vec<(NoteRow, String)>,
+    /// Some links were left with the old title, because the new one cannot
+    /// name the renamed note: an older note has it, or no link can hold it.
+    pub left_behind: bool,
+    /// The `except` note links to itself by an old title, and those links
+    /// should follow too.
+    pub own_links: bool,
 }
 
 pub struct Notes {
@@ -326,14 +383,42 @@ impl Notes {
             self.folder(folder)?;
         }
         let now = self.now();
+        self.insert(folder_id, title, body, now, now)
+    }
+
+    /// A note read from a file (v1.4.3), with the times the file had. Needs
+    /// a `note.write` permit for [`NEW_RESOURCE`].
+    pub fn import(
+        &self,
+        permit: &Permit,
+        folder_id: &str,
+        text: &ImportedText,
+        created_at_ms: i64,
+        changed_at_ms: i64,
+    ) -> Result<NoteRow> {
+        require(permit, Action::NoteWrite, NEW_RESOURCE)?;
+        let title = clean_title(&text.title)?;
+        check_body(&text.body)?;
+        let changed = changed_at_ms.clamp(0, self.now());
+        self.insert(Some(folder_id), title, &text.body, created_at_ms.clamp(0, changed), changed)
+    }
+
+    fn insert(
+        &self,
+        folder_id: Option<&str>,
+        title: String,
+        body: &str,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+    ) -> Result<NoteRow> {
         let note = NoteRow {
             id: new_id(),
             folder_id: folder_id.map(str::to_owned),
             title,
             body: body.to_owned(),
             revision: 1,
-            created_at_ms: now,
-            updated_at_ms: now,
+            created_at_ms,
+            updated_at_ms,
             trashed_at_ms: None,
         };
         let note = self.store.create_note(&note, &new_id())?;
@@ -366,15 +451,20 @@ impl Notes {
 
     fn write(&self, id: &str, base: i64, title: &str, body: &str, now: i64, fold_since: i64) -> Result<NoteRow> {
         let version_id = new_id();
-        let save = SaveNote {
+        self.write_row(SaveNote {
             id,
             base_revision: base,
             title,
             body,
             now_ms: now,
+            updated_at_ms: now,
             version_id: &version_id,
             fold_since_ms: fold_since,
-        };
+        })
+    }
+
+    fn write_row(&self, save: SaveNote<'_>) -> Result<NoteRow> {
+        let (id, base) = (save.id, save.base_revision);
         match self.store.save_note(save)? {
             SaveOutcome::Saved(note) => {
                 tracing::debug!(note = %id, revision = note.revision, "note saved");
@@ -448,6 +538,115 @@ impl Notes {
         let note = self.write(&kept.id, kept.revision, &kept.title, &plan.body, self.now(), i64::MAX)?;
         tracing::info!(note = %note.id, from = plan.additions.len(), "notes merged");
         Ok(note)
+    }
+
+    // ---- Links between notes (v1.4.0) ----
+
+    /// Which notes link to this one, and which ones it links to.
+    pub fn links(&self, id: &str) -> Result<NoteLinks> {
+        let target = self.note(id)?;
+        let all = self.store.note_summaries(false)?;
+        let titles = links::Titles::new(all.iter().map(|n| (n.id.as_str(), n.title.as_str(), n.created_at_ms)));
+
+        let mut linked_from = Vec::new();
+        for note in self.store.notes_with_brackets()? {
+            if note.id == id {
+                continue;
+            }
+            let here: Vec<_> = links::wiki_links(&note.body)
+                .into_iter()
+                .filter(|l| titles.resolve(&note.body[l.target.clone()]).is_some_and(|(to, _)| to == id))
+                .collect();
+            if here.is_empty() {
+                continue;
+            }
+            let mut mentions: Vec<String> = Vec::new();
+            for link in &here {
+                let text = snippet::around_link(&note.body, &link.range);
+                if mentions.len() < MAX_MENTIONS && !mentions.contains(&text) {
+                    mentions.push(text);
+                }
+            }
+            linked_from.push(Backlink { note: summary(&note), links: here.len() as u32, mentions });
+        }
+
+        let mut links_to: Vec<OutgoingLink> = Vec::new();
+        for link in links::wiki_links(&target.body) {
+            let title = &target.body[link.target];
+            let note = titles.resolve(title).and_then(|(to, _)| all.iter().find(|n| n.id == to));
+            let seen = links_to.iter().any(|l| match (&l.note, note) {
+                (Some(a), Some(b)) => a.id == b.id,
+                (None, None) => l.title.to_lowercase() == title.to_lowercase(),
+                _ => false,
+            });
+            if !seen {
+                links_to.push(OutgoingLink { title: title.to_owned(), note: note.cloned() });
+            }
+        }
+        Ok(NoteLinks { linked_from, links_to })
+    }
+
+    /// Works out which links have to change now that notes were renamed:
+    /// `renamed` holds each one's id and the title it had. Links that meant
+    /// one of them then are given its new title; their shown text and
+    /// `#Heading` stay. The note `except` is open in an editor, which has to
+    /// change its text itself: the plan only says whether it needs to.
+    /// Writes nothing.
+    pub fn plan_relink(&self, renamed: &[(String, String)], except: Option<&str>) -> Result<RelinkPlan> {
+        let all = self.store.note_summaries(false)?;
+        let old: HashMap<&str, &str> = renamed.iter().map(|(id, title)| (id.as_str(), title.as_str())).collect();
+        let before = links::Titles::new(all.iter().map(|n| {
+            let title = old.get(n.id.as_str()).copied().unwrap_or(&n.title);
+            (n.id.as_str(), title, n.created_at_ms)
+        }));
+        let after = links::Titles::new(all.iter().map(|n| (n.id.as_str(), n.title.as_str(), n.created_at_ms)));
+
+        let mut plan = RelinkPlan { changes: Vec::new(), left_behind: false, own_links: false };
+        for note in self.store.notes_with_brackets()? {
+            let mut body = String::with_capacity(note.body.len());
+            let mut from = 0;
+            for link in links::wiki_links(&note.body) {
+                let Some((to, length)) = before.resolve(&note.body[link.target.clone()]) else { continue };
+                if !old.contains_key(to) {
+                    continue;
+                }
+                let title = &all.iter().find(|n| n.id == to).expect("resolved from this list").title;
+                if after.note(title) != Some(to) || !links::can_link_to(title) {
+                    plan.left_behind = true;
+                    continue;
+                }
+                body.push_str(&note.body[from..link.target.start]);
+                body.push_str(title);
+                from = link.target.start + length;
+            }
+            body.push_str(&note.body[from..]);
+            if Some(note.id.as_str()) == except {
+                plan.own_links = body != note.body;
+            } else if body != note.body {
+                check_body(&body)?;
+                plan.changes.push((note, body));
+            }
+        }
+        Ok(plan)
+    }
+
+    /// Writes one change from [`Notes::plan_relink`]. The note keeps its
+    /// place in the lists: its time of last change stays. Needs a
+    /// `note.write` permit for it.
+    pub fn write_relink(&self, permit: &Permit, note: &NoteRow, body: &str) -> Result<NoteRow> {
+        require(permit, Action::NoteWrite, &note.id)?;
+        let now = self.now();
+        let version_id = new_id();
+        self.write_row(SaveNote {
+            id: &note.id,
+            base_revision: note.revision,
+            title: &note.title,
+            body,
+            now_ms: now,
+            updated_at_ms: note.updated_at_ms,
+            version_id: &version_id,
+            fold_since_ms: now.saturating_sub(VERSION_WINDOW_MS),
+        })
     }
 
     /// Moves a note into a folder, or out of every folder with `None`.
@@ -545,6 +744,42 @@ impl Notes {
 
     pub fn version(&self, version_id: &str) -> Result<NoteVersionRow> {
         self.store.note_version(version_id)?.ok_or(NotesError::VersionNotFound)
+    }
+
+    // ---- Images (v1.4.1) ----
+
+    /// Keeps an image for a note and returns the address its Markdown shows
+    /// it by. The note's text is not changed. Needs a `note.write` permit
+    /// for the note.
+    pub fn add_image(&self, permit: &Permit, note_id: &str, bytes: Vec<u8>) -> Result<String> {
+        require(permit, Action::NoteWrite, note_id)?;
+        self.live_note(note_id)?;
+        self.keep_image(bytes)
+    }
+
+    /// Keeps an image for a note about to be imported (v1.4.3). Needs a
+    /// `note.write` permit for [`NEW_RESOURCE`].
+    pub fn import_image(&self, permit: &Permit, bytes: Vec<u8>) -> Result<String> {
+        require(permit, Action::NoteWrite, NEW_RESOURCE)?;
+        self.keep_image(bytes)
+    }
+
+    fn keep_image(&self, bytes: Vec<u8>) -> Result<String> {
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return Err(NotesError::ImageTooLarge { bytes: bytes.len() });
+        }
+        let mime = image_mime(&bytes).ok_or(NotesError::NotAnImage)?.to_owned();
+        let bytes = image_details::without_details(bytes, &mime);
+        let id = blake3::hash(&bytes).to_hex()[..IMAGE_ID_CHARS].to_owned();
+        let address = format!("{IMAGE_SCHEME}{id}");
+        let size = bytes.len();
+        self.store.add_image(&ImageRow { id, mime, bytes }, self.now())?;
+        tracing::info!(bytes = size, "image kept");
+        Ok(address)
+    }
+
+    pub fn image(&self, id: &str) -> Result<ImageRow> {
+        self.store.image(id)?.ok_or(NotesError::ImageNotFound)
     }
 
     // ---- Search ----

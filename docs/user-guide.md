@@ -95,9 +95,40 @@ Notes are Markdown. Type `#` for a heading, `-` for a list, `**bold**`, and so o
 the Markdown view in the toolbar. Notes save on their own a second after you stop typing. Folders
 can be nested (up to 8 levels): click a folder's name to fold it shut or open it, drag a note or a
 folder onto another folder to move it there (drop on empty space in the list to take it out of its
-folder), or use **move** beside a folder's name to pick where it goes. **History** shows earlier versions; restoring one keeps the current text as a
-version too. **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
+folder), or use **move** beside a folder's name to pick where it goes. **History** shows earlier versions (see below). **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
 or all notes can be exported as `.md` files.
+
+Edits made within ten minutes of each other are one version. Pick a version in **History** to see
+**What changed** in it, or **Compared with now** for how it differs from the note as it is; the
+changed words are marked, and unchanged lines are folded away. **Full text** shows the version as it
+was. **Restore this version** keeps the current text as a version too.
+
+**Images**: paste one into a note, drop a file on it, or press **Image** in the toolbar. PNG, JPEG,
+GIF and WebP up to 10 MB. The image is kept inside Kelume with the note, so the original file can go.
+Kelume takes out what a photo says about you (where and when it was taken, the camera) and leaves
+your original file as it is.
+Select it and press Backspace to take it out; the history still shows it. It is deleted once no note
+and no kept version shows it. Exports put images in an `images` folder next to the notes. An image a
+note shows from a website is not loaded: Kelume shows its description instead. Models are told that
+a note has an image and its description, but do not see it.
+
+Each note shows its **word count** and reading time (at 230 words a minute) under the title.
+
+## Links between notes
+
+Type `[[` in a note (or press **[[** in the toolbar) and pick another note from the list. The link
+shows as highlighted words without the brackets, and Backspace right after it removes it. Write
+`[[Title|other words]]` to say it your own way.
+**Ctrl+click** a link to open the note. A dashed link names a note that does not exist yet;
+Ctrl+click creates it. The Markdown view shows links with their brackets and takes them too, without the list or the clicks.
+
+**Links** in a note's header opens a panel with the notes that link to it, each with the text around
+the link, and the notes it links to. The number on the button is how many notes link here.
+
+When you change a note's title, links to it get the new title once you leave the title box, and so
+do links to notes renamed with **Rename** after **Select**. If another note already has the new
+title, the links stay as they were and Kelume says so. Of several notes with the same title, a link
+means the oldest. Links to a note in the trash work again once it is restored.
 
 ## Many at once and the trash
 
@@ -155,6 +186,46 @@ Renaming a chat is in the conversation header, a note's title is in the note.
 - With Claude, the attached notes are shown in full on the consent screen before anything is sent.
 - **Save as note** under a finished reply turns it into a new note, titled after the conversation.
 
+## A note beside the chat
+
+Press **Note beside** at the top of a chat (or **Beside chat** on a note, or Ctrl+K → **Open a
+note beside the chat**) to see both at once. Pick a note by its title or make a new one. It is the
+same editor as in Notes and saves the same way. Drag the line between them, or select it and use
+the arrow keys, to change the width. In a narrow window the list of chats hides while the note is
+open; Ctrl+O still switches chats. **Close** puts the note away.
+
+## Summarizing a chat into a note
+
+**Summarize to note** at the top of a chat writes what was discussed, the decisions and the next
+steps into a new note, and opens it beside the chat. The note goes into the chat's note folder if
+it has one, and the chat is not changed. It is always written by a local model (the chat's own, or
+your usual one for a cloud chat), so nothing leaves this PC. A very long chat is read in parts,
+which takes longer; **Stop summary** cancels and makes no note. Check the result: a model can miss
+or misread things.
+
+## Saving a chat or note as a file
+
+At the top of a chat, or on a note, **Export .md** writes it as a Markdown file in the `exports`
+folder of Kelume's data folder. **PDF** opens Windows' print window: pick **Save as PDF** and where
+to put it, or a printer. Both ask first, like every export. Paper is always black on white, and
+links between notes print as their words.
+
+## Importing from Obsidian or a folder
+
+**Import** at the foot of the notes list (or Ctrl+K → **Import notes from Obsidian or a folder**)
+brings in an Obsidian vault or any folder of `.md` files. Pick the folder, check the counts, then
+import. The folder is only read. Everything goes into one new notes folder that keeps your
+subfolders, so nothing you already have changes; importing twice makes a second folder.
+
+- The file name becomes the title, and the file's dates are kept.
+- `tags` in the front matter become tags; the other properties stay at the top of the note.
+- `[[links]]` keep working. Pictures (PNG, JPEG, GIF, WebP up to 10 MB) come with their notes.
+- A note shown inside another (`![[Note]]`) becomes a link.
+- Hidden folders such as `.obsidian` and `.trash` are skipped. PDFs, sound and other files stay
+  where they are.
+
+Anything that did not come over is listed at the end.
+
 ## Searching your other chats
 
 Turn on **Search my chats** under the message box when your message is about something from
@@ -185,7 +256,7 @@ Everything is in `%LOCALAPPDATA%\Kelume`: `kelume.db` (the database), `index.db`
 rebuilt when missing), `logs\` and `exports\`.
 
 **Export everything** (Settings → Your data) writes one ZIP to `exports\` with a copy of the
-database, every note as Markdown, every conversation as a Markdown transcript, the audit log as
+database, every note as Markdown with its images, every conversation as a Markdown transcript, the audit log as
 CSV, and a `manifest.json` listing each file with its hash. Your API key is never included.
 
 To restore from an export: close Kelume, copy `kelume.db` from the ZIP into

@@ -111,6 +111,15 @@
     "allow-preview-merge",
     "allow-merge-notes",
     "allow-set-chat-folder",
-    "allow-rename-items"
+    "allow-rename-items",
+    "allow-note-links",
+    "allow-relink-note",
+    "allow-add-note-image",
+    "allow-note-image",
+    "allow-summarize-chat",
+    "allow-stop-summary",
+    "allow-choose-import-folder",
+    "allow-import-notes",
+    "allow-printable"
   ]
 }

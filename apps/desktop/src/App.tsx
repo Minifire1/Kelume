@@ -18,6 +18,7 @@ import { ReplyNotice } from "./shell/ReplyNotice";
 import { StartupError } from "./shell/StartupError";
 import { StatusBar } from "./shell/StatusBar";
 import { useCloudStatus } from "./shell/cloud";
+import { PrintProvider } from "./shell/print";
 import { useOllamaStatus } from "./shell/ollama";
 import { Field } from "./living/Field";
 import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/modelState";
@@ -58,6 +59,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const [notesTrashRequest, setNotesTrashRequest] = useState<number | null>(null);
   /** Ctrl+K asked for the duplicate notes (v1.3.5). */
   const [duplicatesRequest, setDuplicatesRequest] = useState<number | null>(null);
+  /** Ctrl+K asked to import notes (v1.4.3). */
+  const [importRequest, setImportRequest] = useState<number | null>(null);
   /** A note the Notes section asked to attach to the next chat message. */
   const [incomingNote, setIncomingNote] = useState<{ note: NoteRef; seq: number } | null>(null);
 
@@ -179,6 +182,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     setIncomingNote((prev) => ({ note, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
+  /** The note open beside the chat (v1.4.2); null when the panel is closed. */
+  const [side, setSide] = useState<{ noteId: string | null } | null>(null);
+  const showBeside = useCallback((noteId: string | null) => {
+    setSection("chat");
+    setFocusHeading(false);
+    setNotice(null);
+    // With no note named, one already open stays.
+    setSide((prev) => ({ noteId: noteId ?? prev?.noteId ?? null }));
+  }, []);
+
   const openSettings = useCallback(() => {
     select("settings", false);
   }, [select]);
@@ -234,6 +247,14 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         },
       },
       {
+        id: "note-beside",
+        label: "Open a note beside the chat",
+        keywords: ["split", "side by side", "two", "view"],
+        run: () => {
+          showBeside(null);
+        },
+      },
+      {
         id: "chat-trash",
         label: "Open the chat trash",
         keywords: ["deleted", "restore", "recover", "bin", "conversations"],
@@ -261,6 +282,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           setSection("notes");
           setFocusHeading(false);
           setDuplicatesRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
+        id: "import-notes",
+        label: "Import notes from Obsidian or a folder",
+        keywords: ["markdown", "vault", "bring", "open files"],
+        run: () => {
+          setSection("notes");
+          setFocusHeading(false);
+          setImportRequest((n) => (n ?? 0) + 1);
         },
       },
       {
@@ -335,7 +366,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         run: showUpdate,
       },
     ],
-    [select, openChat, showUpdate, changeZoom, zoom],
+    [select, openChat, showBeside, showUpdate, changeZoom, zoom],
   );
 
   const runCommand = useCallback((command: Command) => {
@@ -381,6 +412,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   }, []);
   const takeNotesTrash = useCallback(() => {
     setNotesTrashRequest(null);
+  }, []);
+  const takeImport = useCallback(() => {
+    setImportRequest(null);
   }, []);
   const takeDuplicates = useCallback(() => {
     setDuplicatesRequest(null);
@@ -435,6 +469,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
 
   return (
     <ApprovalProvider>
+      <PrintProvider>
       <LabelsProvider>
       <UndoProvider>
       <div className="shell">
@@ -481,6 +516,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               restoreId={boot.prefs.lastConversation}
               focusOnMount={focusHeading}
               trashRequest={chatTrashRequest}
+              side={side}
+              onSide={setSide}
+              onAttachToChat={attachToChat}
             />
           )}
           {boot.state === "loading" ? (
@@ -517,7 +555,10 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onTrashTaken={takeNotesTrash}
               duplicatesRequest={duplicatesRequest}
               onDuplicatesTaken={takeDuplicates}
+              importRequest={importRequest}
+              onImportTaken={takeImport}
               onOpenChat={openChat}
+              onBeside={showBeside}
             />
           ) : (
             <SettingsSection
@@ -588,6 +629,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
       </div>
       </UndoProvider>
       </LabelsProvider>
+      </PrintProvider>
     </ApprovalProvider>
   );
 }

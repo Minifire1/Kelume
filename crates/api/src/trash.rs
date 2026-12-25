@@ -17,7 +17,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::export::transcript;
-use crate::notes::{NOTES_EXPORT_RESOURCE, create_new_dir, write_note};
+use crate::notes::{NOTES_EXPORT_RESOURCE, create_new_dir};
 use crate::{Api, ApiError, Conversation, ErrorCode, ItemKind, create_new_file};
 
 /// How long an item stays in the trash before it is deleted for good.
@@ -54,7 +54,7 @@ pub struct TrashRetention {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SelectionExport {
-    /// The folder holding the files.
+    /// The folder holding the files, or the one file of a single chat.
     pub path: String,
     pub items: u32,
 }
@@ -235,7 +235,7 @@ impl Api {
 
     /// Writes the picked chats (as Markdown transcripts) or notes (as
     /// `.md` files) into a new folder in the data folder's `exports`
-    /// folder. Sensitive: one approval covers the selection. Items in the
+    /// folder; a single chat becomes one file there. Sensitive: one approval covers the selection. Items in the
     /// trash are refused.
     pub fn export_items(&self, kind: ItemKind, ids: &[String]) -> Result<SelectionExport, ApiError> {
         let ids = unique(ids)?;
@@ -253,21 +253,26 @@ impl Api {
                 }
                 self.security.authorize(
                     Request::new(Actor::User, Action::DataExport, CONVERSATIONS_EXPORT_RESOURCE).summary(format!(
-                        "Save {} as Markdown files in a new folder in Kelume's data folder.",
+                        "Save {} as Markdown in Kelume's data folder.",
                         plural(ids.len(), "conversation", "conversations")
                     )),
                 )?;
                 std::fs::create_dir_all(&exports).map_err(crate::notes::io_error)?;
-                let root = create_new_dir(&exports, &format!("chats-{stamp}"))?;
+                let single = conversations.len() == 1;
+                let root = if single { exports } else { create_new_dir(&exports, &format!("chats-{stamp}"))? };
+                let mut written = root.clone();
                 for c in &conversations {
                     let messages = self.chat.messages(&c.id)?;
                     let day = c.created_at.get(..10).unwrap_or("undated");
-                    let (_, mut file) = create_new_file(&root, &file_stem(&format!("{day} {}", c.title)), "md")?;
+                    let (path, mut file) = create_new_file(&root, &file_stem(&format!("{day} {}", c.title)), "md")?;
                     std::io::Write::write_all(&mut file, transcript(c, &messages).as_bytes())
                         .map_err(crate::notes::io_error)?;
+                    if single {
+                        written = path;
+                    }
                 }
                 tracing::info!(conversations = conversations.len(), "conversations exported");
-                Ok(SelectionExport { path: root.display().to_string(), items: conversations.len() as u32 })
+                Ok(SelectionExport { path: written.display().to_string(), items: conversations.len() as u32 })
             }
             ItemKind::Note => {
                 let mut notes = Vec::with_capacity(ids.len());
@@ -283,7 +288,7 @@ impl Api {
                 std::fs::create_dir_all(&exports).map_err(crate::notes::io_error)?;
                 let root = create_new_dir(&exports, &format!("notes-{stamp}"))?;
                 for note in &notes {
-                    write_note(&root, note)?;
+                    self.write_note(&root, note)?;
                 }
                 tracing::info!(notes = notes.len(), "notes exported");
                 Ok(SelectionExport { path: root.display().to_string(), items: notes.len() as u32 })
