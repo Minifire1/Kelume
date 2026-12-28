@@ -21,6 +21,7 @@ fn save<'a>(id: &'a str, base: i64, body: &'a str, now: i64, version: &'a str, f
         title: "Title",
         body,
         now_ms: now,
+        updated_at_ms: now,
         version_id: version,
         fold_since_ms: fold_since,
     }

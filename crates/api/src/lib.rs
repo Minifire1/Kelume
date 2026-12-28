@@ -11,6 +11,7 @@ mod diagnostics;
 mod duplicates;
 mod error;
 mod export;
+mod links;
 mod notes;
 mod organize;
 mod permissions;
@@ -37,6 +38,7 @@ pub use diagnostics::{DataCounts, Diagnostics};
 pub use duplicates::{DuplicateGroup, DuplicateNote, MergeAddition, MergedNotes};
 pub use error::{ApiError, ErrorCode};
 pub use export::{DataExport, EXPORT_FORMAT};
+pub use links::{Backlink, NoteLinks, OutgoingLink, Relinked};
 pub use notes::{
     Folder, NOTES_EXPORT_RESOURCE, Note, NoteSummary, NoteVersion, NoteVersionText, NotesExport, SearchHit,
     SearchIndexStatus,
@@ -61,7 +63,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{ListName, MAX_LIST_VIEW_BYTES, TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 24;
+pub const API_VERSION: u32 = 25;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;

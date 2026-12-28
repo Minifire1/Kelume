@@ -722,3 +722,23 @@ Schema 13, API 24.
   old titles, which is what Undo passes back. Note renames are saves (`note.write`, a version).
 - **Recently deleted.** UI only (`organize/deleted.ts`): Ctrl+K and Ctrl+O list the last three
   things in either trash and restore with `restore_items`.
+
+## Links between notes, word count (v1.4.0)
+
+API 25, no schema change.
+
+- **Links are read, not stored.** `knowledge/src/links.rs` finds `[[Title]]`, `[[Title|text]]` and
+  `[[Title#Heading]]` in the Markdown, outside code. Titles match without case; of several notes with
+  one title a link means the oldest, so its meaning does not change with edits. `note_links` reads
+  every note that holds `[[` (3,000 notes of 300 words: about 20 ms, Linux, release).
+- **Renames.** `relink_note` runs once the user is done with a title, not on each autosave: a title
+  half typed could match another note. Only links that meant the note before are changed. They stay
+  if the new title is an older note's, or holds `[[`, `]]` or `|`. Each changed note is saved with a
+  version and a `note.write` row, but keeps its time of last change. `rename_items` does the same
+  for all its notes in one pass. The renamed note is open in an editor, so `ownLinks` tells the
+  editor to change that note's links to itself.
+- **Editor.** Links stay plain text with a decoration (`notes/linkExtension.ts`) that hides the
+  brackets and keeps the cursor out of a finished link, so nothing is lost
+  on the way to Markdown and back. Tiptap escapes brackets; `noteMarkdown` takes the backslashes of a
+  link out again. `notes/wikilinks.ts` follows the same reading rules as the core.
+- **Word count.** UI only, from the Markdown, without marks, link addresses and list numbers.

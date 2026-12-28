@@ -9,7 +9,7 @@ use kelume_api::{
     TextSize, ThemePreference, UpdateStatus,
 };
 use kelume_api::{ChatGroup, ListName, SelectionExport, SmartList, TrashRetention};
-use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes};
+use kelume_api::{DuplicateGroup, ItemTitle, MergeAddition, MergedNotes, NoteLinks, Relinked};
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -675,4 +675,15 @@ pub fn set_chat_folder(
 #[tauri::command]
 pub fn rename_items(core: State<'_, Core>, kind: ItemKind, titles: Vec<ItemTitle>) -> Result<Vec<ItemTitle>, ApiError> {
     core.api()?.rename_items(kind, &titles)
+}
+
+/// Reads every note that has links, so it runs off the main thread.
+#[tauri::command(async)]
+pub fn note_links(core: State<'_, Core>, note_id: String) -> Result<NoteLinks, ApiError> {
+    core.api()?.note_links(&note_id)
+}
+
+#[tauri::command(async)]
+pub fn relink_note(core: State<'_, Core>, note_id: String, old_title: String) -> Result<Relinked, ApiError> {
+    core.api()?.relink_note(&note_id, &old_title)
 }

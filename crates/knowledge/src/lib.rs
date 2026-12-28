@@ -9,9 +9,11 @@
 //! are never logged.
 
 mod export;
+mod links;
 mod similar;
 mod snippet;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use kelume_security::{Action, Clock, Permit};
@@ -30,6 +32,8 @@ pub const MAX_TITLE_CHARS: usize = 200;
 pub const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// Longest folder name, in characters.
 pub const MAX_FOLDER_NAME_CHARS: usize = 80;
+/// Most mentions shown for one linking note.
+const MAX_MENTIONS: usize = 5;
 /// Saves made within this long of a version's first save are folded into
 /// it, so typing does not create a version per keystroke.
 pub const VERSION_WINDOW_MS: i64 = 10 * 60 * 1000;
@@ -110,6 +114,47 @@ pub struct MergePlan {
     pub additions: Vec<MergeAddition>,
     /// The kept note's text with every addition.
     pub body: String,
+}
+
+/// Another note that links to a note (v1.4.0).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Backlink {
+    pub note: NoteSummaryRow,
+    /// How many links it has to the note.
+    pub links: u32,
+    /// Plain text around the first few of them.
+    pub mentions: Vec<String>,
+}
+
+/// A note a text links to, by the title written in the link.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutgoingLink {
+    pub title: String,
+    /// `None` if there is no such note (or it is in the trash).
+    pub note: Option<NoteSummaryRow>,
+}
+
+/// A note's links in both directions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteLinks {
+    /// Most recently changed first. A note's links to itself do not count.
+    pub linked_from: Vec<Backlink>,
+    /// In the order they appear, each note once.
+    pub links_to: Vec<OutgoingLink>,
+}
+
+/// New texts for the notes whose links should follow renamed notes, worked
+/// out but not written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelinkPlan {
+    /// Each note as it is, with its new text.
+    pub changes: Vec<(NoteRow, String)>,
+    /// Some links were left with the old title, because the new one cannot
+    /// name the renamed note: an older note has it, or no link can hold it.
+    pub left_behind: bool,
+    /// The `except` note links to itself by an old title, and those links
+    /// should follow too.
+    pub own_links: bool,
 }
 
 pub struct Notes {
@@ -366,15 +411,20 @@ impl Notes {
 
     fn write(&self, id: &str, base: i64, title: &str, body: &str, now: i64, fold_since: i64) -> Result<NoteRow> {
         let version_id = new_id();
-        let save = SaveNote {
+        self.write_row(SaveNote {
             id,
             base_revision: base,
             title,
             body,
             now_ms: now,
+            updated_at_ms: now,
             version_id: &version_id,
             fold_since_ms: fold_since,
-        };
+        })
+    }
+
+    fn write_row(&self, save: SaveNote<'_>) -> Result<NoteRow> {
+        let (id, base) = (save.id, save.base_revision);
         match self.store.save_note(save)? {
             SaveOutcome::Saved(note) => {
                 tracing::debug!(note = %id, revision = note.revision, "note saved");
@@ -448,6 +498,115 @@ impl Notes {
         let note = self.write(&kept.id, kept.revision, &kept.title, &plan.body, self.now(), i64::MAX)?;
         tracing::info!(note = %note.id, from = plan.additions.len(), "notes merged");
         Ok(note)
+    }
+
+    // ---- Links between notes (v1.4.0) ----
+
+    /// Which notes link to this one, and which ones it links to.
+    pub fn links(&self, id: &str) -> Result<NoteLinks> {
+        let target = self.note(id)?;
+        let all = self.store.note_summaries(false)?;
+        let titles = links::Titles::new(all.iter().map(|n| (n.id.as_str(), n.title.as_str(), n.created_at_ms)));
+
+        let mut linked_from = Vec::new();
+        for note in self.store.notes_with_brackets()? {
+            if note.id == id {
+                continue;
+            }
+            let here: Vec<_> = links::wiki_links(&note.body)
+                .into_iter()
+                .filter(|l| titles.resolve(&note.body[l.target.clone()]).is_some_and(|(to, _)| to == id))
+                .collect();
+            if here.is_empty() {
+                continue;
+            }
+            let mut mentions: Vec<String> = Vec::new();
+            for link in &here {
+                let text = snippet::around_link(&note.body, &link.range);
+                if mentions.len() < MAX_MENTIONS && !mentions.contains(&text) {
+                    mentions.push(text);
+                }
+            }
+            linked_from.push(Backlink { note: summary(&note), links: here.len() as u32, mentions });
+        }
+
+        let mut links_to: Vec<OutgoingLink> = Vec::new();
+        for link in links::wiki_links(&target.body) {
+            let title = &target.body[link.target];
+            let note = titles.resolve(title).and_then(|(to, _)| all.iter().find(|n| n.id == to));
+            let seen = links_to.iter().any(|l| match (&l.note, note) {
+                (Some(a), Some(b)) => a.id == b.id,
+                (None, None) => l.title.to_lowercase() == title.to_lowercase(),
+                _ => false,
+            });
+            if !seen {
+                links_to.push(OutgoingLink { title: title.to_owned(), note: note.cloned() });
+            }
+        }
+        Ok(NoteLinks { linked_from, links_to })
+    }
+
+    /// Works out which links have to change now that notes were renamed:
+    /// `renamed` holds each one's id and the title it had. Links that meant
+    /// one of them then are given its new title; their shown text and
+    /// `#Heading` stay. The note `except` is open in an editor, which has to
+    /// change its text itself: the plan only says whether it needs to.
+    /// Writes nothing.
+    pub fn plan_relink(&self, renamed: &[(String, String)], except: Option<&str>) -> Result<RelinkPlan> {
+        let all = self.store.note_summaries(false)?;
+        let old: HashMap<&str, &str> = renamed.iter().map(|(id, title)| (id.as_str(), title.as_str())).collect();
+        let before = links::Titles::new(all.iter().map(|n| {
+            let title = old.get(n.id.as_str()).copied().unwrap_or(&n.title);
+            (n.id.as_str(), title, n.created_at_ms)
+        }));
+        let after = links::Titles::new(all.iter().map(|n| (n.id.as_str(), n.title.as_str(), n.created_at_ms)));
+
+        let mut plan = RelinkPlan { changes: Vec::new(), left_behind: false, own_links: false };
+        for note in self.store.notes_with_brackets()? {
+            let mut body = String::with_capacity(note.body.len());
+            let mut from = 0;
+            for link in links::wiki_links(&note.body) {
+                let Some((to, length)) = before.resolve(&note.body[link.target.clone()]) else { continue };
+                if !old.contains_key(to) {
+                    continue;
+                }
+                let title = &all.iter().find(|n| n.id == to).expect("resolved from this list").title;
+                if after.note(title) != Some(to) || !links::can_link_to(title) {
+                    plan.left_behind = true;
+                    continue;
+                }
+                body.push_str(&note.body[from..link.target.start]);
+                body.push_str(title);
+                from = link.target.start + length;
+            }
+            body.push_str(&note.body[from..]);
+            if Some(note.id.as_str()) == except {
+                plan.own_links = body != note.body;
+            } else if body != note.body {
+                check_body(&body)?;
+                plan.changes.push((note, body));
+            }
+        }
+        Ok(plan)
+    }
+
+    /// Writes one change from [`Notes::plan_relink`]. The note keeps its
+    /// place in the lists: its time of last change stays. Needs a
+    /// `note.write` permit for it.
+    pub fn write_relink(&self, permit: &Permit, note: &NoteRow, body: &str) -> Result<NoteRow> {
+        require(permit, Action::NoteWrite, &note.id)?;
+        let now = self.now();
+        let version_id = new_id();
+        self.write_row(SaveNote {
+            id: &note.id,
+            base_revision: note.revision,
+            title: &note.title,
+            body,
+            now_ms: now,
+            updated_at_ms: note.updated_at_ms,
+            version_id: &version_id,
+            fold_since_ms: now.saturating_sub(VERSION_WINDOW_MS),
+        })
     }
 
     /// Moves a note into a folder, or out of every folder with `None`.

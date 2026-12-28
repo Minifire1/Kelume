@@ -1,6 +1,8 @@
 //! A short plain-text piece of a note for search results. The index keeps
 //! no text (it is contentless), so the snippet is cut from the note itself.
 
+use crate::links::shown_text;
+
 /// Characters kept before the first match.
 const BEFORE: usize = 50;
 /// Total characters in a snippet.
@@ -19,6 +21,21 @@ pub fn snippet(markdown: &str, query: &str) -> String {
         .filter(|w| !w.is_empty())
         .filter_map(|w| lower.windows(w.len()).position(|win| win == w.as_slice()))
         .min();
+    cut(&chars, first)
+}
+
+/// Plain text around the link at `link` in `markdown`, taken from the line
+/// it is in.
+pub(crate) fn around_link(markdown: &str, link: &std::ops::Range<usize>) -> String {
+    let start = markdown[..link.start].rfind('\n').map_or(0, |i| i + 1);
+    let end = markdown[link.end..].find('\n').map_or(markdown.len(), |i| link.end + i);
+    let before = plain_text(&markdown[start..link.start]);
+    let chars: Vec<char> = plain_text(&markdown[start..end]).chars().collect();
+    cut(&chars, Some(before.chars().count().min(chars.len())))
+}
+
+/// At most [`LENGTH`] characters, starting a little before `first`.
+fn cut(chars: &[char], first: Option<usize>) -> String {
     let start = first.map_or(0, |at| at.saturating_sub(BEFORE));
     // Start on a word boundary unless that would skip the match.
     let start = if start == 0 {
@@ -41,8 +58,10 @@ pub fn snippet(markdown: &str, query: &str) -> String {
 }
 
 /// Markdown reduced to its words: block markers and emphasis marks are
-/// dropped and lines are joined with spaces.
+/// dropped, links to notes become their shown text, and lines are joined
+/// with spaces.
 fn plain_text(markdown: &str) -> String {
+    let markdown = shown_text(markdown);
     let mut words = Vec::new();
     for line in markdown.lines() {
         let mut line = line.trim_start();
@@ -83,6 +102,15 @@ mod tests {
         assert!(s.starts_with('…') && s.ends_with('…'), "{s}");
         assert!(s.contains("needle in the text"), "{s}");
         assert!(s.chars().count() <= LENGTH + 2);
+    }
+
+    #[test]
+    fn links_show_their_text_and_what_is_around_them() {
+        let body = format!("# Day\n\n- the plan {} see **[[Trip|the trip]]** soon\n\nEnd", "word ".repeat(60));
+        let at = body.find("[[").unwrap();
+        let s = around_link(&body, &(at..body.find("]]").unwrap() + 2));
+        assert!(s.starts_with('…') && s.ends_with("see the trip soon"), "{s}");
+        assert_eq!(around_link("[[A]]", &(0..5)), "A");
     }
 
     #[test]

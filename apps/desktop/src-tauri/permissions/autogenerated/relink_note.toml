@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-relink-note"
+description = "Enables the relink_note command without any pre-configured scope."
+commands.allow = ["relink_note"]
+
+[[permission]]
+identifier = "deny-relink-note"
+description = "Denies the relink_note command without any pre-configured scope."
+commands.deny = ["relink_note"]
