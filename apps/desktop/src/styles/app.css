@@ -2935,6 +2935,34 @@ button {
   pointer-events: none;
 }
 
+/* Images kept with a note (v1.4.1) */
+
+.note-image {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.note-image img,
+.md-kept-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border: var(--border-hairline) solid var(--rule);
+}
+
+.note-image.ProseMirror-selectednode {
+  outline: var(--focus-width) solid var(--accent);
+}
+
+.note-image-missing {
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) dashed var(--rule-strong);
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
 .note-body ::selection {
   background: var(--accent-wash);
 }
@@ -2948,6 +2976,115 @@ button {
   min-height: 0;
   border-left: var(--border-hairline) solid var(--rule);
   background: var(--surface-frame);
+}
+
+/* A version is open: room for whole lines of text. */
+.history[data-reading] {
+  width: clamp(300px, 34vw, 460px);
+}
+
+.history-view {
+  margin-top: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.history-view .segment span {
+  padding: var(--space-1) var(--space-2);
+}
+
+.history-now-hint {
+  margin-bottom: var(--space-2);
+}
+
+/* What changed between two versions (v1.4.1). Each line also carries a sign, so color is never the only cue. */
+
+.diff-title {
+  margin-bottom: var(--space-2);
+}
+
+.diff-title del {
+  color: var(--ink-muted);
+}
+
+.diff-title ins {
+  color: var(--ink-strong);
+  text-decoration: none;
+}
+
+.diff-text {
+  border-top: var(--border-hairline) solid var(--rule);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+.diff-line {
+  display: block;
+  position: relative;
+  padding: 1px var(--space-2) 1px var(--space-5);
+  border-left: var(--border-marker) solid transparent;
+  color: var(--ink-muted);
+  text-decoration: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-line::before {
+  position: absolute;
+  left: var(--space-2);
+}
+
+.diff-added {
+  border-left-color: var(--mark-green);
+  background: color-mix(in srgb, var(--mark-green) 10%, transparent);
+  color: var(--ink-strong);
+}
+
+.diff-added::before {
+  content: "+";
+  color: var(--mark-green);
+}
+
+.diff-removed {
+  border-left-color: var(--danger);
+  background: var(--danger-wash);
+  color: var(--ink-body);
+}
+
+.diff-removed::before {
+  content: "−";
+  color: var(--danger);
+}
+
+.diff-line mark {
+  background: transparent;
+  color: inherit;
+}
+
+.diff-added mark {
+  background: color-mix(in srgb, var(--mark-green) 32%, transparent);
+}
+
+.diff-removed mark {
+  text-decoration: line-through;
+  background: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+
+.diff-skipped {
+  display: block;
+  width: 100%;
+  padding: var(--space-1) var(--space-5);
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.diff-skipped:hover {
+  color: var(--ink-strong);
 }
 
 .history-head {

@@ -17,7 +17,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::export::transcript;
-use crate::notes::{NOTES_EXPORT_RESOURCE, create_new_dir, write_note};
+use crate::notes::{NOTES_EXPORT_RESOURCE, create_new_dir};
 use crate::{Api, ApiError, Conversation, ErrorCode, ItemKind, create_new_file};
 
 /// How long an item stays in the trash before it is deleted for good.
@@ -283,7 +283,7 @@ impl Api {
                 std::fs::create_dir_all(&exports).map_err(crate::notes::io_error)?;
                 let root = create_new_dir(&exports, &format!("notes-{stamp}"))?;
                 for note in &notes {
-                    write_note(&root, note)?;
+                    self.write_note(&root, note)?;
                 }
                 tracing::info!(notes = notes.len(), "notes exported");
                 Ok(SelectionExport { path: root.display().to_string(), items: notes.len() as u32 })

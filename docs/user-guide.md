@@ -95,9 +95,20 @@ Notes are Markdown. Type `#` for a heading, `-` for a list, `**bold**`, and so o
 the Markdown view in the toolbar. Notes save on their own a second after you stop typing. Folders
 can be nested (up to 8 levels): click a folder's name to fold it shut or open it, drag a note or a
 folder onto another folder to move it there (drop on empty space in the list to take it out of its
-folder), or use **move** beside a folder's name to pick where it goes. **History** shows earlier versions; restoring one keeps the current text as a
-version too. **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
+folder), or use **move** beside a folder's name to pick where it goes. **History** shows earlier versions (see below). **Move to trash** can be undone; deleting from the trash asks first. A note, a folder
 or all notes can be exported as `.md` files.
+
+Edits made within ten minutes of each other are one version. Pick a version in **History** to see
+**What changed** in it, or **Compared with now** for how it differs from the note as it is; the
+changed words are marked, and unchanged lines are folded away. **Full text** shows the version as it
+was. **Restore this version** keeps the current text as a version too.
+
+**Images**: paste one into a note, drop a file on it, or press **Image** in the toolbar. PNG, JPEG,
+GIF and WebP up to 10 MB. The image is kept inside Kelume with the note, so the original file can go.
+Select it and press Backspace to take it out; the history still shows it. It is deleted once no note
+and no kept version shows it. Exports put images in an `images` folder next to the notes. An image a
+note shows from a website is not loaded: Kelume shows its description instead. Models are told that
+a note has an image and its description, but do not see it.
 
 Each note shows its **word count** and reading time (at 230 words a minute) under the title.
 
@@ -203,7 +214,7 @@ Everything is in `%LOCALAPPDATA%\Kelume`: `kelume.db` (the database), `index.db`
 rebuilt when missing), `logs\` and `exports\`.
 
 **Export everything** (Settings → Your data) writes one ZIP to `exports\` with a copy of the
-database, every note as Markdown, every conversation as a Markdown transcript, the audit log as
+database, every note as Markdown with its images, every conversation as a Markdown transcript, the audit log as
 CSV, and a `manifest.json` listing each file with its hash. Your API key is never included.
 
 To restore from an export: close Kelume, copy `kelume.db` from the ZIP into

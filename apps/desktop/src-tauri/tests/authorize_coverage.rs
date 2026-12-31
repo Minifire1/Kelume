@@ -174,6 +174,8 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("rename_items", Audited("note.write")),
     ("note_links", Exempt("reads the notes; writes nothing")),
     ("relink_note", Audited("note.write")),
+    ("add_note_image", Audited("note.write")),
+    ("note_image", Exempt("reads the database")),
 ];
 
 /// The command names declared in build.rs.
@@ -414,6 +416,10 @@ async fn every_sensitive_command_records_a_decision() {
                 let linking = api.create_note(None, "Links").unwrap();
                 api.save_note(&linking.id, linking.revision, "Links", "[[Old title]]").unwrap();
                 assert_eq!(api.relink_note(&renamed, "Old title").unwrap().notes, 1);
+            }
+            "add_note_image" => {
+                let note = api.create_note(None, "Pictures").unwrap();
+                api.add_note_image(&note.id, "R0lGODlhAQABAAAAACw=").unwrap();
             }
             other => panic!("no scenario for audited command {other}"),
         }

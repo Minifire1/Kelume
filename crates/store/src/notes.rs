@@ -6,8 +6,8 @@
 use rusqlite::{OptionalExtension, Row, Transaction, params};
 
 use crate::organize::DROP_EMPTY_LABELS;
-use crate::search;
 use crate::{Result, Store};
+use crate::{images, search};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderRow {
@@ -345,15 +345,17 @@ impl Store {
         Ok(self.conn().execute("UPDATE notes SET trashed_at_ms = ?2 WHERE id = ?1", params![id, trashed_at_ms])? > 0)
     }
 
-    /// Deletes a note, its history and its search entry for good. Returns
-    /// false if it does not exist.
+    /// Deletes a note, its history, its search entry and the images only it
+    /// shows, for good. Returns false if it does not exist.
     pub fn delete_note(&self, id: &str) -> Result<bool> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let Some((num, _)) = note_in(&tx, id)? else {
             return Ok(false);
         };
+        let images = images::images_of_note(&tx, id)?;
         tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
+        images::drop_if_unused(&tx, &images)?;
         search::unindex_note(&tx, num)?;
         tx.commit()?;
         Ok(true)

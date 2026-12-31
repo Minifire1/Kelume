@@ -2,7 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use kelume_knowledge::{NEW_RESOURCE, NotesError, TRASH_RESOURCE, export_text, file_stem, folder_dir_name};
+use kelume_knowledge::{
+    NEW_RESOURCE, NotesError, TRASH_RESOURCE, export_text, file_stem, folder_dir_name, image_file_name,
+    with_image_files,
+};
 use kelume_security::{Action, Request, Subject as Actor, iso_utc};
 use kelume_store::{FolderRow, IndexStatus, NoteRow, NoteSummaryRow, NoteVersionRow};
 use serde::Serialize;
@@ -13,6 +16,9 @@ use crate::{Api, ApiError, ErrorCode, create_new_file};
 /// What `data.export` records as the resource for note exports. One
 /// standing grant covers exporting any note, or all of them.
 pub const NOTES_EXPORT_RESOURCE: &str = "notes";
+
+/// Where an export puts images: a folder next to the notes that show them.
+pub(crate) const IMAGES_DIR: &str = "images";
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -202,13 +208,18 @@ impl From<NotesError> for ApiError {
         let message = err.to_string();
         let code = match err {
             NotesError::Store(inner) => return inner.into(),
-            NotesError::NotFound | NotesError::FolderNotFound | NotesError::VersionNotFound => ErrorCode::NotFound,
+            NotesError::NotFound
+            | NotesError::FolderNotFound
+            | NotesError::VersionNotFound
+            | NotesError::ImageNotFound => ErrorCode::NotFound,
             NotesError::InTrash | NotesError::NotInTrash | NotesError::FolderTooDeep | NotesError::FolderIntoItself => {
                 ErrorCode::InvalidInput
             }
             NotesError::Conflict(_) => ErrorCode::Conflict,
             NotesError::NotAuthorized => ErrorCode::NotAllowed,
             NotesError::TitleTooLong
+            | NotesError::ImageTooLarge { .. }
+            | NotesError::NotAnImage
             | NotesError::BodyTooLong { .. }
             | NotesError::InvalidFolderName
             | NotesError::FolderExists
@@ -386,7 +397,7 @@ impl Api {
         ))?;
         let dir = self.data_dir.exports_dir();
         std::fs::create_dir_all(&dir).map_err(io_error)?;
-        let path = write_note(&dir, &note)?;
+        let path = self.write_note(&dir, &note)?;
         tracing::info!(note = %note.id, "note exported");
         Ok(NotesExport { path: path.display().to_string(), notes: 1 })
     }
@@ -416,17 +427,33 @@ impl Api {
                 dir.push(folder_dir_name(name));
             }
             std::fs::create_dir_all(&dir).map_err(io_error)?;
-            write_note(&dir, note)?;
+            self.write_note(&dir, note)?;
         }
         tracing::info!(notes = set.len(), "notes exported");
         Ok(NotesExport { path: root.display().to_string(), notes: set.len() as u32 })
     }
 }
 
-pub(crate) fn write_note(dir: &Path, note: &NoteRow) -> Result<PathBuf, ApiError> {
-    let (path, mut file) = create_new_file(dir, &file_stem(&note.title), "md")?;
-    std::io::Write::write_all(&mut file, export_text(note).as_bytes()).map_err(io_error)?;
-    Ok(path)
+impl Api {
+    /// Writes a note as a new `.md` file in `dir`, and the images it shows
+    /// into an `images` folder next to it.
+    pub(crate) fn write_note(&self, dir: &Path, note: &NoteRow) -> Result<PathBuf, ApiError> {
+        let text = with_image_files(&export_text(note), |id| {
+            let Some(image) = self.store.image(id)? else { return Ok(None) };
+            let name = image_file_name(&image);
+            let images = dir.join(IMAGES_DIR);
+            std::fs::create_dir_all(&images).map_err(io_error)?;
+            // Named by its content: a file with that name is this image.
+            let path = images.join(&name);
+            if !path.exists() {
+                std::fs::write(path, &image.bytes).map_err(io_error)?;
+            }
+            Ok::<_, ApiError>(Some(format!("{IMAGES_DIR}/{name}")))
+        })?;
+        let (path, mut file) = create_new_file(dir, &file_stem(&note.title), "md")?;
+        std::io::Write::write_all(&mut file, text.as_bytes()).map_err(io_error)?;
+        Ok(path)
+    }
 }
 
 /// Creates `<stem>` in `dir`, or `<stem>-2` and so on if it exists.

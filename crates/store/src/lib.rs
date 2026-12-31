@@ -7,6 +7,7 @@
 mod audit;
 mod conversations;
 mod grants;
+mod images;
 mod maintenance;
 mod migrations;
 mod notes;
@@ -28,6 +29,7 @@ pub use conversations::{
     ScannedMessage,
 };
 pub use grants::GrantRow;
+pub use images::{IMAGE_ID_CHARS, IMAGE_SCHEME, ImageRow, image_ids};
 pub use maintenance::StoreCounts;
 pub use migrations::LATEST_SCHEMA_VERSION;
 pub use notes::{FolderRow, NoteRow, NoteSummaryRow, NoteVersionRow, SaveNote, SaveOutcome};

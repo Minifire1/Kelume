@@ -1,6 +1,7 @@
 //! A short plain-text piece of a note for search results. The index keeps
 //! no text (it is contentless), so the snippet is cut from the note itself.
 
+use crate::images::images_as_words;
 use crate::links::shown_text;
 
 /// Characters kept before the first match.
@@ -61,7 +62,7 @@ fn cut(chars: &[char], first: Option<usize>) -> String {
 /// dropped, links to notes become their shown text, and lines are joined
 /// with spaces.
 fn plain_text(markdown: &str) -> String {
-    let markdown = shown_text(markdown);
+    let markdown = images_as_words(&shown_text(markdown));
     let mut words = Vec::new();
     for line in markdown.lines() {
         let mut line = line.trim_start();

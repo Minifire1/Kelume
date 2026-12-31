@@ -110,6 +110,8 @@ const COMMANDS: &[&str] = &[
     "rename_items",
     "note_links",
     "relink_note",
+    "add_note_image",
+    "note_image",
 ];
 
 fn main() {
