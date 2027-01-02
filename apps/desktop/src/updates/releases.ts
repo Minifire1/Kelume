@@ -14,6 +14,12 @@ export interface ReleaseNotes {
 
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "1.4.3",
+    summary: "Import notes from Obsidian or a folder, and save one chat or note as Markdown or PDF.",
+    notes: `- **Import.** **Import** at the foot of the notes list (or **Ctrl+K**) brings in an Obsidian vault or any folder of Markdown files, with its folders, tags, links and pictures. Your folder is only read, and everything lands in one new notes folder.
+- **Export one chat or note.** **Export .md** writes a Markdown file. **PDF** opens the Windows print window, where **Save as PDF** puts it wherever you like.`,
+  },
+  {
     version: "1.4.2",
     summary: "Keep a note next to your chat, and turn a long chat into a note.",
     notes: `- **Note beside.** Press **Note beside** at the top of a chat, or **Beside chat** on a note, to see and edit both at once. Drag the line between them to change the width.

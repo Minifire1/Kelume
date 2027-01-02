@@ -29,6 +29,8 @@ kelume-api.workspace = true
 kelume-kernel.workspace = true
 serde.workspace = true
 tauri = { version = "2.13", features = ["tray-icon"] }
+# The Windows folder window for imports. Used from Rust only; the webview gets no access to it.
+tauri-plugin-dialog = "2"
 tracing.workspace = true
 
 [dev-dependencies]

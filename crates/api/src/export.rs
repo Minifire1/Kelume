@@ -297,15 +297,28 @@ impl Api {
 
 /// A conversation as a Markdown transcript.
 pub(crate) fn transcript(conversation: &ConversationRow, messages: &[MessageRow]) -> String {
+    transcript_with(conversation, messages, str::to_owned)
+}
+
+/// The same with every time written by `when`.
+pub(crate) fn transcript_with(
+    conversation: &ConversationRow,
+    messages: &[MessageRow],
+    when: impl Fn(&str) -> String,
+) -> String {
     let mut out = format!("# {}\n\n", conversation.title);
     let model = conversation.model.as_deref().unwrap_or("no model");
-    out.push_str(&format!("- Model: {model} ({})\n- Started: {}\n", conversation.provider, conversation.created_at));
+    out.push_str(&format!(
+        "- Model: {model} ({})\n- Started: {}\n",
+        conversation.provider,
+        when(&conversation.created_at)
+    ));
     for m in messages {
         let who = match m.role {
             MessageRole::User => "You".to_owned(),
             MessageRole::Assistant => m.model.clone().unwrap_or_else(|| "Model".to_owned()),
         };
-        out.push_str(&format!("\n---\n\n**{who}** · {}\n\n", m.created_at));
+        out.push_str(&format!("\n---\n\n**{who}** · {}\n\n", when(&m.created_at)));
         for a in &m.attachments {
             match a.kind {
                 kelume_store::AttachmentKind::Note => {

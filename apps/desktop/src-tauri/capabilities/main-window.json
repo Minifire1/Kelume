@@ -117,6 +117,9 @@
     "allow-add-note-image",
     "allow-note-image",
     "allow-summarize-chat",
-    "allow-stop-summary"
+    "allow-stop-summary",
+    "allow-choose-import-folder",
+    "allow-import-notes",
+    "allow-printable"
   ]
 }

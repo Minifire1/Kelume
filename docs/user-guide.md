@@ -201,6 +201,29 @@ your usual one for a cloud chat), so nothing leaves this PC. A very long chat is
 which takes longer; **Stop summary** cancels and makes no note. Check the result: a model can miss
 or misread things.
 
+## Saving a chat or note as a file
+
+At the top of a chat, or on a note, **Export .md** writes it as a Markdown file in the `exports`
+folder of Kelume's data folder. **PDF** opens Windows' print window: pick **Save as PDF** and where
+to put it, or a printer. Both ask first, like every export. Paper is always black on white, and
+links between notes print as their words.
+
+## Importing from Obsidian or a folder
+
+**Import** at the foot of the notes list (or Ctrl+K → **Import notes from Obsidian or a folder**)
+brings in an Obsidian vault or any folder of `.md` files. Pick the folder, check the counts, then
+import. The folder is only read. Everything goes into one new notes folder that keeps your
+subfolders, so nothing you already have changes; importing twice makes a second folder.
+
+- The file name becomes the title, and the file's dates are kept.
+- `tags` in the front matter become tags; the other properties stay at the top of the note.
+- `[[links]]` keep working. Pictures (PNG, JPEG, GIF, WebP up to 10 MB) come with their notes.
+- A note shown inside another (`![[Note]]`) becomes a link.
+- Hidden folders such as `.obsidian` and `.trash` are skipped. PDFs, sound and other files stay
+  where they are.
+
+Anything that did not come over is listed at the end.
+
 ## Searching your other chats
 
 Turn on **Search my chats** under the message box when your message is about something from
