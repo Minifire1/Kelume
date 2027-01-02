@@ -19,6 +19,7 @@ import { useLabels } from "../organize/labels";
 import { splitQuickTags } from "../organize/quickTag";
 import { ITEMS_RESTORED, useOfferUndo } from "../organize/undo";
 import { useApproval } from "../permissions/ApprovalProvider";
+import { usePrint } from "../shell/print";
 import type { CloudCheck } from "../shell/cloud";
 import type { OllamaCheck } from "../shell/ollama";
 import { Composer, type NoteRef } from "./Composer";
@@ -101,6 +102,9 @@ export function ChatSection({
   onAttachToChat,
 }: Props) {
   const withApproval = useApproval();
+  const printItem = usePrint();
+  /** Where the last export of a chat went (v1.4.3). */
+  const [exported, setExported] = useState<{ id: string; path: string } | null>(null);
   const offerUndo = useOfferUndo();
   const labels = useLabels();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -653,6 +657,25 @@ export function ChatSection({
     }
   }
 
+  async function exportChat(id: string) {
+    setError(null);
+    try {
+      const done = await withApproval(() => api.exportItems("chat", [id]));
+      if (done) setExported({ id, path: done.path });
+    } catch (e) {
+      setError(toUiError(e));
+    }
+  }
+
+  async function printChat(id: string) {
+    setError(null);
+    try {
+      await printItem("chat", id);
+    } catch (e) {
+      setError(toUiError(e));
+    }
+  }
+
   /** Chats that just went to the trash leave the list (and the screen). */
   function trashed(ids: string[]) {
     setConversations((prev) => prev.filter((c) => !ids.includes(c.id)));
@@ -733,6 +756,12 @@ export function ChatSection({
           onModel={(m) => void chooseModel(m)}
           onRename={rename}
           onDelete={() => void remove()}
+          onExport={() => {
+            if (selectedId !== null) void exportChat(selectedId);
+          }}
+          onPrint={() => {
+            if (selectedId !== null) void printChat(selectedId);
+          }}
           beside={side !== null}
           onBeside={() => {
             onSide?.(side ? null : { noteId: null });
@@ -744,6 +773,20 @@ export function ChatSection({
           }
           headingRef={heading}
         />
+        {exported !== null && exported.id === selectedId && (
+          <p className="chat-summary" role="status">
+            <span>Saved to {exported.path}</span>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setExported(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </p>
+        )}
         {selectedId !== null && summary?.kind === "writing" && (
           <p className="chat-summary" role="status">
             <span>

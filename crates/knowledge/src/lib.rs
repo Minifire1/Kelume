@@ -9,7 +9,9 @@
 //! are never logged.
 
 mod export;
+mod image_details;
 mod images;
+mod import;
 mod links;
 mod similar;
 mod snippet;
@@ -25,6 +27,7 @@ use kelume_store::{
 
 pub use export::{export_text, file_stem, folder_dir_name};
 pub use images::{MAX_IMAGE_BYTES, image_file_name, image_mime, images_as_words, with_image_files};
+pub use import::{IMAGE_EXTENSIONS, ImportedText, read_markdown};
 pub use similar::percent_alike;
 pub use snippet::snippet;
 
@@ -380,14 +383,42 @@ impl Notes {
             self.folder(folder)?;
         }
         let now = self.now();
+        self.insert(folder_id, title, body, now, now)
+    }
+
+    /// A note read from a file (v1.4.3), with the times the file had. Needs
+    /// a `note.write` permit for [`NEW_RESOURCE`].
+    pub fn import(
+        &self,
+        permit: &Permit,
+        folder_id: &str,
+        text: &ImportedText,
+        created_at_ms: i64,
+        changed_at_ms: i64,
+    ) -> Result<NoteRow> {
+        require(permit, Action::NoteWrite, NEW_RESOURCE)?;
+        let title = clean_title(&text.title)?;
+        check_body(&text.body)?;
+        let changed = changed_at_ms.clamp(0, self.now());
+        self.insert(Some(folder_id), title, &text.body, created_at_ms.clamp(0, changed), changed)
+    }
+
+    fn insert(
+        &self,
+        folder_id: Option<&str>,
+        title: String,
+        body: &str,
+        created_at_ms: i64,
+        updated_at_ms: i64,
+    ) -> Result<NoteRow> {
         let note = NoteRow {
             id: new_id(),
             folder_id: folder_id.map(str::to_owned),
             title,
             body: body.to_owned(),
             revision: 1,
-            created_at_ms: now,
-            updated_at_ms: now,
+            created_at_ms,
+            updated_at_ms,
             trashed_at_ms: None,
         };
         let note = self.store.create_note(&note, &new_id())?;
@@ -723,15 +754,27 @@ impl Notes {
     pub fn add_image(&self, permit: &Permit, note_id: &str, bytes: Vec<u8>) -> Result<String> {
         require(permit, Action::NoteWrite, note_id)?;
         self.live_note(note_id)?;
+        self.keep_image(bytes)
+    }
+
+    /// Keeps an image for a note about to be imported (v1.4.3). Needs a
+    /// `note.write` permit for [`NEW_RESOURCE`].
+    pub fn import_image(&self, permit: &Permit, bytes: Vec<u8>) -> Result<String> {
+        require(permit, Action::NoteWrite, NEW_RESOURCE)?;
+        self.keep_image(bytes)
+    }
+
+    fn keep_image(&self, bytes: Vec<u8>) -> Result<String> {
         if bytes.len() > MAX_IMAGE_BYTES {
             return Err(NotesError::ImageTooLarge { bytes: bytes.len() });
         }
         let mime = image_mime(&bytes).ok_or(NotesError::NotAnImage)?.to_owned();
+        let bytes = image_details::without_details(bytes, &mime);
         let id = blake3::hash(&bytes).to_hex()[..IMAGE_ID_CHARS].to_owned();
         let address = format!("{IMAGE_SCHEME}{id}");
         let size = bytes.len();
         self.store.add_image(&ImageRow { id, mime, bytes }, self.now())?;
-        tracing::info!(note = %note_id, bytes = size, "image kept");
+        tracing::info!(bytes = size, "image kept");
         Ok(address)
     }
 

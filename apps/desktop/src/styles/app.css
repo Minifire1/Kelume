@@ -5045,3 +5045,114 @@ button {
     width: min(var(--side-width), calc(100vw - 480px));
   }
 }
+
+/* ---- v1.4.3: import, printing -------------------------------------------- */
+
+.import-found {
+  margin-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--content-max);
+  padding: var(--space-3) var(--space-4);
+  border-left: var(--border-marker) solid var(--accent);
+  background: var(--surface-frame);
+}
+
+.import-name {
+  font-size: var(--text-lead);
+  color: var(--ink-title);
+  overflow-wrap: anywhere;
+}
+
+.import-counts,
+.import-problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+}
+
+.import-problems {
+  overflow-wrap: anywhere;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* The page only the printer sees. */
+.print-sheet {
+  display: none;
+}
+
+@page {
+  margin: 18mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light !important;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: Canvas !important;
+  }
+
+  body > :not(.print-sheet) {
+    display: none !important;
+  }
+
+  .print-sheet {
+    /* Black on white whatever the theme: paper has no dark mode. */
+    --ink-title: CanvasText;
+    --ink-strong: CanvasText;
+    --ink-body: CanvasText;
+    --ink-muted: GrayText;
+    --accent: CanvasText;
+    --rule: GrayText;
+    --rule-strong: GrayText;
+    --surface-base: Canvas;
+    --surface-frame: Canvas;
+    --surface-raised: Canvas;
+    display: block;
+    color: CanvasText;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    overflow-wrap: anywhere;
+  }
+
+  .print-sheet h1 {
+    margin: 0 0 var(--space-4);
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+  }
+
+  .print-sheet .md * {
+    color: CanvasText;
+    background: transparent;
+  }
+
+  .print-sheet .md pre {
+    white-space: pre-wrap;
+  }
+
+  .print-sheet .md-code-copy {
+    display: none;
+  }
+
+  .print-sheet pre,
+  .print-sheet img,
+  .print-sheet table {
+    break-inside: avoid;
+  }
+}

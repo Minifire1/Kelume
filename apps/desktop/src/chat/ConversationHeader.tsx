@@ -17,6 +17,9 @@ interface Props {
   onModel: (choice: ModelChoice) => void;
   onRename: (title: string) => Promise<boolean>;
   onDelete: () => void;
+  /** The chat as a Markdown file, or printed (v1.4.3). */
+  onExport: () => void;
+  onPrint: () => void;
   /** Whether a note is open beside the chat (v1.4.2). */
   beside: boolean;
   onBeside: () => void;
@@ -52,6 +55,8 @@ export function ConversationHeader({
   onModel,
   onRename,
   onDelete,
+  onExport,
+  onPrint,
   beside,
   onBeside,
   onSummarize,
@@ -195,6 +200,12 @@ export function ConversationHeader({
               }}
             >
               Rename
+            </button>
+            <button type="button" className="button button-quiet" onClick={onExport}>
+              Export .md
+            </button>
+            <button type="button" className="button button-quiet" title="Print, or save as a PDF" onClick={onPrint}>
+              PDF
             </button>
             {/* Recoverable: the chat goes to the trash, with Undo (v1.3.2). */}
             <button type="button" className="button button-quiet" onClick={onDelete}>

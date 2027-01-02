@@ -105,6 +105,8 @@ was. **Restore this version** keeps the current text as a version too.
 
 **Images**: paste one into a note, drop a file on it, or press **Image** in the toolbar. PNG, JPEG,
 GIF and WebP up to 10 MB. The image is kept inside Kelume with the note, so the original file can go.
+Kelume takes out what a photo says about you (where and when it was taken, the camera) and leaves
+your original file as it is.
 Select it and press Backspace to take it out; the history still shows it. It is deleted once no note
 and no kept version shows it. Exports put images in an `images` folder next to the notes. An image a
 note shows from a website is not loaded: Kelume shows its description instead. Models are told that
@@ -200,6 +202,29 @@ it has one, and the chat is not changed. It is always written by a local model (
 your usual one for a cloud chat), so nothing leaves this PC. A very long chat is read in parts,
 which takes longer; **Stop summary** cancels and makes no note. Check the result: a model can miss
 or misread things.
+
+## Saving a chat or note as a file
+
+At the top of a chat, or on a note, **Export .md** writes it as a Markdown file in the `exports`
+folder of Kelume's data folder. **PDF** opens Windows' print window: pick **Save as PDF** and where
+to put it, or a printer. Both ask first, like every export. Paper is always black on white, and
+links between notes print as their words.
+
+## Importing from Obsidian or a folder
+
+**Import** at the foot of the notes list (or Ctrl+K → **Import notes from Obsidian or a folder**)
+brings in an Obsidian vault or any folder of `.md` files. Pick the folder, check the counts, then
+import. The folder is only read. Everything goes into one new notes folder that keeps your
+subfolders, so nothing you already have changes; importing twice makes a second folder.
+
+- The file name becomes the title, and the file's dates are kept.
+- `tags` in the front matter become tags; the other properties stay at the top of the note.
+- `[[links]]` keep working. Pictures (PNG, JPEG, GIF, WebP up to 10 MB) come with their notes.
+- A note shown inside another (`![[Note]]`) becomes a link.
+- Hidden folders such as `.obsidian` and `.trash` are skipped. PDFs, sound and other files stay
+  where they are.
+
+Anything that did not come over is listed at the end.
 
 ## Searching your other chats
 

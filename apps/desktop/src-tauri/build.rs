@@ -114,6 +114,9 @@ const COMMANDS: &[&str] = &[
     "note_image",
     "summarize_chat",
     "stop_summary",
+    "choose_import_folder",
+    "import_notes",
+    "printable",
 ];
 
 fn main() {

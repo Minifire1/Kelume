@@ -78,6 +78,20 @@ fn the_main_window_can_use_the_command_api() {
         invoke(&main, APP_ORIGIN, "stop_reply", json!({ "conversationId": "none" })).expect("stop is allowed");
     assert_eq!(stopped, false);
 
+    // v1.4.3: nothing is imported unless a folder was picked in the system's
+    // own window, and printing asks first.
+    let nothing = invoke(&main, APP_ORIGIN, "import_notes", json!({ "onProgress": "__CHANNEL__:2" })).unwrap_err();
+    assert_eq!(nothing["code"], "invalid_input");
+    let made = invoke(&main, APP_ORIGIN, "create_note", json!({ "folderId": null, "title": "Print me" })).unwrap();
+    let asked = invoke(&main, APP_ORIGIN, "printable", json!({ "kind": "note", "id": made["id"] })).unwrap_err();
+    assert_eq!(asked["code"], "approval_required");
+    for command in ["plugin:dialog|open", "plugin:dialog|save", "plugin:dialog|message"] {
+        assert!(
+            invoke(&main, APP_ORIGIN, command, json!({ "options": {} })).is_err(),
+            "{command} is not for the webview"
+        );
+    }
+
     let note = invoke(&main, APP_ORIGIN, "create_note", json!({ "folderId": null, "title": "Tagged" }))
         .expect("create_note is allowed");
     let labels = invoke(&main, APP_ORIGIN, "set_tags", json!({ "kind": "note", "id": note["id"], "tags": ["#Work"] }))

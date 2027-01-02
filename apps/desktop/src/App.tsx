@@ -18,6 +18,7 @@ import { ReplyNotice } from "./shell/ReplyNotice";
 import { StartupError } from "./shell/StartupError";
 import { StatusBar } from "./shell/StatusBar";
 import { useCloudStatus } from "./shell/cloud";
+import { PrintProvider } from "./shell/print";
 import { useOllamaStatus } from "./shell/ollama";
 import { Field } from "./living/Field";
 import { fieldEnergy, IDLE, modelState, type ChatActivity } from "./living/modelState";
@@ -58,6 +59,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const [notesTrashRequest, setNotesTrashRequest] = useState<number | null>(null);
   /** Ctrl+K asked for the duplicate notes (v1.3.5). */
   const [duplicatesRequest, setDuplicatesRequest] = useState<number | null>(null);
+  /** Ctrl+K asked to import notes (v1.4.3). */
+  const [importRequest, setImportRequest] = useState<number | null>(null);
   /** A note the Notes section asked to attach to the next chat message. */
   const [incomingNote, setIncomingNote] = useState<{ note: NoteRef; seq: number } | null>(null);
 
@@ -282,6 +285,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         },
       },
       {
+        id: "import-notes",
+        label: "Import notes from Obsidian or a folder",
+        keywords: ["markdown", "vault", "bring", "open files"],
+        run: () => {
+          setSection("notes");
+          setFocusHeading(false);
+          setImportRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
         id: "tag-settings",
         label: "Rename, color or delete tags",
         keywords: ["tags", "tag colors", "labels", "organize"],
@@ -400,6 +413,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
   const takeNotesTrash = useCallback(() => {
     setNotesTrashRequest(null);
   }, []);
+  const takeImport = useCallback(() => {
+    setImportRequest(null);
+  }, []);
   const takeDuplicates = useCallback(() => {
     setDuplicatesRequest(null);
   }, []);
@@ -453,6 +469,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
 
   return (
     <ApprovalProvider>
+      <PrintProvider>
       <LabelsProvider>
       <UndoProvider>
       <div className="shell">
@@ -538,6 +555,8 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               onTrashTaken={takeNotesTrash}
               duplicatesRequest={duplicatesRequest}
               onDuplicatesTaken={takeDuplicates}
+              importRequest={importRequest}
+              onImportTaken={takeImport}
               onOpenChat={openChat}
               onBeside={showBeside}
             />
@@ -610,6 +629,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
       </div>
       </UndoProvider>
       </LabelsProvider>
+      </PrintProvider>
     </ApprovalProvider>
   );
 }
