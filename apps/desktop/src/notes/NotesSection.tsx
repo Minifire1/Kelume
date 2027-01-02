@@ -33,6 +33,8 @@ interface Props {
   onDuplicatesTaken?: () => void;
   /** Opens a chat kept in a folder (v1.3.5). */
   onOpenChat?: (id: string) => void;
+  /** Opens Chat with a note beside it (v1.4.2). */
+  onBeside?: (noteId: string) => void;
 }
 
 interface Notice {
@@ -69,6 +71,7 @@ export function NotesSection({
   duplicatesRequest = null,
   onDuplicatesTaken,
   onOpenChat,
+  onBeside,
 }: Props) {
   const labels = useLabels();
   const [chats, setChats] = useState<Conversation[]>([]);
@@ -349,6 +352,7 @@ export function NotesSection({
             onLinksOpen={setLinksOpen}
             onChanged={upsert}
             onAttachToChat={onAttachToChat}
+            onBeside={onBeside}
             onCreated={(note) => {
               upsert(note);
               setCurrent(note);

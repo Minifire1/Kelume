@@ -176,6 +176,9 @@ const EFFECTS: &[(&str, Effect)] = &[
     ("relink_note", Audited("note.write")),
     ("add_note_image", Audited("note.write")),
     ("note_image", Exempt("reads the database")),
+    // Its requests to the model are recorded as provider.send; the note comes last.
+    ("summarize_chat", Audited("note.write")),
+    ("stop_summary", Exempt("stops a summary that was already authorized; sends nothing")),
 ];
 
 /// The command names declared in build.rs.
@@ -420,6 +423,10 @@ async fn every_sensitive_command_records_a_decision() {
             "add_note_image" => {
                 let note = api.create_note(None, "Pictures").unwrap();
                 api.add_note_image(&note.id, "R0lGODlhAQABAAAAACw=").unwrap();
+            }
+            "summarize_chat" => {
+                let long = chat(&api, "a chat to sum up").await;
+                api.summarize_chat(&long, |_| {}).await.unwrap().unwrap();
             }
             other => panic!("no scenario for audited command {other}"),
         }

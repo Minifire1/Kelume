@@ -17,6 +17,7 @@ mod notes;
 mod organize;
 mod permissions;
 mod suggest;
+mod summary;
 mod trash;
 mod types;
 mod updates;
@@ -52,6 +53,7 @@ pub use permissions::{
     ApprovalAnswer, ApprovalChoice, ApprovalRequest, AuditChain, AuditEntry, AuditExport, AuditFilter, AuditPage,
     Grant, Scope, Subject, Tier,
 };
+pub use summary::SummaryProgress;
 pub use trash::{
     CONVERSATIONS_EXPORT_RESOURCE, MAX_SELECTION, SELECTION_RESOURCE, SelectionExport, TRASH_DAYS, TrashRetention,
 };
@@ -64,7 +66,7 @@ pub use updates::{GITHUB_API, RECHECK_AFTER_MS, RELEASES_REPO, UpdateStatus, Ver
 pub use view::{ListName, MAX_LIST_VIEW_BYTES, TextSize, WindowPlace, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
 /// Bumped on any breaking change to a command or a type in this crate.
-pub const API_VERSION: u32 = 26;
+pub const API_VERSION: u32 = 27;
 
 /// Audit rows returned per page.
 pub const AUDIT_PAGE_SIZE: u32 = 200;
@@ -102,6 +104,8 @@ pub struct Api {
     /// The last update check since Kelume started. Not saved: a new start
     /// checks again.
     update: Mutex<Option<updates::Checked>>,
+    /// Summaries of chats being written (v1.4.2).
+    summaries: summary::Running,
 }
 
 /// Where cloud requests go and where their keys are kept. The real API and
@@ -173,6 +177,7 @@ impl Api {
                 .releases_base
                 .unwrap_or_else(|| kelume_kernel::Url::parse(GITHUB_API).expect("a valid address")),
             update: Mutex::new(None),
+            summaries: summary::Running::default(),
         };
         // Clears out what has been in the trash for 30 days. A failure here
         // must not stop Kelume from opening; the next trash listing retries.

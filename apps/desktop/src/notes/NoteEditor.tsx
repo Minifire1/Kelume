@@ -46,6 +46,8 @@ interface Props {
   onCreated: (note: Note) => void;
   /** Attaches the note to a new chat message, once its edits are saved. */
   onAttachToChat: (note: { id: string; title: string }) => void;
+  /** Opens Chat with this note beside it (v1.4.2); not given when it already is. */
+  onBeside?: ((noteId: string) => void) | undefined;
 }
 
 /**
@@ -65,6 +67,7 @@ export function NoteEditor({
   onTrashed,
   onCreated,
   onAttachToChat,
+  onBeside,
 }: Props) {
   const withApproval = useApproval();
   const [title, setTitle] = useState(initial.title);
@@ -607,6 +610,20 @@ export function NoteEditor({
               >
                 Ask in chat
               </button>
+              {onBeside && (
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  title="Opens Chat with this note next to it"
+                  onClick={() => {
+                    void save().then(() => {
+                      onBeside(note.id);
+                    });
+                  }}
+                >
+                  Beside chat
+                </button>
+              )}
               <button type="button" className="button button-quiet" onClick={() => void exportMd()}>
                 Export .md
               </button>

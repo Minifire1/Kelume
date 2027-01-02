@@ -179,6 +179,16 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
     setIncomingNote((prev) => ({ note, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
+  /** The note open beside the chat (v1.4.2); null when the panel is closed. */
+  const [side, setSide] = useState<{ noteId: string | null } | null>(null);
+  const showBeside = useCallback((noteId: string | null) => {
+    setSection("chat");
+    setFocusHeading(false);
+    setNotice(null);
+    // With no note named, one already open stays.
+    setSide((prev) => ({ noteId: noteId ?? prev?.noteId ?? null }));
+  }, []);
+
   const openSettings = useCallback(() => {
     select("settings", false);
   }, [select]);
@@ -231,6 +241,14 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
           setSection("notes");
           setFocusHeading(false);
           setNewNoteRequest((n) => (n ?? 0) + 1);
+        },
+      },
+      {
+        id: "note-beside",
+        label: "Open a note beside the chat",
+        keywords: ["split", "side by side", "two", "view"],
+        run: () => {
+          showBeside(null);
         },
       },
       {
@@ -335,7 +353,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
         run: showUpdate,
       },
     ],
-    [select, openChat, showUpdate, changeZoom, zoom],
+    [select, openChat, showBeside, showUpdate, changeZoom, zoom],
   );
 
   const runCommand = useCallback((command: Command) => {
@@ -481,6 +499,9 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               restoreId={boot.prefs.lastConversation}
               focusOnMount={focusHeading}
               trashRequest={chatTrashRequest}
+              side={side}
+              onSide={setSide}
+              onAttachToChat={attachToChat}
             />
           )}
           {boot.state === "loading" ? (
@@ -518,6 +539,7 @@ export function App({ initialSection = "home" }: { initialSection?: SectionId } 
               duplicatesRequest={duplicatesRequest}
               onDuplicatesTaken={takeDuplicates}
               onOpenChat={openChat}
+              onBeside={showBeside}
             />
           ) : (
             <SettingsSection

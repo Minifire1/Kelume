@@ -4874,3 +4874,174 @@ button {
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
+
+/* ---- v1.4.2: a note beside the chat, chat summaries ---------------------- */
+
+.chat[data-beside] {
+  grid-template-columns: 248px minmax(0, 1fr) auto;
+}
+
+.chat-note-tools {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.chat-header-row {
+  flex-wrap: wrap;
+}
+
+.chat-note-tools [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.chat-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+}
+
+.side-note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The chat keeps at least this much, however wide the note is dragged. */
+  width: min(var(--side-width), calc(100vw - 560px));
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border-left: var(--border-hairline) solid var(--rule);
+  background: var(--surface-base);
+}
+
+.side-resize {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.side-resize:hover,
+.side-resize:focus-visible {
+  outline: none;
+  background: var(--accent-wash);
+}
+
+.side-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--rule);
+  background: var(--surface-frame);
+}
+
+.side-head-actions {
+  display: inline-flex;
+  gap: var(--space-3);
+}
+
+.side-error {
+  margin: var(--space-3) var(--space-4) 0;
+}
+
+.side-note .note {
+  position: relative;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Links and History take the whole panel while open. */
+.side-note .history {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: auto;
+  border-left: 0;
+}
+
+.side-note .note-header,
+.side-note .note-editor {
+  padding-left: var(--space-4);
+  padding-right: var(--space-4);
+}
+
+.side-note .note-header {
+  padding-top: var(--space-4);
+}
+
+.side-note .note-toolbar {
+  flex-wrap: wrap;
+  padding: 0 var(--space-4);
+}
+
+.side-note .note-actions {
+  flex-wrap: wrap;
+  margin-left: 0;
+}
+
+.side-note .note-actions .button {
+  white-space: nowrap;
+}
+
+/* The chat column is narrow beside a note: the key hint would squeeze the buttons. */
+.chat[data-beside] .composer-hint {
+  display: none;
+}
+
+.chat[data-beside] .composer-bar {
+  justify-content: flex-end;
+}
+
+.side-note .note-title {
+  font-size: var(--text-title);
+}
+
+.side-pick {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.side-pick .button {
+  align-self: flex-start;
+}
+
+.side-list {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-2) calc(-1 * var(--space-4)) 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* Too narrow for three columns: the chat list makes room. Ctrl+O still switches chats. */
+@media (max-width: 1240px) {
+  .chat[data-beside] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .chat[data-beside] > .conversations {
+    display: none;
+  }
+
+  .side-note {
+    width: min(var(--side-width), calc(100vw - 480px));
+  }
+}

@@ -763,3 +763,16 @@ Schema 14, API 26.
   search snippets get `[image: alt]`.
 - **Signs.** Tiptap writes `&`, `<` and `>` as entities. `plainSigns` puts them back wherever
   Markdown reads them as themselves, so notes, exports and diffs show what was typed.
+
+## A note beside the chat, chat summaries (v1.4.2)
+
+`chat/SideNote.tsx` renders the Notes `NoteEditor` in a third column of the chat grid. It is
+mounted only while Chat is on screen, so Notes and the panel never edit one note at the same time;
+the editor saves when it closes. Which note is open lives in `App`, its width in `ChatSection`;
+neither is kept across restarts.
+
+`summarize_chat` (`crates/api/src/summary.rs`) asks a local model only, never a cloud one. The
+chat is cut into parts of at most 16,000 bytes between messages; with more than one part each is
+reduced to points and the points are summarized, again in rounds if needed. Every request is
+authorized as `provider.send` and the note as `note.write`. `stop_summary` drops the request in
+flight; the note is created only at the end, so a stopped or failed summary leaves nothing.
